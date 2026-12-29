@@ -1,0 +1,6 @@
+site_id,lat_deg,lon_deg,mean_slope_deg,roughness_m,rf_quiet_proxy,starship_access_score
+PLACEHOLDER_SITE_A,-89.50,180.00,2.0,0.20,0.90,0.80
+PLACEHOLDER_SITE_B,-88.00,150.00,8.0,0.80,0.70,0.90
+PLACEHOLDER_SITE_C,-87.50,120.00,3.0,0.30,0.50,0.40
+PLACEHOLDER_SITE_D,-86.00,90.00,6.0,0.50,0.30,0.60
+PLACEHOLDER_SITE_E,-85.00,60.00,10.0,1.00,0.20,0.20
