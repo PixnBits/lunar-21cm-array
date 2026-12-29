@@ -1,5 +1,7 @@
 # Far-side candidate sites (v1)
 
+The v2 refinement (outlier check, fixed anchors, RF options, magnetic flags) is in [site-ranking-v2.md](site-ranking-v2.md).
+
 This note records the sourced 13-site ranking for the Phase-1 site Figure of Merit. Coordinates are published. Slope, roughness, the RF proxy, and FoM are calculated. `starship_access_score` is a planning estimate. Scores are relative to this set.
 
 The ranking table is `results/ranking_v1.md`. The sensitivity table is `results/sensitivity_v1.md`. The extract manifest is `data/extraction_manifest_v1.json`.

@@ -2,7 +2,7 @@
 
 Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm array. The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). Architecture and program decisions are recorded in [`docs/decision-log.md`](docs/decision-log.md).
 
-This repository provides a deterministic site Figure-of-Merit (FoM) ranking tool and a standard-library extract that fills the FoM input from public SLDEM2015 elevation windows. The sourced 13-site ranking is in [`results/ranking_v1.md`](results/ranking_v1.md). Methods, provenance, and limitations are in [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md). Scores are relative to that candidate set (calculated).
+This repository provides a deterministic site Figure-of-Merit (FoM) ranking tool and a standard-library extract that fills the FoM input from public SLDEM2015 elevation windows. The sourced 13-site ranking is in [`results/ranking_v1.md`](results/ranking_v1.md). Methods, provenance, and limitations are in [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md). Scores are relative to that candidate set (calculated). The v2 refinement is in [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). The default scorer is unchanged.
 
 ## Site FoM ranking
 

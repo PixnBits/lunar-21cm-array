@@ -23,3 +23,7 @@ The same columns at footprint radii of 5 km and 10 km. The radii are planning es
 Product identity, extraction parameters, the Chang'e-4 elevation check, per-site window bounds and SHA-256, and the two Pearson correlations. The file has no timestamps.
 
 Elevation windows downloaded by `sim.extract_sites` are cached under `data/raw/` and are not part of the source tree. The full SLDEM2015 image is not stored.
+
+## `magnetic_flags_v2.csv`
+
+Unscored qualitative flags for the same 13 sites. A flag is a published basin-scale description, not a field sampled on the footprint. The v2 note is [`docs/site-ranking-v2.md`](../docs/site-ranking-v2.md).
