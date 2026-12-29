@@ -2,7 +2,7 @@
 
 Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm array. The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). Architecture and program decisions are recorded in [`docs/decision-log.md`](docs/decision-log.md).
 
-This repository currently provides a deterministic site Figure-of-Merit (FoM) ranking tool. It scores candidate sites from a CSV of scalar metrics. It does not ingest LRO/LOLA rasters and does not identify or endorse real landing sites.
+This repository provides a deterministic site Figure-of-Merit (FoM) ranking tool and a standard-library extract that fills the FoM input from public SLDEM2015 elevation windows. The sourced 13-site ranking is in [`results/ranking_v1.md`](results/ranking_v1.md). Methods, provenance, and limitations are in [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md). Scores are relative to that candidate set (calculated).
 
 ## Site FoM ranking
 
@@ -66,6 +66,21 @@ python3 -m venv .venv
 
 If `python3 -m venv` cannot bootstrap pip (`ensurepip` missing), create the same gitignored `.venv` with `uv venv .venv` and `uv pip install --python .venv/bin/python pytest`.
 
-## Out of scope (this scaffold)
+## Candidate ranking
 
-Downloading or parsing LRO/LOLA GeoTIFF/PDS rasters; GDAL/rasterio; dipole-on-regolith RF modeling; beam-former implementation; web interfaces; claims about actual lunar sites.
+Run from the repository root. The extract uses the Python standard library only. It reads cached windows under `data/raw/` when they are present and otherwise requests only the needed byte ranges.
+
+```bash
+python3 -m sim.extract_sites --cache-dir data/raw
+python3 -m sim.sensitivity
+```
+
+Rewrite the default-weight ranking from `data/candidate_sites_v1.csv` without reading elevation data:
+
+```bash
+python3 -m sim.extract_sites --ranking-only
+```
+
+## Out of scope
+
+GDAL and rasterio; dipole-on-regolith RF modeling; beam-former implementation; hardware trades; web interfaces.

@@ -27,3 +27,7 @@ env/
 .vscode/
 *.swp
 *~
+
+# Raster windows downloaded by sim.extract_sites
+data/raw/
+*.img

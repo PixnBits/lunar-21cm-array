@@ -1,6 +1,6 @@
 # Decision Log
 
-Sequential record of accepted program and architecture decisions. Quantitative statements are labeled measured, calculated, or planning estimate.
+Sequential record of program and architecture decisions, including proposed entries. Each entry states its status. Quantitative statements are labeled measured, calculated, or planning estimate.
 
 ## DEC-001: Modular, Pathfinder-First Architecture and Phase-1 Ground Program
 - **Date:** 2026-12-28
@@ -13,3 +13,15 @@ Sequential record of accepted program and architecture decisions. Quantitative s
   - **Phase-1 ground program (2027, planning estimate):** Produce (1) a far-side site Figure-of-Merit (FoM) ranking from public LRO/LOLA data, (2) validated dipole-on-regolith RF and self-interference models, (3) beam-former prototype, calibration tools, and data pipeline stubs, (4) wired-core versus wireless comms protocol selection, (5) hardware trades for antennas, lunar-night power storage, and placement mechanisms, and (6) an Earth-analog or simulation-testable pathfinder design backed by a funding-ready decision log.
   - **Default site-FoM weights (planning estimates, science-first; sum = 1.00, calculated):** `rf_quiet_proxy` 0.40, `mean_slope_deg` 0.25, `roughness_m` 0.15, `starship_access_score` 0.20.
 - **Consequences:** Concentrates Phase-1 capital and engineering effort on geometry control, verifiable ground milestones, and auditable trade studies suitable for external funding review, while deferring ISRU and ultra-high-count dispersal to post-pathfinder phases.
+
+## DEC-002: Far-side candidate set and v1 site metrics
+- **Date:** 2026-12-29
+- **Status:** Proposed
+- **Context:** DEC-001 calls for a far-side site Figure-of-Merit ranking from public LRO/LOLA data and sets the default weights. Coordinates come from FarView Table 2 (Polidan et al. 2024). FarView's aluminum screen is an ISRU constraint; DEC-001 uses Earth-built units. A first examination of the LDSM_16/LDRM_16 pair found coverage gaps inside a 7 km footprint (planning estimate), as low as 39 of 53 pixels (calculated). That pair was dropped before any ranking was computed.
+- **Decision:** Rank the 13 sites in `docs/site-candidates-v1.md` with the DEC-001 weights unchanged.
+  - **Selection:** Every FarView Table 2 site that meets all FarView criteria other than surface aluminum abundance. That is the 8 First Tier sites plus the 5 Second Tier sites whose only shortfall is lower-than-desired aluminum (published). The 3 Second Tier sites with higher-than-desired crater abundance are excluded: the unnamed crater southeast of Von Kármán, Daedalus, and Engelhardt B. Published spellings are kept in the source table. Prose uses "Mare Moscoviense".
+  - **`mean_slope_deg` (calculated):** Unweighted mean, over the nodes inside a 7 km radius (planning estimate), of the slope from central differences on a 500 m baseline (planning estimate). Elevation is a bilinear sample of SLDEM2015 on a local east-north grid with 250 m spacing (planning estimate).
+  - **`roughness_m` (calculated):** Unweighted mean, over the same nodes, of the RMS residual from a least-squares plane on the centered 5 by 5 node window (1000 m span, planning estimate). Grid spacing and window size are planning estimates. Le Conte et al. (2023), section 4.3, define roughness as the RMS deviation from a fitted plane and describe roving-window analysis as an alternative.
+  - **`rf_quiet_proxy` (calculated):** `clamp((theta − 113.2) / (180 − 113.2), 0, 1)`, where theta is the great-circle angle in degrees from the mean sub-Earth point. 113.2 degrees is the Shielded Zone of the Moon boundary in ITU-R RA.479-5 (published).
+  - **`starship_access_score` (planning estimate):** `1 − |lat_deg| / 90`. This is not a SpaceX specification.
+- **Consequences:** The ranking is relative to these 13 sites. The 500 m slope baseline and the 1 km roughness window (planning estimates) do not resolve lander-scale hazards. Slope and roughness are strongly correlated (Pearson r = 0.9474, calculated), and the RF proxy and the access score have Pearson r = 0.6665 (calculated). `exclude_terrain_outlier` is a post hoc diagnostic that drops Unnamed Small Crater. Its mean slope is 8.31 degrees (calculated), and the cause of that slope has not been investigated. Under that scenario Kohlschütter moves from rank 3 to rank 7 (calculated). SLDEM2015 blends stereo-derived topography with altimetry, and resampling smooths terrain. Weight and footprint checks are recorded in `results/sensitivity_v1.md`. Methods are in `docs/site-candidates-v1.md`.

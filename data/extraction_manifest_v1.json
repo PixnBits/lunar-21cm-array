@@ -1,0 +1,443 @@
+{
+  "body_radius_km": 1737.4,
+  "body_radius_m": 1737400.0,
+  "candidate_count": 13,
+  "change4": {
+    "col_end": 22732,
+    "col_start": 22729,
+    "elevation_m": -5926.74,
+    "lat_deg": -45.4561,
+    "lon_deg": 177.5885,
+    "published_elevation_m": -5927.0,
+    "row_end": 13499,
+    "row_start": 13496,
+    "sha256": "b176a28d698e942dabc1bf9813079017ed6989327123d7039fbd10b08791ae58",
+    "tolerance_m": 100.0,
+    "window_bytes": 64
+  },
+  "dataset_id": "LRO-L-LOLA-4-GDR-V1.0",
+  "footprint_check_radii_km": [
+    5.0,
+    10.0
+  ],
+  "footprint_radius_km": 7.0,
+  "grid_spacing_m": 250.0,
+  "image_bytes": 2831155200,
+  "label_sha256": "948d15d1a52db229521a6dfad64494c0f3dc437a55f048440f65f5d19b5a7493",
+  "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/global/float_img/sldem2015_128_60s_60n_000_360_float.lbl",
+  "lines": 15360,
+  "map_scale_km_per_pix": 0.236901,
+  "map_scale_m_per_pix": 236.901,
+  "maximum_km": 10.778,
+  "mean_slope_roughness_pearson_r": 0.9473897677,
+  "minimum_km": -8.717,
+  "offset_km": 1737.4,
+  "pixels_per_degree": 128.0,
+  "product_id": "SLDEM2015_128_60S_60N_000_360_FLOAT",
+  "projection": "simple cylindrical",
+  "registration": "pixel",
+  "rf_quiet_proxy_starship_access_pearson_r": 0.6664635416,
+  "roughness_span_m": 1000.0,
+  "roughness_window_nodes": 5,
+  "sample_bits": 32,
+  "sample_type": "PC_REAL",
+  "samples": 46080,
+  "scaling_factor": 1.0,
+  "shield_boundary_deg": 113.2,
+  "sites": [
+    {
+      "col_end": 17624,
+      "col_start": 17498,
+      "farview_tier": 1,
+      "mean_slope_deg": 0.3575,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.1287,
+      "roughness_m": 1.2469,
+      "row_end": 13370,
+      "row_start": 13278,
+      "sha256": "07dfb80a213413bdbc225309325f227c2036b0a409cad3577a909f0c4c03851b",
+      "site_id": "PAULI",
+      "starship_access_score": 0.51,
+      "theta_deg": 121.796961,
+      "window_bytes": 47244
+    },
+    {
+      "col_end": 18979,
+      "col_start": 18883,
+      "farview_tier": 1,
+      "mean_slope_deg": 0.6279,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.4595,
+      "roughness_m": 1.6527,
+      "row_end": 9965,
+      "row_start": 9874,
+      "sha256": "0d5422ac8a289ee88cb373c25178de951a0abe429d99dd7c005d88d39c17a1c0",
+      "site_id": "ISAEV",
+      "starship_access_score": 0.8056,
+      "theta_deg": 143.892673,
+      "window_bytes": 35696
+    },
+    {
+      "col_end": 19304,
+      "col_start": 19172,
+      "farview_tier": 1,
+      "mean_slope_deg": 1.4603,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.1977,
+      "roughness_m": 4.3642,
+      "row_end": 13729,
+      "row_start": 13637,
+      "sha256": "c9fb5c81f67a23a0a098643d0285ba3cfb62e0e4bf9a2893f81922987330222c",
+      "site_id": "CROCCO",
+      "starship_access_score": 0.4789,
+      "theta_deg": 126.406709,
+      "window_bytes": 49476
+    },
+    {
+      "col_end": 19733,
+      "col_start": 19639,
+      "farview_tier": 1,
+      "mean_slope_deg": 1.4426,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.5601,
+      "roughness_m": 3.6181,
+      "row_end": 5959,
+      "row_start": 5867,
+      "sha256": "8f2c7c6810c4ba8031a554011ab686d2648aa06647ee25b58d40c7c38fb509e2",
+      "site_id": "KOHLSCHUTTER",
+      "starship_access_score": 0.8467,
+      "theta_deg": 150.616876,
+      "window_bytes": 35340
+    },
+    {
+      "col_end": 22271,
+      "col_start": 22170,
+      "farview_tier": 1,
+      "mean_slope_deg": 0.8258,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.6101,
+      "roughness_m": 2.3614,
+      "row_end": 10964,
+      "row_start": 10872,
+      "sha256": "ef1e0c50da3ebb2299b331492e91316c41395bf0cf1bcff95c225809cd0c1e38",
+      "site_id": "VAN_DE_GRAAFF",
+      "starship_access_score": 0.7189,
+      "theta_deg": 153.954838,
+      "window_bytes": 37944
+    },
+    {
+      "col_end": 22486,
+      "col_start": 22389,
+      "farview_tier": 1,
+      "mean_slope_deg": 0.9152,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.7059,
+      "roughness_m": 3.2528,
+      "row_end": 5281,
+      "row_start": 5189,
+      "sha256": "cc15b7f6dc17e362f379708266f519594d5572059bf31dea450c0eb0ec89ea9d",
+      "site_id": "LACUS_LUXURIAE",
+      "starship_access_score": 0.7878,
+      "theta_deg": 160.351202,
+      "window_bytes": 36456
+    },
+    {
+      "col_end": 22789,
+      "col_start": 22658,
+      "farview_tier": 1,
+      "mean_slope_deg": 0.6754,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.3121,
+      "roughness_m": 2.5412,
+      "row_end": 13601,
+      "row_start": 13509,
+      "sha256": "d8bf5c763cc1b9c9ad7af6dc0c350b1c55123d962fdb01f876814db2e9c27612",
+      "site_id": "VON_KARMAN",
+      "starship_access_score": 0.49,
+      "theta_deg": 134.048437,
+      "window_bytes": 49104
+    },
+    {
+      "col_end": 23230,
+      "col_start": 23130,
+      "farview_tier": 1,
+      "mean_slope_deg": 8.3103,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.6478,
+      "roughness_m": 9.7795,
+      "row_end": 4717,
+      "row_start": 4626,
+      "sha256": "0bced081e9cc437563e7407b423f009e32a0943947bac5391c6bfcc05c04e77b",
+      "site_id": "UNNAMED_SMALL_CRATER",
+      "starship_access_score": 0.7389,
+      "theta_deg": 156.475728,
+      "window_bytes": 37168
+    },
+    {
+      "col_end": 16535,
+      "col_start": 16436,
+      "farview_tier": 2,
+      "mean_slope_deg": 0.458,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.1831,
+      "roughness_m": 1.8316,
+      "row_end": 10580,
+      "row_start": 10488,
+      "sha256": "cfdb0eebe7c9a7953492ef7ac34f61459368403e4e3ea3b647a5d90b53cfd729",
+      "site_id": "TSIOLKOVSKY",
+      "starship_access_score": 0.7522,
+      "theta_deg": 125.432253,
+      "window_bytes": 37200
+    },
+    {
+      "col_end": 19456,
+      "col_start": 19353,
+      "farview_tier": 2,
+      "mean_slope_deg": 0.3528,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.4185,
+      "roughness_m": 1.4373,
+      "row_end": 4180,
+      "row_start": 4088,
+      "sha256": "3a03bc1b9e0922fb68db035b06beeb4b045620582a79aba555a0e483ab099151",
+      "site_id": "MARE_MOSCOVIENSE",
+      "starship_access_score": 0.6922,
+      "theta_deg": 141.154054,
+      "window_bytes": 38688
+    },
+    {
+      "col_end": 21481,
+      "col_start": 21372,
+      "farview_tier": 2,
+      "mean_slope_deg": 0.4344,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.4723,
+      "roughness_m": 1.6279,
+      "row_end": 11975,
+      "row_start": 11883,
+      "sha256": "a4bded108f20da4e3aee8d0981b3fcaaf684d40a7638c05dcf9f0cddd52ed92d",
+      "site_id": "THOMSON_MARE_INGENII",
+      "starship_access_score": 0.6311,
+      "theta_deg": 144.747098,
+      "window_bytes": 40920
+    },
+    {
+      "col_end": 22980,
+      "col_start": 22868,
+      "farview_tier": 2,
+      "mean_slope_deg": 0.4636,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.4639,
+      "roughness_m": 1.7539,
+      "row_end": 12308,
+      "row_start": 12216,
+      "sha256": "672388f3ae2623e9e323ef5d3bad03fe08cf2801f8e85d0a2623b4b1a9cbe7c0",
+      "site_id": "LEIBNITZ",
+      "starship_access_score": 0.6022,
+      "theta_deg": 144.190201,
+      "window_bytes": 42036
+    },
+    {
+      "col_end": 26172,
+      "col_start": 26051,
+      "farview_tier": 2,
+      "mean_slope_deg": 1.164,
+      "node_count": 2453,
+      "node_counts": [
+        {
+          "node_count": 1257,
+          "radius_km": 5.0
+        },
+        {
+          "node_count": 2453,
+          "radius_km": 7.0
+        },
+        {
+          "node_count": 5025,
+          "radius_km": 10.0
+        }
+      ],
+      "rf_quiet_proxy": 0.2965,
+      "roughness_m": 4.3631,
+      "row_end": 13063,
+      "row_start": 12971,
+      "sha256": "22e1ed662991f48933f0be195548df9feb7931e0f9c42cb9a6f5bd28cf49b9a8",
+      "site_id": "SOUTHERN_APOLLO",
+      "starship_access_score": 0.5367,
+      "theta_deg": 133.007017,
+      "window_bytes": 45384
+    }
+  ],
+  "slope_baseline_m": 500.0,
+  "unit": "KILOMETER",
+  "url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/global/float_img/sldem2015_128_60s_60n_000_360_float.img",
+  "version": "V2.0"
+}
