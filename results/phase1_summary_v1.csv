@@ -102,6 +102,57 @@ quantity,del_burst_published_duty,Delivery,published FARSIDE: Lunar Gateway in v
 quantity,del_burst_published_mbit_s,Delivery,published FARSIDE: Lunar Gateway in view 85% of the time,burst rate,9.336471,Mbit/s,calculated,sim.delivery_relay,DEC-010,
 quantity,del_burst_low_duty_duty,Delivery,"single low orbiter, planning estimate",duty cycle,0.05,1,planning estimate,sim.delivery_relay,DEC-010,
 quantity,del_burst_low_duty_mbit_s,Delivery,"single low orbiter, planning estimate",burst rate,158.720000,Mbit/s,calculated,sim.delivery_relay,DEC-010,
+quantity,relay_mask_deg,Relay orbit,baseline elevation mask,elevation mask,10,deg,planning estimate,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_n_duty,Relay orbit,"Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate)",site contact duty,1.000000,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_n_blackout_h,Relay orbit,"Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate)",maximum blackout,0.000000,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_n_peak_gb,Relay orbit,"Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,0.0000,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_n_burst_mbit_s,Relay orbit,"Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate)",downlink burst rate,7.936000,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_s_duty,Relay orbit,"Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate)",site contact duty,1.000000,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_s_blackout_h,Relay orbit,"Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate)",maximum blackout,0.000000,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_s_peak_gb,Relay orbit,"Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,0.0000,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_halo_s_burst_mbit_s,Relay orbit,"Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate)",downlink burst rate,7.936000,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_elfo12s_duty,Relay orbit,"Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",site contact duty,0.378072,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_elfo12s_blackout_h,Relay orbit,"Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",maximum blackout,145.567077,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_elfo12s_peak_gb,Relay orbit,"Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",peak running-balance buffer,704.2714,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_elfo12s_burst_mbit_s,Relay orbit,"Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",downlink burst rate,20.990712,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_polar100_duty,Relay orbit,"Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",site contact duty,0.006590,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_polar100_blackout_h,Relay orbit,"Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",maximum blackout,287.590056,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_polar100_peak_gb,Relay orbit,"Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",peak running-balance buffer,1027.0416,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_polar100_burst_mbit_s,Relay orbit,"Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",downlink burst rate,1204.337980,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_n_duty,Relay orbit,"Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate)",site contact duty,1.000000,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_n_blackout_h,Relay orbit,"Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate)",maximum blackout,0.000000,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_n_peak_gb,Relay orbit,"Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,0.0000,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_n_burst_mbit_s,Relay orbit,"Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate)",downlink burst rate,7.936000,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_s_duty,Relay orbit,"Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate)",site contact duty,1.000000,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_s_blackout_h,Relay orbit,"Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate)",maximum blackout,0.000000,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_s_peak_gb,Relay orbit,"Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,0.0000,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_halo_s_burst_mbit_s,Relay orbit,"Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate)",downlink burst rate,7.936000,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_elfo12s_duty,Relay orbit,"Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",site contact duty,0.054302,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_elfo12s_blackout_h,Relay orbit,"Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",maximum blackout,165.438981,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_elfo12s_peak_gb,Relay orbit,"Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",peak running-balance buffer,593.8880,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_elfo12s_burst_mbit_s,Relay orbit,"Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",downlink burst rate,146.145082,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_polar100_duty,Relay orbit,"Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",site contact duty,0.007089,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_polar100_blackout_h,Relay orbit,"Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",maximum blackout,284.082385,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_polar100_peak_gb,Relay orbit,"Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",peak running-balance buffer,1014.5150,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_polar100_burst_mbit_s,Relay orbit,"Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",downlink burst rate,1119.504305,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_n_duty,Relay orbit,"Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate)",site contact duty,0.825242,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_n_blackout_h,Relay orbit,"Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate)",maximum blackout,66.465686,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_n_peak_gb,Relay orbit,"Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,237.3623,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_n_burst_mbit_s,Relay orbit,"Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate)",downlink burst rate,9.616577,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_s_duty,Relay orbit,"Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate)",site contact duty,0.856893,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_s_blackout_h,Relay orbit,"Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate)",maximum blackout,46.919072,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_s_peak_gb,Relay orbit,"Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate)",peak running-balance buffer,181.9768,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_halo_s_burst_mbit_s,Relay orbit,"Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate)",downlink burst rate,9.261367,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_elfo12s_duty,Relay orbit,"Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",site contact duty,0.404155,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_elfo12s_blackout_h,Relay orbit,"Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",maximum blackout,141.511687,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_elfo12s_peak_gb,Relay orbit,"Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",peak running-balance buffer,676.9605,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_elfo12s_burst_mbit_s,Relay orbit,"Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",downlink burst rate,19.636035,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_polar100_duty,Relay orbit,"Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",site contact duty,0.006784,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_polar100_blackout_h,Relay orbit,"Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",maximum blackout,285.684599,h,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_polar100_peak_gb,Relay orbit,"Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",peak running-balance buffer,1022.5824,GB,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_tsiolkovsky_polar100_burst_mbit_s,Relay orbit,"Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",downlink burst rate,1169.866305,Mbit/s,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_isaev_polar100_joint_duty,Relay orbit,"Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate)",joint Earth/site duty,0.000000,1,calculated,sim.relay_orbit,DEC-010,
+quantity,relay_mare_moscoviense_elfo12s_joint_duty,Relay orbit,"Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate)",joint Earth/site duty,0.035671,1,calculated,sim.relay_orbit,DEC-010,
 quantity,scale_1_low_clusters,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",clusters,1,count,planning estimate,sim.delivery_relay,DEC-010,
 quantity,scale_1_low_elements,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",elements,32,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
 quantity,scale_1_low_mass_kg,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",margined mass,755.8592,kg,calculated,sim.delivery_relay,DEC-010,
@@ -189,6 +240,10 @@ check,reverse_n_core_vs_delivery,Consistency,sim.halo_link.reverse_L0.n_core,sim
 check,reverse_rate_vs_function,Consistency,sim.halo_link.reverse_L0.broadcast_mbit_s,"sim.halo_link.reverse_broadcast_mbit_s(delivery n_core, raw)",17280,1,calculated,17280,,pass
 check,snapshot_duty_rate_vs_function,Consistency,sim.halo_link.snapshot_L0.average_return_mbit_s,"sim.halo_link.average_return_mbit_s(raw, min duty)",7.200000,1,calculated,7.200000,,pass
 check,snapshot_noise_vs_function,Consistency,sim.halo_link.snapshot_L0.noise_factor,sim.halo_link.noise_factor(min duty),10,1,calculated,10,,pass
+check,relay_gb_bytes_vs_delivery,Consistency,sim.relay_orbit.GB_BYTES,sim.delivery_relay.GB_BYTES,1000000000,1,calculated,1000000000,,pass
+check,relay_gb_bytes_vs_volume_formula,Consistency,sim.relay_orbit.GB_BYTES,"1e6*3600/8/sim.delivery_relay.volume_gb(1 Mbit/s, 1 h)",1000000000,1,calculated,1000000000,,pass
+check,relay_night_hours_vs_delivery,Consistency,sim.relay_orbit.NIGHT_HOURS_EQUATORIAL,sim.delivery_relay.NIGHT_HOURS_EQUATORIAL,354,1,calculated,354,,pass
+check,relay_baseline_mask_deg,Consistency,sim.relay_orbit.BASELINE_MASK_DEG,10 deg planning-estimate elevation mask,10,1,calculated,10,,pass
 check,clock_drift_halo_vs_beamformer_row,Consistency,"sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ)",sim.beamformer_cal.clock.end_phase_deg,10.800000,1,calculated,10.800000,,pass
 check,coherence_limit_halo_vs_beamformer,Consistency,sim.halo_link.coherence_tau_limit_s,sim.beamformer_cal.compute_summary.tau_limit_s,63.983783,1,calculated,63.983783,,pass
 check,clock_drift_beamformer_binding_vs_halo,Consistency,"sim.beamformer_cal.phase_drift_deg(dump, NU_TIMING_HZ, beamformer ALLAN_DEVIATION)","sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ)",10.800000,1,calculated,10.800000,,pass
@@ -231,3 +286,21 @@ check,fw_z51_25_passive,Consistency,sim.dipole_em_fullwave.baseline_point N=25 R
 check,fw_z51_35_passive,Consistency,sim.dipole_em_fullwave.baseline_point N=35 R>0 and 0<f_sky<1,required,1,1,calculated,1,,pass
 check,fw_two_layer_frequency_vs_pathfinder,Consistency,sim.dipole_em_fullwave.two_layer_rms_span frequency,sim.pathfinder_ref.observed_frequency_hz(Z_EVAL),27315495.226308,1,calculated,27315495.226308,,pass
 check,fw_two_layer_frequency_pair,Consistency,sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency,sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency,27315495.226308,1,calculated,27315495.226308,,pass
+check,relay_rate_vs_delivery,Consistency,sim.relay_orbit.study.rate_mbit_s,sim.delivery_relay.correlator_rate_mbit_s,7.936000,1,calculated,7.936000,,pass
+check,relay_coverage_has_positive_duty,Consistency,sim.relay_orbit.coverage rows with duty > 0 exist,required,1,1,calculated,1,,pass
+check,relay_burst_identity_vs_delivery,Consistency,sim.relay_orbit.coverage rows with burst = rate/duty,sim.relay_orbit.coverage row count,144,1,calculated,144,,pass
+check,relay_gap_buffer_vs_volume_gb,Consistency,"sim.relay_orbit.coverage rows with gap buffer = volume_gb(rate, blackout_h)",sim.relay_orbit.coverage row count,144,1,calculated,144,,pass
+check,relay_burst_tsiolkovsky_north_vs_delivery,Consistency,sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_north mask 10 burst_mbit_s,"sim.delivery_relay.burst_mbit_s(P32 rate, site duty)",9.616577,1,calculated,9.616577,,pass
+check,relay_gap_tsiolkovsky_south_vs_volume,Consistency,sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_south mask 10 buffer_gap_gb,"sim.delivery_relay.volume_gb(P32 rate, blackout_h)",167.557388,1,calculated,167.557388,,pass
+check,relay_adopted_site_count,Consistency,sim.relay_orbit non-reference site count,DEC-003 top-three count,3,1,calculated,3,,pass
+check,relay_top3_ids_vs_ranking,Consistency,sim.relay_orbit non-reference site_ids,sim.adopted_ranking top three site_ids,"ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY",1,calculated,"ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY",,pass
+check,relay_top3_ids_are_dec003,Consistency,sim.adopted_ranking top three site_ids,"DEC-003 Isaev, Mare Moscoviense, Tsiolkovsky","ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY",1,calculated,"ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY",,pass
+check,relay_lat_isaev_vs_ranking,Consistency,sim.relay_orbit.sites ISAEV lat_deg,sim.adopted_ranking ISAEV lat_deg,-17.500000,1,calculated,-17.500000,,pass
+check,relay_lon_isaev_vs_ranking,Consistency,sim.relay_orbit.sites ISAEV lon_deg,sim.adopted_ranking ISAEV lon_deg,147.900000,1,calculated,147.900000,,pass
+check,relay_lat_mare_moscoviense_vs_ranking,Consistency,sim.relay_orbit.sites MARE_MOSCOVIENSE lat_deg,sim.adopted_ranking MARE_MOSCOVIENSE lat_deg,27.700000,1,calculated,27.700000,,pass
+check,relay_lon_mare_moscoviense_vs_ranking,Consistency,sim.relay_orbit.sites MARE_MOSCOVIENSE lon_deg,sim.adopted_ranking MARE_MOSCOVIENSE lon_deg,151.600000,1,calculated,151.600000,,pass
+check,relay_lat_tsiolkovsky_vs_ranking,Consistency,sim.relay_orbit.sites TSIOLKOVSKY lat_deg,sim.adopted_ranking TSIOLKOVSKY lat_deg,-22.300000,1,calculated,-22.300000,,pass
+check,relay_lon_tsiolkovsky_vs_ranking,Consistency,sim.relay_orbit.sites TSIOLKOVSKY lon_deg,sim.adopted_ranking TSIOLKOVSKY lon_deg,128.800000,1,calculated,128.800000,,pass
+check,relay_sanity_count,Consistency,sim.relay_orbit.sanity count,expected geometry sanity count,7,1,calculated,7,,pass
+check,relay_sanity_names,Consistency,sim.relay_orbit.sanity names,expected geometry sanity names,"kepler_residual,horizon_gamma,l2_axis_elevation,l2_axis_earth_block,spherical_cap,mask_monotonicity,constellation_monotonicity",1,calculated,"kepler_residual,horizon_gamma,l2_axis_elevation,l2_axis_earth_block,spherical_cap,mask_monotonicity,constellation_monotonicity",,pass
+check,relay_sanity_passed,Consistency,sim.relay_orbit.sanity passed count,sim.relay_orbit.sanity count,7,1,calculated,7,,pass

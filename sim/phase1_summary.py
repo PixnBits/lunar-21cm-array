@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Sequence
 
 from sim import adopted_ranking, beamformer_cal, delivery_relay, dipole_em_fullwave, dipole_regolith
-from sim import emissions_budget, halo_link, night_power_sizing, pathfinder_ref
+from sim import emissions_budget, halo_link, night_power_sizing, pathfinder_ref, relay_orbit
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
 
@@ -31,6 +31,29 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SITES_PATH = REPO_ROOT / "data" / "candidate_sites_v1.csv"
 FLAGS_PATH = REPO_ROOT / "data" / "magnetic_flags_v2.csv"
 SOURCES_PATH = REPO_ROOT / "data" / "candidate_sources_v1.csv"
+# Ledger orbits at the baseline elevation mask. Contact figures are calculated.
+# The ELFO period, apoapsis hemisphere, polar altitude, and mask are planning estimates.
+_RELAY_LEDGER_ORBITS: tuple[tuple[str, str], ...] = (
+    ("l2_halo_north", "halo_n"),
+    ("l2_halo_south", "halo_s"),
+    ("elfo_12h_apo_south", "elfo12s"),
+    ("polar100_n1", "polar100"),
+)
+# One ELFO and one polar case where joint Earth/site duty is below site contact duty.
+_RELAY_JOINT_CASES: tuple[tuple[str, str, str], ...] = (
+    ("ISAEV", "polar100_n1", "polar100"),
+    ("MARE_MOSCOVIENSE", "elfo_12h_apo_south", "elfo12s"),
+)
+_RELAY_TOP_IDS: tuple[str, ...] = ("ISAEV", "MARE_MOSCOVIENSE", "TSIOLKOVSKY")
+_RELAY_SANITY_NAMES: tuple[str, ...] = (
+    "kepler_residual",
+    "horizon_gamma",
+    "l2_axis_elevation",
+    "l2_axis_earth_block",
+    "spherical_cap",
+    "mask_monotonicity",
+    "constellation_monotonicity",
+)
 
 _ALLOWED_CLASSES = ("measured", "calculated", "planning estimate", "published")
 _CACHE: dict[str, object] = {}
@@ -181,6 +204,10 @@ def _emissions():
 
 def _delivery():
     return _once("delivery", delivery_relay.evaluate_study)
+
+
+def _relay():
+    return _once("relay", relay_orbit.evaluate_study)
 
 
 def _e1_baseline():
@@ -373,6 +400,376 @@ def _scale_case(n_clusters: int, battery_name: str, allowance_kg: float):
     return matches[0].total_kg
 
 
+def _relay_coverage(site_id: str, orbit_id: str, mask_deg: float | None = None):
+    mask = relay_orbit.BASELINE_MASK_DEG if mask_deg is None else mask_deg
+    matches = [
+        row
+        for row in _relay().coverage
+        if row.site_id == site_id and row.orbit_id == orbit_id and abs(row.mask_deg - mask) <= 1e-9
+    ]
+    if len(matches) != 1:
+        raise RuntimeError(f"relay coverage {site_id} {orbit_id} mask {mask} is not unique")
+    return matches[0]
+
+
+def _relay_site_name(site_id: str) -> str:
+    if site_id == "MARE_MOSCOVIENSE":
+        return "Mare Moscoviense"
+    return _source_names()[site_id]
+
+
+def _burst_matches(rate: float, duty: float, burst: float | None) -> bool:
+    """True when the stored burst is rate/duty. Zero duty stores no burst."""
+    if not math.isfinite(duty) or duty <= 0.0:
+        return burst is None
+    if duty > 1.0 or burst is None:
+        return False
+    return _same(burst, delivery_relay.burst_mbit_s(rate, duty))
+
+
+def _expected_burst(rate: float, duty: float) -> float | None:
+    if not math.isfinite(duty) or duty <= 0.0 or duty > 1.0:
+        return None
+    return delivery_relay.burst_mbit_s(rate, duty)
+
+
+def _gap_matches(rate: float, blackout_h: float, gap_gb: float) -> bool:
+    if not math.isfinite(blackout_h) or blackout_h < 0.0:
+        return False
+    return _same(gap_gb, delivery_relay.volume_gb(rate, blackout_h))
+
+
+def _relay_constant_checks() -> list[Check]:
+    checks: list[Check] = []
+    implied_bytes = 1.0e6 * 3600.0 / 8.0 / delivery_relay.volume_gb(1.0, 1.0)
+    checks.append(
+        _check(
+            "relay_gb_bytes_vs_delivery",
+            "sim.relay_orbit.GB_BYTES",
+            relay_orbit.GB_BYTES,
+            "sim.delivery_relay.GB_BYTES",
+            delivery_relay.GB_BYTES,
+        )
+    )
+    checks.append(
+        _check(
+            "relay_gb_bytes_vs_volume_formula",
+            "sim.relay_orbit.GB_BYTES",
+            relay_orbit.GB_BYTES,
+            "1e6*3600/8/sim.delivery_relay.volume_gb(1 Mbit/s, 1 h)",
+            implied_bytes,
+        )
+    )
+    checks.append(
+        _check(
+            "relay_night_hours_vs_delivery",
+            "sim.relay_orbit.NIGHT_HOURS_EQUATORIAL",
+            relay_orbit.NIGHT_HOURS_EQUATORIAL,
+            "sim.delivery_relay.NIGHT_HOURS_EQUATORIAL",
+            delivery_relay.NIGHT_HOURS_EQUATORIAL,
+        )
+    )
+    checks.append(
+        _check(
+            "relay_baseline_mask_deg",
+            "sim.relay_orbit.BASELINE_MASK_DEG",
+            relay_orbit.BASELINE_MASK_DEG,
+            "10 deg planning-estimate elevation mask",
+            10.0,
+        )
+    )
+    return checks
+
+
+def _relay_checks() -> list[Check]:
+    checks: list[Check] = []
+    study = _relay()
+    rate = delivery_relay.correlator_rate_mbit_s()
+    checks.append(
+        _check(
+            "relay_rate_vs_delivery",
+            "sim.relay_orbit.study.rate_mbit_s",
+            study.rate_mbit_s,
+            "sim.delivery_relay.correlator_rate_mbit_s",
+            rate,
+        )
+    )
+    coverage = study.coverage
+    burst_ok = sum(1 for row in coverage if _burst_matches(rate, row.duty, row.burst_mbit_s))
+    gap_ok = sum(1 for row in coverage if _gap_matches(rate, row.blackout_h, row.buffer_gap_gb))
+    positive = sum(1 for row in coverage if row.duty > 0.0)
+    checks.append(
+        _check(
+            "relay_coverage_has_positive_duty",
+            "sim.relay_orbit.coverage rows with duty > 0 exist",
+            1 if positive > 0 else 0,
+            "required",
+            1,
+        )
+    )
+    checks.append(
+        _check(
+            "relay_burst_identity_vs_delivery",
+            "sim.relay_orbit.coverage rows with burst = rate/duty",
+            burst_ok,
+            "sim.relay_orbit.coverage row count",
+            len(coverage),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_gap_buffer_vs_volume_gb",
+            "sim.relay_orbit.coverage rows with gap buffer = volume_gb(rate, blackout_h)",
+            gap_ok,
+            "sim.relay_orbit.coverage row count",
+            len(coverage),
+        )
+    )
+    north = _relay_coverage("TSIOLKOVSKY", "l2_halo_north")
+    south = _relay_coverage("TSIOLKOVSKY", "l2_halo_south")
+    checks.append(
+        _check(
+            "relay_burst_tsiolkovsky_north_vs_delivery",
+            "sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_north mask 10 burst_mbit_s",
+            north.burst_mbit_s,
+            "sim.delivery_relay.burst_mbit_s(P32 rate, site duty)",
+            _expected_burst(rate, north.duty),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_gap_tsiolkovsky_south_vs_volume",
+            "sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_south mask 10 buffer_gap_gb",
+            south.buffer_gap_gb,
+            "sim.delivery_relay.volume_gb(P32 rate, blackout_h)",
+            delivery_relay.volume_gb(rate, south.blackout_h),
+        )
+    )
+    adopted = tuple(site for site in study.sites if not site.reference)
+    adopted_ids = tuple(site.site_id for site in adopted)
+    ranked = _ranking()[:3]
+    ranked_ids = tuple(row["site_id"] for row in ranked)
+    checks.append(
+        _check(
+            "relay_adopted_site_count",
+            "sim.relay_orbit non-reference site count",
+            len(adopted),
+            "DEC-003 top-three count",
+            len(_RELAY_TOP_IDS),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_top3_ids_vs_ranking",
+            "sim.relay_orbit non-reference site_ids",
+            ",".join(adopted_ids),
+            "sim.adopted_ranking top three site_ids",
+            ",".join(ranked_ids),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_top3_ids_are_dec003",
+            "sim.adopted_ranking top three site_ids",
+            ",".join(ranked_ids),
+            "DEC-003 Isaev, Mare Moscoviense, Tsiolkovsky",
+            ",".join(_RELAY_TOP_IDS),
+        )
+    )
+    by_id = {site.site_id: site for site in adopted}
+    for row in ranked:
+        site = by_id.get(row["site_id"])
+        token = row["site_id"].lower()
+        if site is None:
+            checks.append(
+                _check(
+                    f"relay_site_{token}_present",
+                    "sim.relay_orbit non-reference site_ids",
+                    ",".join(adopted_ids),
+                    f"sim.adopted_ranking {row['site_id']}",
+                    row["site_id"],
+                )
+            )
+            continue
+        checks.append(
+            _check(
+                f"relay_lat_{token}_vs_ranking",
+                f"sim.relay_orbit.sites {site.site_id} lat_deg",
+                site.lat_deg,
+                f"sim.adopted_ranking {site.site_id} lat_deg",
+                float(row["lat_deg"]),
+            )
+        )
+        checks.append(
+            _check(
+                f"relay_lon_{token}_vs_ranking",
+                f"sim.relay_orbit.sites {site.site_id} lon_deg",
+                site.lon_deg,
+                f"sim.adopted_ranking {site.site_id} lon_deg",
+                float(row["lon_deg"]),
+            )
+        )
+    names = tuple(item.name for item in study.sanity)
+    passed = sum(1 for item in study.sanity if item.passed)
+    checks.append(
+        _check(
+            "relay_sanity_count",
+            "sim.relay_orbit.sanity count",
+            len(study.sanity),
+            "expected geometry sanity count",
+            len(_RELAY_SANITY_NAMES),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_sanity_names",
+            "sim.relay_orbit.sanity names",
+            ",".join(names),
+            "expected geometry sanity names",
+            ",".join(_RELAY_SANITY_NAMES),
+        )
+    )
+    checks.append(
+        _check(
+            "relay_sanity_passed",
+            "sim.relay_orbit.sanity passed count",
+            passed,
+            "sim.relay_orbit.sanity count",
+            len(study.sanity),
+        )
+    )
+    return checks
+
+
+def _append_relay_quantities(rows: list[Quantity]) -> None:
+    mask = relay_orbit.BASELINE_MASK_DEG
+    mask_text = _fixed(mask, 0)
+    rows.append(
+        _qty(
+            "relay_mask_deg",
+            "Relay orbit",
+            "baseline elevation mask",
+            "elevation mask",
+            mask_text,
+            "deg",
+            "planning estimate",
+            "sim.relay_orbit",
+            "DEC-010",
+        )
+    )
+    labels = {orbit.orbit_id: orbit.label for orbit in _relay().orbits}
+    for entry in _ranking()[:3]:
+        site_id = entry["site_id"]
+        site_name = _relay_site_name(site_id)
+        token = site_id.lower()
+        for orbit_id, orbit_token in _RELAY_LEDGER_ORBITS:
+            coverage = _relay_coverage(site_id, orbit_id, mask)
+            if coverage.buffer_peak_gb is None or coverage.burst_mbit_s is None:
+                raise RuntimeError(
+                    f"relay baseline {site_id} {orbit_id} has undefined peak buffer or burst"
+                )
+            item = (
+                f"{site_name}, {labels[orbit_id]}, "
+                f"{mask_text} deg elevation mask (planning estimate)"
+            )
+            prefix = f"relay_{token}_{orbit_token}"
+            rows.append(
+                _qty(
+                    f"{prefix}_duty",
+                    "Relay orbit",
+                    item,
+                    "site contact duty",
+                    _fixed(coverage.duty, 6),
+                    "1",
+                    "calculated",
+                    "sim.relay_orbit",
+                    "DEC-010",
+                )
+            )
+            rows.append(
+                _qty(
+                    f"{prefix}_blackout_h",
+                    "Relay orbit",
+                    item,
+                    "maximum blackout",
+                    _fixed(coverage.blackout_h, 6),
+                    "h",
+                    "calculated",
+                    "sim.relay_orbit",
+                    "DEC-010",
+                )
+            )
+            rows.append(
+                _qty(
+                    f"{prefix}_peak_gb",
+                    "Relay orbit",
+                    item,
+                    "peak running-balance buffer",
+                    _fixed(coverage.buffer_peak_gb, 4),
+                    "GB",
+                    "calculated",
+                    "sim.relay_orbit",
+                    "DEC-010",
+                )
+            )
+            rows.append(
+                _qty(
+                    f"{prefix}_burst_mbit_s",
+                    "Relay orbit",
+                    item,
+                    "downlink burst rate",
+                    _fixed(coverage.burst_mbit_s, 6),
+                    "Mbit/s",
+                    "calculated",
+                    "sim.relay_orbit",
+                    "DEC-010",
+                )
+            )
+    for site_id, orbit_id, orbit_token in _RELAY_JOINT_CASES:
+        coverage = _relay_coverage(site_id, orbit_id, mask)
+        item = (
+            f"{_relay_site_name(site_id)}, {labels[orbit_id]}, "
+            f"{mask_text} deg elevation mask (planning estimate)"
+        )
+        rows.append(
+            _qty(
+                f"relay_{site_id.lower()}_{orbit_token}_joint_duty",
+                "Relay orbit",
+                item,
+                "joint Earth/site duty",
+                _fixed(coverage.joint_duty, 6),
+                "1",
+                "calculated",
+                "sim.relay_orbit",
+                "DEC-010",
+            )
+        )
+
+
+def _relay_introduction() -> str:
+    mask_text = _fixed(relay_orbit.BASELINE_MASK_DEG, 0)
+    catalog = _source_names()["MARE_MOSCOVIENSE"]
+    polar = _relay_coverage("ISAEV", "polar100_n1")
+    elfo = _relay_coverage("MARE_MOSCOVIENSE", "elfo_12h_apo_south")
+    return (
+        f"Geometric site contact at the {mask_text} deg elevation mask (planning estimate) "
+        "for Isaev, Mare Moscoviense, and Tsiolkovsky, the top three DEC-003 sites. "
+        f"The published catalog spelling of the second site is {catalog}. "
+        "Duty is site contact duty (calculated). "
+        "The peak buffer is the running-balance store-and-forward depth (calculated). "
+        "The gap buffer is the correlator volume over the longest blackout (calculated). "
+        "Northern and southern L2 halo contact uses the planning-estimate amplitudes in sim.relay_orbit. "
+        "The comparison cases are a 12 h ELFO with southern apoapsis and one 100 km polar spacecraft. "
+        "The ELFO period, apoapsis hemisphere, and polar altitude are planning estimates. "
+        "Some ELFO and polar cases have a lower joint Earth/site duty (calculated). "
+        f"At Isaev the 100 km polar joint duty is {_fixed(polar.joint_duty, 6)} (calculated). "
+        f"At Mare Moscoviense the 12 h southern-apoapsis ELFO site duty is {_fixed(elfo.duty, 6)} "
+        f"and the joint duty is {_fixed(elfo.joint_duty, 6)} (calculated). "
+        "The Moon is a sphere. Crater-rim terrain masking, RF link margin, and measured contact "
+        "are outside this calculation. DEC-010 is unchanged. Issue #13 remains open."
+    )
+
+
 def _cheap_checks() -> list[Check]:
     checks: list[Check] = []
     pf = _config("sim.pathfinder_ref", pathfinder_ref.CONFIGURATIONS)
@@ -495,6 +892,7 @@ def _cheap_checks() -> list[Check]:
     duty = min(halo_link.CAPTURE_DUTIES)
     checks.append(_check("snapshot_duty_rate_vs_function", "sim.halo_link.snapshot_L0.average_return_mbit_s", snapshot.average_return_mbit_s, "sim.halo_link.average_return_mbit_s(raw, min duty)", halo_link.average_return_mbit_s(raw, duty)))
     checks.append(_check("snapshot_noise_vs_function", "sim.halo_link.snapshot_L0.noise_factor", snapshot.noise_factor, "sim.halo_link.noise_factor(min duty)", halo_link.noise_factor(duty)))
+    checks.extend(_relay_constant_checks())
     if any(not item.passed for item in checks):
         return checks
 
@@ -623,6 +1021,7 @@ def _derived_checks() -> list[Check]:
     low, high = dipole_em_fullwave.two_layer_rms_span()
     checks.append(_check("fw_two_layer_frequency_vs_pathfinder", "sim.dipole_em_fullwave.two_layer_rms_span frequency", low.frequency_hz, "sim.pathfinder_ref.observed_frequency_hz(Z_EVAL)", z_hz))
     checks.append(_check("fw_two_layer_frequency_pair", "sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency", high.frequency_hz, "sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency", low.frequency_hz))
+    checks.extend(_relay_checks())
     return checks
 
 
@@ -838,6 +1237,8 @@ def build_quantities() -> tuple[Quantity, ...]:
         rows.append(_qty(f"{qid}_duty", "Delivery", duty_case.label, "duty cycle", _fixed(duty_case.duty, 2), "1", duty_class, "sim.delivery_relay", "DEC-010"))
         rows.append(_qty(f"{qid}_mbit_s", "Delivery", duty_case.label, "burst rate", _fixed(burst.burst_mbit_s, 6), "Mbit/s", "calculated", "sim.delivery_relay", "DEC-010"))
 
+    _append_relay_quantities(rows)
+
     scale_counts = (1,) + tuple(delivery_relay.SCALE_COUNTS)
     for count in scale_counts:
         for name, allowance in (("low", low_allow), ("high", high_allow)):
@@ -980,6 +1381,7 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
             f"One P32 cluster. The {night_h} h night is the sizing duration and the deployment-time comparison window. "
             "It is not a measured traverse."
         ),
+        "Relay orbit": _relay_introduction(),
         "Scaling": "Linear replication of one cluster. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled, and no inter-cluster performance number is listed.",
     }
     for section in seen:
