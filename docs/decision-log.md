@@ -37,7 +37,7 @@ Sequential record of program and architecture decisions, including proposed entr
 
 ## DEC-004: Lunar-night power for the wired core
 - **Date:** 2026-12-29
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-29)
 - **Context:** DEC-001 includes a hardware trade for lunar-night power storage. No pathfinder night-power budget is defined. The draft trade uses illustrative continuous loads of 20-500 W (planning estimates) and is recorded in `docs/night-power-trade-v1.md`.
 - **Decision:** Use solar photovoltaic generation plus lithium-ion battery storage as the baseline for the wired core. Retain regenerative fuel cells as an alternative. Retain radioisotope heater units as a contingent alternative, subject to Pu-238 availability and launch authorization. Exclude fission surface power for the pathfinder. The trade record is `docs/night-power-trade-v1.md`.
-- **Consequences:** One or more MMRTGs are lighter than lithium-ion batteries over most of the 20-500 W illustrative range (above 13.53 W on the usable basis and above 20.34 W on the nameplate basis, calculated). The solar photovoltaic plus lithium-ion baseline rests on availability, launch authorization, and flight heritage for lunar-night far-side radio astronomy, not on mass. Starship-class cargo capacity weakens the mass argument for regenerative fuel cells. Fission remains excluded on scale and maturity. This entry is proposed; acceptance is open.
+- **Consequences:** One or more MMRTGs are lighter than lithium-ion batteries over most of the 20-500 W illustrative range (above 13.53 W on the usable basis and above 20.34 W on the nameplate basis, calculated). The solar photovoltaic plus lithium-ion baseline rests on availability, launch authorization, and flight heritage for lunar-night far-side radio astronomy, not on mass. Starship-class cargo capacity weakens the mass argument for regenerative fuel cells. Fission remains excluded on scale and maturity. Accepted as proposed (2026-12-29).

@@ -1,7 +1,7 @@
 # Lunar-Night Power Trade Study, v1
 
 - **Date:** 2026-12-29
-- **Status:** Draft. Decision pending. DEC-004 proposes the wired-core baseline and is not accepted.
+- **Status:** DEC-004 accepted as proposed (2026-12-29).
 - **Scope:** Night-power options for a modular, Earth-built pathfinder of tens of dipole elements (planning estimate) on the lunar far side at mid or low latitudes. Starship cargo delivery is assumed available from 2028 (planning estimate). The 2027 Phase-1 ground program (planning estimate) includes power-system tests.
 - **Conventions:** Every quantity is labeled measured, calculated, or planning estimate. "Published" marks a value stated by the cited source. No pathfinder power budget is defined here; the loads in Section 4 are illustrative planning estimates.
 
