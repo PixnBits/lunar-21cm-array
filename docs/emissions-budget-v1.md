@@ -1,7 +1,7 @@
 # Element self-interference emissions and shielding budget, v1
 
 - **Date:** 2026-12-29
-- **Status:** DEC-007 Accepted (2026-12-29), decision point ([issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6))
+- **Status:** DEC-007 Accepted (2026-12-29), decision point ([issue #8](https://github.com/PixnBits/lunar-21cm-array/issues/8))
 - **Model:** `sim/emissions_budget.py` (`python3 -m sim.emissions_budget`)
 - **Layout:** P32, DEC-005. Halo link: DEC-006. Core night power: DEC-004.
 
