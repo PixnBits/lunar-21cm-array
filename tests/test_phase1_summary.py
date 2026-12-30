@@ -1,0 +1,314 @@
+"""Phase-1 synthesis ledger: consistency, CLI, and the funding brief."""
+
+from __future__ import annotations
+
+import ast
+import csv
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sim import delivery_relay, night_power_sizing
+from sim.emissions_budget import format_mk
+from sim.pathfinder_ref import format_fixed
+from sim.phase1_summary import (
+    CSV_NAME,
+    MD_NAME,
+    _ALLOWED_CLASSES,
+    clear_cache,
+    main,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RESULTS = REPO_ROOT / "results"
+SUMMARY_CSV = RESULTS / CSV_NAME
+SUMMARY_MD = RESULTS / MD_NAME
+DOC = REPO_ROOT / "docs" / "phase1-program-v1.md"
+README = REPO_ROOT / "README.md"
+MODULE = REPO_ROOT / "sim" / "phase1_summary.py"
+ISSUES = (4, 6, 8, 10, 11, 13)
+DECISIONS = tuple(f"DEC-{number:03d}" for number in range(1, 11))
+
+
+def _read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _quantities(rows: list[dict[str, str]] | None = None) -> dict[str, dict[str, str]]:
+    source = rows if rows is not None else _read_csv(SUMMARY_CSV)
+    quantities = [row for row in source if row["record"] == "quantity"]
+    return {row["quantity_id"]: row for row in quantities}
+
+
+def _checks(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
+    source = rows if rows is not None else _read_csv(SUMMARY_CSV)
+    return [row for row in source if row["record"] == "check"]
+
+
+def _table_blocks(text: str) -> list[str]:
+    blocks: list[str] = []
+    current: list[str] = []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("|"):
+            current.append(line)
+        elif current:
+            blocks.append("".join(current))
+            current = []
+    if current:
+        blocks.append("".join(current))
+    return blocks
+
+
+def _run_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "sim.phase1_summary", *args],
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_module_is_stdlib_and_does_not_spawn_or_use_the_network() -> None:
+    tree = ast.parse(MODULE.read_text(encoding="utf-8"))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    assert imported <= {"__future__", "argparse", "csv", "io", "math", "sys", "dataclasses", "pathlib", "typing", "sim"}
+    assert {"subprocess", "socket", "urllib", "requests"} & imported == set()
+
+
+def test_committed_checks_compare_distinct_sources_and_pass() -> None:
+    checks = _checks()
+    assert len(checks) >= 40
+    names = [row["quantity_id"] for row in checks]
+    assert len(names) == len(set(names))
+    required = {
+        "p32_count_delivery_vs_pathfinder",
+        "spacing_pathfinder_vs_emissions",
+        "spacing_extent_vs_pathfinder",
+        "halo_radius_pathfinder_vs_delivery",
+        "night_hours_night_power_vs_pathfinder",
+        "night_hours_snapshot_default_vs_night_power",
+        "correlator_pathfinder_vs_delivery",
+        "battery_mass_low_night_power_vs_pathfinder",
+        "clock_drift_halo_vs_beamformer_row",
+        "placeholder_rms_dipole_vs_pathfinder",
+        "volume_night_mixed_sources_vs_delivery",
+        "ranking_has_five_sites",
+        "scale_100_high_vs_cluster_mass",
+    }
+    assert required <= set(names)
+    for row in checks:
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+
+
+def test_element_count_mismatch_aborts_without_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(delivery_relay, "N_ELEMENTS", 31)
+    out = tmp_path / "blocked"
+    clear_cache()
+    try:
+        code = main(["--output-dir", str(out)])
+    finally:
+        clear_cache()
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "p32_count_delivery_vs_pathfinder" in captured.err
+    assert not out.exists()
+
+
+def test_night_hours_mismatch_aborts_without_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(night_power_sizing, "NIGHT_HOURS_EQUATORIAL", 300.0)
+    out = tmp_path / "blocked"
+    out.mkdir()
+    sentinel = out / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    clear_cache()
+    try:
+        code = main(["--output-dir", str(out)])
+    finally:
+        clear_cache()
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert "night_hours_night_power_vs_pathfinder" in captured.err
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+    assert list(out.iterdir()) == [sentinel]
+
+
+def test_cli_rejects_invalid_output_arguments(tmp_path: Path) -> None:
+    empty = _run_cli(["--output-dir", ""])
+    assert empty.returncode == 1
+    assert empty.stdout == ""
+    assert empty.stderr.startswith("error:")
+    blank = _run_cli(["--output-dir", "   "])
+    assert blank.returncode == 1
+    assert blank.stdout == ""
+    assert blank.stderr.startswith("error:")
+    blocked = tmp_path / "not-a-directory"
+    blocked.write_text("x", encoding="utf-8")
+    filed = _run_cli(["--output-dir", str(blocked)])
+    assert filed.returncode == 1
+    assert filed.stdout == ""
+    assert filed.stderr.startswith("error:")
+    assert blocked.read_text(encoding="utf-8") == "x"
+    unknown = _run_cli(["--not-a-flag"])
+    assert unknown.returncode == 2
+    assert unknown.stdout == ""
+    missing = _run_cli(["--output-dir"])
+    assert missing.returncode == 2
+    assert missing.stdout == ""
+
+
+def test_cli_regenerates_committed_files_byte_for_byte(tmp_path: Path) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    completed = _run_cli(["--output-dir", str(first)])
+    assert completed.returncode == 0
+    assert completed.stderr == ""
+    csv_path = first / CSV_NAME
+    md_path = first / MD_NAME
+    assert completed.stdout == f"{csv_path}\n{md_path}\n"
+    assert set(path.name for path in first.iterdir()) == {CSV_NAME, MD_NAME}
+    assert b"\r" not in csv_path.read_bytes()
+    assert b"\r" not in md_path.read_bytes()
+    assert csv_path.read_bytes() == SUMMARY_CSV.read_bytes()
+    assert md_path.read_bytes() == SUMMARY_MD.read_bytes()
+    again = _run_cli(["--output-dir", str(second)])
+    assert again.returncode == 0
+    assert (second / CSV_NAME).read_bytes() == csv_path.read_bytes()
+    assert (second / MD_NAME).read_bytes() == md_path.read_bytes()
+
+
+def test_quantities_agree_with_committed_results() -> None:
+    qty = _quantities()
+    allowed = set(_ALLOWED_CLASSES)
+    for row in qty.values():
+        parts = [part.strip() for part in row["result_class"].split(",")]
+        assert parts and set(parts) <= allowed
+        assert row["unit"] and row["source_module"] and row["source_decision"]
+    ranking = _read_csv(RESULTS / "ranking_adopted.csv")
+    sources = {row["site_id"]: row["source_name"] for row in _read_csv(REPO_ROOT / "data" / "candidate_sources_v1.csv")}
+    for index, row in enumerate(ranking[:5], start=1):
+        assert qty[f"site_rank_{index}_id"]["value"] == row["site_id"]
+        assert qty[f"site_rank_{index}_fom"]["value"] == row["fom"]
+        assert qty[f"site_rank_{index}_name"]["value"] == sources[row["site_id"]]
+    pathfinder = next(row for row in _read_csv(RESULTS / "pathfinder_ref_v1.csv") if row["config"] == "P32")
+    assert qty["p32_n_core"]["value"] == pathfinder["n_core"]
+    assert qty["p32_n_halo"]["value"] == pathfinder["n_halo"]
+    assert qty["p32_n_baselines"]["value"] == pathfinder["n_baselines"]
+    assert qty["p32_resolution_deg"]["value"] == pathfinder["theta_full_deg"]
+    assert qty["p32_area_m2"]["value"] == pathfinder["a_coll_full_m2"]
+    assert qty["p32_rms_mjy"]["value"] == pathfinder["ds_mjy"]
+    assert qty["p32_d2n_over_d2s"]["value"] == pathfinder["d2n_over_d2s"]
+    assert qty["p32_correlator_mbit_s"]["value"] == pathfinder["rate_mbit_s"]
+    assert qty["p32_power_low_w"]["value"] == pathfinder["power_total_low_w"]
+    assert qty["p32_power_high_w"]["value"] == pathfinder["power_total_high_w"]
+    assert qty["p32_mass_low_kg"]["value"] == pathfinder["mass_total_low_kg"]
+    assert qty["p32_mass_high_kg"]["value"] == pathfinder["mass_total_high_kg"]
+    assert qty["del_gb_24h"]["value"] == pathfinder["gb_per_24h"]
+    dipole = _read_csv(RESULTS / "dipole_regolith_v1.csv")
+    baseline = [
+        row
+        for row in dipole
+        if row["option"] == "E1" and row["front_end"] == "high_z" and row["eps_r"] == "3.00"
+    ]
+    assert qty["dipole_f_res_mhz"]["value"] == baseline[0]["f_res_mhz"]
+    at_30 = next(row for row in baseline if row["frequency_mhz"] == "30.000000")
+    at_z = next(row for row in baseline if row["frequency_mhz"] == "27.315495")
+    assert qty["dipole_area_30mhz_m2"]["value"] == at_30["a_match_sky_lower_m2"]
+    assert at_30["a_match_sky_lower_m2"] == at_30["a_del_eta1_lower_m2"]
+    assert qty["dipole_rms_analytic_mjy"]["value"] == at_z["ds_highz_eta1_lower_mjy"]
+    assert qty["dipole_rms_placeholder_mjy"]["value"] == format_fixed(float(at_z["ds_placeholder_mjy"]), 3)
+    sky = [row for row in baseline if row["sky_noise_dominated"] == "yes"]
+    receiver = [row for row in baseline if row["sky_noise_dominated"] == "no"]
+    assert qty["dipole_crossover_sky_mhz"]["value"] == sky[-1]["frequency_mhz"]
+    assert qty["dipole_crossover_rx_mhz"]["value"] == receiver[0]["frequency_mhz"]
+    emissions = _read_csv(RESULTS / "emissions_budget_v1.csv")
+    seen: set[str] = set()
+    for row in emissions:
+        if row["nu_mhz"] in seen:
+            continue
+        seen.add(row["nu_mhz"])
+        qid = "emissions_t_adopted_" + row["nu_mhz"].replace(".", "p")
+        assert qty[qid]["value"] == format_mk(float(row["adopted_k"]))
+    beam = _read_csv(RESULTS / "beamformer_cal_v1.csv")
+
+    def beam_value(**wanted: str) -> str:
+        matches = [row for row in beam if all(row.get(key) == value for key, value in wanted.items())]
+        assert len(matches) == 1
+        return matches[0]["value"]
+
+    assert qty["bf_core_baselines"]["value"] == beam_value(record="geometry", quantity="n_core_baselines")
+    assert qty["bf_core_groups"]["value"] == beam_value(record="geometry", quantity="n_unique_core")
+    assert qty["bf_margin"]["value"] == beam_value(record="geometry", quantity="redundancy_margin")
+    assert qty["bf_grating_mhz"]["value"] == beam_value(record="grating", quantity="onset_mhz")
+    assert qty["bf_cmac_per_s"]["value"] == beam_value(record="compute", quantity="cmac_per_s")
+    assert qty["bf_coherence_s"]["value"] == beam_value(record="compute", quantity="tau_limit_s")
+    for subset in ("core", "full"):
+        for weighting in ("natural", "uniform"):
+            prefix = f"bf_{subset}_{weighting}"
+            common = {"record": "psf", "frequency_mhz": "50.000000", "subset": subset, "weighting": weighting}
+            assert qty[f"{prefix}_fwhm_l_deg"]["value"] == beam_value(quantity="fwhm_l_deg", **common)
+            assert qty[f"{prefix}_fwhm_m_deg"]["value"] == beam_value(quantity="fwhm_m_deg", **common)
+            assert qty[f"{prefix}_sidelobe_db"]["value"] == beam_value(quantity="sidelobe_db", **common)
+    for sigma, token in (("0.0500", "0p05"), ("0.2000", "0p20"), ("1.0000", "1p00")):
+        assert qty[f"bf_phase_rms_{token}_deg"]["value"] == beam_value(
+            record="position", frequency_mhz="50.000000", snr="inf", sigma_m=sigma, quantity="rms_phase_deg"
+        )
+    delivery = _read_csv(RESULTS / "delivery_relay_v1.csv")
+
+    def delivery_value(record: str, item: str, case: str) -> str:
+        matches = [row for row in delivery if row["record"] == record and row["item"] == item and row["case"] == case]
+        assert len(matches) == 1
+        return matches[0]["value"]
+
+    assert qty["del_mass_low_kg"]["value"] == delivery_value("mass", "total", "battery=low;allowance_kg=0")
+    assert qty["del_mass_high_kg"]["value"] == delivery_value("mass", "total", "battery=high;allowance_kg=500")
+    assert qty["del_traverse_m"]["value"] == delivery_value("geometry", "baseline_m", "")
+    assert qty["del_traverse_h"]["value"] == delivery_value("timing", "traverse", "path=baseline;speed=0.05")
+    assert qty["del_total_h"]["value"] == delivery_value("timing", "with_stops", "path=baseline;speed=0.05")
+    assert qty["del_gb_night"]["value"] == delivery_value("relay", "volume_night", "hours=354")
+    assert qty["del_burst_published_mbit_s"]["value"] == delivery_value("relay", "burst", "duty=0.85")
+    assert qty["del_burst_low_duty_mbit_s"]["value"] == delivery_value("relay", "burst", "duty=0.05")
+    assert qty["halo_raw_mbit_s"]["value"] in (RESULTS / "halo_link_v1.md").read_text(encoding="utf-8")
+    assert qty["halo_reverse_mbit_s"]["value"] in (RESULTS / "halo_link_v1.md").read_text(encoding="utf-8")
+    assert qty["scale_10_low_elements"]["value"] == "320"
+    assert qty["scale_100_high_elements"]["value"] == "3200"
+    assert qty["scale_100_high_landings"]["value"] == "3"
+    assert qty["scale_1_low_landings"]["value"] == "1"
+    assert qty["night_hours"]["value"] == "354"
+    assert qty["li_ion_kg_per_w"]["result_class"] == "calculated"
+    assert qty["mmrtg_crossover_w"]["result_class"] == "calculated"
+
+
+def test_program_document_embeds_the_ledger_and_indexes_decisions() -> None:
+    document = DOC.read_text(encoding="utf-8")
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    blocks = _table_blocks(ledger)
+    assert blocks
+    for block in blocks:
+        assert block in document
+    for decision in DECISIONS:
+        assert decision in document
+    for number in ISSUES:
+        assert f"https://github.com/PixnBits/lunar-21cm-array/issues/{number}" in document
+    assert "not found / not yet costed" in document
+    assert "Nick" in document
+    assert "Dark Ages power-spectrum detection is out of scope" in document
+    assert "inter-cluster" in document.lower() or "Inter-cluster" in document
+    readme = README.read_text(encoding="utf-8")
+    assert "docs/phase1-program-v1.md" in readme
+    assert "python3 -m sim.phase1_summary" in readme
+    assert "GDAL and rasterio; hardware trades; web interfaces." in readme
+    assert "dipole-on-regolith RF modeling" not in readme
