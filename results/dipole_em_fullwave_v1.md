@@ -16,6 +16,19 @@ The textbook 73.1 + j42.5 ohm value is the induced-EMF impedance of a sinusoidal
 | 25 | 78.6482 | 44.1799 | 73.1753 | 42.0841 | 1.436e-15 | 1.000000 |
 | 35 | 78.8438 | 44.5698 | 73.1281 | 42.3082 | 2.867e-15 | 1.000000 |
 
+## Baseline regolith mesh
+
+Baseline regolith, eps_r = 3.0, tan d = 0.005/3, h = 0.05 m. N = 25 repeats the production spectrum at that frequency. Input impedance near the antiresonance shifts with mesh and cannot be stated as converged. Sky-side effective area and P32 high-Z rms move only modestly. A measured Z_in near this antiresonance is not a comparison against a converged calculation. A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined.
+
+| MHz | N | R | X | f_sky | A_eff_sky | dS_fw |
+| --- | --- | --- | --- | --- | --- | --- |
+| 27.315495 | 15 | 2949.2487 | 1331.2898 | 0.160291 | 10.6997 | 32.4554 |
+| 27.315495 | 25 | 3512.8945 | 12.4786 | 0.159896 | 10.7309 | 33.2323 |
+| 27.315495 | 35 | 3383.9752 | -634.2028 | 0.159783 | 10.7394 | 33.6329 |
+| 30.000000 | 15 | 2191.3393 | -1690.8909 | 0.148753 | 9.4301 | 45.3760 |
+| 30.000000 | 25 | 1300.5836 | -1656.6410 | 0.147171 | 9.3988 | 46.3000 |
+| 30.000000 | 35 | 1060.3960 | -1570.9440 | 0.146735 | 9.3898 | 46.8170 |
+
 ## Baseline spectrum
 
 half_eps3.00 is the baseline half-space. A_eff_sky = lambda^2 U_zenith / P_accepted. It is not multiplied by f_sky again. T_A = f_sky T_sky + (1 - f_sky) T_moon, with T_moon = 100 K (Rotermund et al. 2026 night value, a planning input). T_sky is the pathfinder sky model. High-Z coupling uses the same Rout, CB, and v_n as `sim.dipole_regolith`. E1 areas are that analytic model at eps_r = 3, not this solver. Sky-dominated study frequencies (T_A > T_rx_ref): 5.000000, 10.000000, 17.000000 MHz. Receiver-dominated: 27.315495, 30.000000, 40.000000, 50.000000 MHz.

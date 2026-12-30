@@ -104,6 +104,19 @@ E1 analytic comparison at the published eps_r = 3.00 case. The placeholder rms s
 | dipole_rms_analytic_mjy | E1 high-Z, eps_r = 3, z=51, eta_rad = 1 | P32 analytic rms | 64.7924 | mJy | calculated | sim.dipole_regolith | DEC-008 |
 | dipole_rms_placeholder_mjy | same geometry, DEC-005 30 m^2 placeholder, not substituted | P32 placeholder rms | 11.040 | mJy | calculated | sim.dipole_regolith | DEC-008 |
 
+## Package 1
+
+Thin-wire full-wave dipole on the baseline regolith (eps_r = 3, tan d = 0.005/3, h = 0.05 m, planning estimate). The DEC-005 30 m^2 placeholder is not replaced. Input impedance near the antiresonance is not mesh-converged. Sky-side area and P32 rms move only modestly from N = 25 to N = 35 (calculated). The two-layer rms range is the minimum and maximum of the 3, 5, and 10 m depths (planning estimates) at bedrock eps_r = 7.5. The 10 m case lies inside that range (calculated). A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fw_f_res_mhz | baseline regolith, eps_r = 3, tan d = 0.005/3, h = 0.05 m (planning estimate), N = 25 | first reactance zero | 13.179688 | MHz | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_area_30mhz_m2 | baseline regolith, N = 25, 30 MHz (planning estimate) | sky-side effective area | 9.3988 | m^2 | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_rms_z51_n25_mjy | baseline regolith, N = 25, 27.315495 MHz (calculated), high-Z | P32 rms | 33.2323 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_two_rms_min_mjy | two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; minimum is two_d5_eps7.5 at 5 m (planning estimate) | P32 rms | 23.6713 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_two_rms_max_mjy | two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; maximum is two_d3_eps7.5 at 3 m (planning estimate) | P32 rms | 54.9400 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_rms_z51_n35_mjy | baseline regolith, N = 35, 27.315495 MHz (calculated), high-Z, compared with N = 25 | P32 rms | 33.6329 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+
 ## Beamformer
 
 Core redundancy, grating onset, beams at the halo timing frequency, noiseless placement phase RMS, clock coherence limit, and correlator multiply-add rate. Placement sigmas are planning estimates.
@@ -238,6 +251,19 @@ Each check reads two module entry points. A failed check prevents this file from
 | core_baselines_geometry_vs_combinatorial | sim.beamformer_cal.geometry.n_core_baselines | 276 | n_core(n_core-1)/2 | 276 | pass |
 | redundancy_margin_vs_definition | sim.beamformer_cal.geometry.margin | 214 | n_core_baselines-(n_core+n_unique) | 214 | pass |
 | a_eff_pathfinder_vs_dipole | sim.pathfinder_ref.A_EFF_M2 | 30 | sim.dipole_regolith.A_EFF_M2 | 30 | pass |
+| fw_length_vs_e1 | sim.dipole_em_fullwave.LENGTH_M | 10 | sim.dipole_regolith.E1.length_m | 10 | pass |
+| fw_radius_vs_dipole | sim.dipole_em_fullwave.RADIUS_M | 0.001000 | sim.dipole_regolith.WIRE_RADIUS_M | 0.001000 | pass |
+| fw_eps_vs_dipole | sim.dipole_em_fullwave.baseline_stack.eps_r | 3 | sim.dipole_regolith.EPS_FARSIDE | 3 | pass |
+| fw_tand_vs_dipole | sim.dipole_em_fullwave.baseline_stack.tan_d | 0.001667 | sim.dipole_regolith.TAN_D_BASELINE | 0.001667 | pass |
+| fw_aeff_vs_pathfinder | sim.dipole_em_fullwave.A_EFF_M2 | 30 | sim.pathfinder_ref.A_EFF_M2 | 30 | pass |
+| fw_c_vs_pathfinder | sim.dipole_em_fullwave.C_M_S | 299792458 | sim.pathfinder_ref.C_M_S | 299792458 | pass |
+| fw_halfwave_vs_pathfinder_c | sim.dipole_em_fullwave.halfwave_hz | 14989622.900000 | sim.pathfinder_ref.C_M_S/(2 L) | 14989622.900000 | pass |
+| fw_halfwave_vs_dipole_ideal | sim.dipole_em_fullwave.halfwave_hz | 14989622.900000 | sim.dipole_regolith.ideal_halfwave_hz(E1, n_eff=1) | 14989622.900000 | pass |
+| fw_z51_hz_vs_pathfinder | sim.dipole_em_fullwave.study_frequencies_hz z=51 | 27315495.226308 | sim.pathfinder_ref.observed_frequency_hz(Z_EVAL) | 27315495.226308 | pass |
+| fw_element_count_vs_pathfinder | sim.dipole_em_fullwave.p32_element_count | 32 | sim.pathfinder_ref.P32 | 32 | pass |
+| fw_tmoon_vs_dipole | sim.dipole_em_fullwave.T_MOON_K | 100 | sim.dipole_regolith.T_MOON_K | 100 | pass |
+| fw_receiver_r_vs_dipole | sim.dipole_em_fullwave.receiver_impedance(z=51) real | 0.027713 | sim.dipole_regolith.receiver_impedance(z=51) real | 0.027713 | pass |
+| fw_receiver_x_vs_dipole | sim.dipole_em_fullwave.receiver_impedance(z=51) imag | -166.472690 | sim.dipole_regolith.receiver_impedance(z=51) imag | -166.472690 | pass |
 | voltage_halo_vs_pathfinder | sim.halo_link.raw_voltage_mbit_s | 720 | sim.pathfinder_ref.voltage_element_mbit_s | 720 | pass |
 | voltage_beamformer_vs_halo | sim.beamformer_cal.compute_summary.voltage_element_mbit_s | 720 | sim.halo_link.raw_voltage_mbit_s | 720 | pass |
 | reverse_n_core_vs_delivery | sim.halo_link.reverse_L0.n_core | 24 | sim.delivery_relay.N_CORE_X*N_CORE_Y | 24 | pass |
@@ -278,3 +304,11 @@ Each check reads two module entry points. A failed check prevents this file from
 | burst_0.05_vs_function | sim.delivery_relay.burst_rows | 158.720000 | sim.delivery_relay.burst_mbit_s | 158.720000 | pass |
 | ranking_has_five_sites | sim.adopted_ranking kept-site count is at least 5 | 1 | required | 1 | pass |
 | ranking_top_is_kept_order | sim.adopted_ranking rank 1 | 1 | required | 1 | pass |
+| fw_e1_area_30_vs_dipole | sim.dipole_em_fullwave.comparison_anchors area at 30 MHz | 2.855578 | sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz | 2.855578 | pass |
+| fw_e1_rms_z51_vs_dipole | sim.dipole_em_fullwave.comparison_anchors E1 rms at z=51 | 64.792379 | sim.dipole_regolith.ds_highz_eta1_lower_mjy at z=51 | 64.792379 | pass |
+| fw_placeholder_rms_vs_pathfinder | sim.dipole_em_fullwave.comparison_anchors placeholder rms | 11.039700 | sim.pathfinder_ref.P32.ds_mjy | 11.039700 | pass |
+| fw_z51_15_passive | sim.dipole_em_fullwave.baseline_point N=15 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_z51_25_passive | sim.dipole_em_fullwave.baseline_point N=25 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_z51_35_passive | sim.dipole_em_fullwave.baseline_point N=35 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_two_layer_frequency_vs_pathfinder | sim.dipole_em_fullwave.two_layer_rms_span frequency | 27315495.226308 | sim.pathfinder_ref.observed_frequency_hz(Z_EVAL) | 27315495.226308 | pass |
+| fw_two_layer_frequency_pair | sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency | 27315495.226308 | sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency | 27315495.226308 | pass |

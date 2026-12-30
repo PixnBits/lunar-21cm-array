@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-from sim import adopted_ranking, beamformer_cal, delivery_relay, dipole_regolith
+from sim import adopted_ranking, beamformer_cal, delivery_relay, dipole_em_fullwave, dipole_regolith
 from sim import emissions_budget, halo_link, night_power_sizing, pathfinder_ref
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
@@ -71,6 +71,7 @@ class Quantity:
 def clear_cache() -> None:
     """Drop cached module evaluations. Checks always re-read live constants."""
     _CACHE.clear()
+    dipole_em_fullwave.clear_solver_cache()
 
 
 def _once(key: str, factory):
@@ -464,6 +465,23 @@ def _cheap_checks() -> list[Check]:
     checks.append(_check("core_baselines_geometry_vs_combinatorial", "sim.beamformer_cal.geometry.n_core_baselines", geometry.n_core_baselines, "n_core(n_core-1)/2", geometry.n_core * (geometry.n_core - 1) // 2))
     checks.append(_check("redundancy_margin_vs_definition", "sim.beamformer_cal.geometry.margin", geometry.margin, "n_core_baselines-(n_core+n_unique)", geometry.n_core_baselines - (geometry.n_core + geometry.n_unique_core)))
     checks.append(_check("a_eff_pathfinder_vs_dipole", "sim.pathfinder_ref.A_EFF_M2", pathfinder_ref.A_EFF_M2, "sim.dipole_regolith.A_EFF_M2", dipole_regolith.A_EFF_M2))
+    e1 = dipole_regolith.require_option("E1")
+    z_hz = pathfinder_ref.observed_frequency_hz(pathfinder_ref.Z_EVAL)
+    receiver = dipole_em_fullwave.receiver_impedance(z_hz)
+    analytic_receiver = dipole_regolith.receiver_impedance(z_hz)
+    checks.append(_check("fw_length_vs_e1", "sim.dipole_em_fullwave.LENGTH_M", dipole_em_fullwave.LENGTH_M, "sim.dipole_regolith.E1.length_m", e1.length_m))
+    checks.append(_check("fw_radius_vs_dipole", "sim.dipole_em_fullwave.RADIUS_M", dipole_em_fullwave.RADIUS_M, "sim.dipole_regolith.WIRE_RADIUS_M", dipole_regolith.WIRE_RADIUS_M))
+    checks.append(_check("fw_eps_vs_dipole", "sim.dipole_em_fullwave.baseline_stack.eps_r", dipole_em_fullwave.baseline_stack().eps_r, "sim.dipole_regolith.EPS_FARSIDE", dipole_regolith.EPS_FARSIDE))
+    checks.append(_check("fw_tand_vs_dipole", "sim.dipole_em_fullwave.baseline_stack.tan_d", dipole_em_fullwave.baseline_stack().tan_d, "sim.dipole_regolith.TAN_D_BASELINE", dipole_regolith.TAN_D_BASELINE))
+    checks.append(_check("fw_aeff_vs_pathfinder", "sim.dipole_em_fullwave.A_EFF_M2", dipole_em_fullwave.A_EFF_M2, "sim.pathfinder_ref.A_EFF_M2", pathfinder_ref.A_EFF_M2))
+    checks.append(_check("fw_c_vs_pathfinder", "sim.dipole_em_fullwave.C_M_S", dipole_em_fullwave.C_M_S, "sim.pathfinder_ref.C_M_S", pathfinder_ref.C_M_S))
+    checks.append(_check("fw_halfwave_vs_pathfinder_c", "sim.dipole_em_fullwave.halfwave_hz", dipole_em_fullwave.halfwave_hz(), "sim.pathfinder_ref.C_M_S/(2 L)", pathfinder_ref.C_M_S / (2.0 * dipole_em_fullwave.LENGTH_M)))
+    checks.append(_check("fw_halfwave_vs_dipole_ideal", "sim.dipole_em_fullwave.halfwave_hz", dipole_em_fullwave.halfwave_hz(), "sim.dipole_regolith.ideal_halfwave_hz(E1, n_eff=1)", dipole_regolith.ideal_halfwave_hz(e1.length_m, 1.0)))
+    checks.append(_check("fw_z51_hz_vs_pathfinder", "sim.dipole_em_fullwave.study_frequencies_hz z=51", dipole_em_fullwave.study_frequencies_hz()[3], "sim.pathfinder_ref.observed_frequency_hz(Z_EVAL)", z_hz))
+    checks.append(_check("fw_element_count_vs_pathfinder", "sim.dipole_em_fullwave.p32_element_count", dipole_em_fullwave.p32_element_count(), "sim.pathfinder_ref.P32", pf_n))
+    checks.append(_check("fw_tmoon_vs_dipole", "sim.dipole_em_fullwave.T_MOON_K", dipole_em_fullwave.T_MOON_K, "sim.dipole_regolith.T_MOON_K", dipole_regolith.T_MOON_K))
+    checks.append(_check("fw_receiver_r_vs_dipole", "sim.dipole_em_fullwave.receiver_impedance(z=51) real", receiver.real, "sim.dipole_regolith.receiver_impedance(z=51) real", analytic_receiver.real))
+    checks.append(_check("fw_receiver_x_vs_dipole", "sim.dipole_em_fullwave.receiver_impedance(z=51) imag", receiver.imag, "sim.dipole_regolith.receiver_impedance(z=51) imag", analytic_receiver.imag))
 
     raw = halo_link.raw_voltage_mbit_s()
     checks.append(_check("voltage_halo_vs_pathfinder", "sim.halo_link.raw_voltage_mbit_s", raw, "sim.pathfinder_ref.voltage_element_mbit_s", pathfinder_ref.voltage_element_mbit_s()))
@@ -589,6 +607,22 @@ def _derived_checks() -> list[Check]:
     )
     if len(ranked) >= 5:
         checks.append(_check("ranking_top_is_kept_order", "sim.adopted_ranking rank 1", int(ranked[0]["rank"]), "required", 1))
+
+    z_hz = pathfinder_ref.observed_frequency_hz(pathfinder_ref.Z_EVAL)
+    area_30, _rms_30, _placeholder_30 = dipole_em_fullwave.comparison_anchors(30.0e6)
+    _area_z, rms_e1, placeholder = dipole_em_fullwave.comparison_anchors(z_hz)
+    checks.append(_check("fw_e1_area_30_vs_dipole", "sim.dipole_em_fullwave.comparison_anchors area at 30 MHz", area_30, "sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz", _dipole_at(30.0e6).a_match_sky_lower_m2))
+    checks.append(_check("fw_e1_rms_z51_vs_dipole", "sim.dipole_em_fullwave.comparison_anchors E1 rms at z=51", rms_e1, "sim.dipole_regolith.ds_highz_eta1_lower_mjy at z=51", _dipole_at(z_hz).ds_highz_eta1_lower_mjy))
+    checks.append(_check("fw_placeholder_rms_vs_pathfinder", "sim.dipole_em_fullwave.comparison_anchors placeholder rms", placeholder, "sim.pathfinder_ref.P32.ds_mjy", _p32_row().ds_mjy))
+    coarse = dipole_em_fullwave.baseline_point(z_hz, 15)
+    production = dipole_em_fullwave.baseline_point(z_hz)
+    fine = dipole_em_fullwave.baseline_point(z_hz, 35)
+    for label, point in (("N=15", coarse), ("N=25", production), ("N=35", fine)):
+        passive = 1 if point.z_in.real > 0.0 and 0.0 < point.f_sky < 1.0 else 0
+        checks.append(_check(f"fw_z51_{label[2:]}_passive", f"sim.dipole_em_fullwave.baseline_point {label} R>0 and 0<f_sky<1", passive, "required", 1))
+    low, high = dipole_em_fullwave.two_layer_rms_span()
+    checks.append(_check("fw_two_layer_frequency_vs_pathfinder", "sim.dipole_em_fullwave.two_layer_rms_span frequency", low.frequency_hz, "sim.pathfinder_ref.observed_frequency_hz(Z_EVAL)", z_hz))
+    checks.append(_check("fw_two_layer_frequency_pair", "sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency", high.frequency_hz, "sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency", low.frequency_hz))
     return checks
 
 
@@ -737,6 +771,20 @@ def build_quantities() -> tuple[Quantity, ...]:
     rows.append(_qty("dipole_ratio_rx", "Dipole", "T_A/T_rx_ref at the first receiver-noise-dominated frequency", "ratio", _sci(receiver[0].ratio_ta_over_trxref_lower), "1", "calculated", "sim.dipole_regolith", "DEC-008"))
     rows.append(_qty("dipole_rms_analytic_mjy", "Dipole", "E1 high-Z, eps_r = 3, z=51, eta_rad = 1", "P32 analytic rms", _fixed(z_row.ds_highz_eta1_lower_mjy, 4), "mJy", "calculated", "sim.dipole_regolith", "DEC-008"))
     rows.append(_qty("dipole_rms_placeholder_mjy", "Dipole", "same geometry, DEC-005 30 m^2 placeholder, not substituted", "P32 placeholder rms", _fixed(z_row.ds_placeholder_mjy, 3), "mJy", "calculated", "sim.dipole_regolith", "DEC-008"))
+
+    z_hz = pathfinder_ref.observed_frequency_hz(pathfinder_ref.Z_EVAL)
+    z_mhz = _fixed(z_hz / 1e6, 6)
+    resonance_hz, _resonance_z = dipole_em_fullwave.baseline_resonance()
+    fw_30 = dipole_em_fullwave.baseline_point(30.0e6)
+    fw_25 = dipole_em_fullwave.baseline_point(z_hz)
+    fw_35 = dipole_em_fullwave.baseline_point(z_hz, 35)
+    fw_low, fw_high = dipole_em_fullwave.two_layer_rms_span()
+    rows.append(_qty("fw_f_res_mhz", "Package 1", "baseline regolith, eps_r = 3, tan d = 0.005/3, h = 0.05 m (planning estimate), N = 25", "first reactance zero", _fixed(resonance_hz / 1e6, 6), "MHz", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
+    rows.append(_qty("fw_area_30mhz_m2", "Package 1", "baseline regolith, N = 25, 30 MHz (planning estimate)", "sky-side effective area", _fixed(fw_30.a_eff_sky_m2, 4), "m^2", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
+    rows.append(_qty("fw_rms_z51_n25_mjy", "Package 1", f"baseline regolith, N = 25, {z_mhz} MHz (calculated), high-Z", "P32 rms", _fixed(fw_25.ds_fullwave_mjy, 4), "mJy", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
+    rows.append(_qty("fw_two_rms_min_mjy", "Package 1", f"two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; minimum is {fw_low.case} at {_fixed(fw_low.depth_m, 0)} m (planning estimate)", "P32 rms", _fixed(fw_low.rms_mjy, 4), "mJy", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
+    rows.append(_qty("fw_two_rms_max_mjy", "Package 1", f"two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; maximum is {fw_high.case} at {_fixed(fw_high.depth_m, 0)} m (planning estimate)", "P32 rms", _fixed(fw_high.rms_mjy, 4), "mJy", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
+    rows.append(_qty("fw_rms_z51_n35_mjy", "Package 1", f"baseline regolith, N = 35, {z_mhz} MHz (calculated), high-Z, compared with N = 25", "P32 rms", _fixed(fw_35.ds_fullwave_mjy, 4), "mJy", "calculated", "sim.dipole_em_fullwave", "DEC-008"))
 
     geometry = _beamformer().geometry
     compute = _beamformer().compute
@@ -913,6 +961,19 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Dipole": (
             f"E1 analytic comparison at the published eps_r = {eps} case. "
             f"The placeholder rms stays on the DEC-005 {area} m^2 area (planning estimate, published)."
+        ),
+        "Package 1": (
+            "Thin-wire full-wave dipole on the baseline regolith "
+            "(eps_r = 3, tan d = 0.005/3, h = 0.05 m, planning estimate). "
+            f"The DEC-005 {area} m^2 placeholder is not replaced. "
+            "Input impedance near the antiresonance is not mesh-converged. "
+            "Sky-side area and P32 rms move only modestly from N = 25 to N = 35 (calculated). "
+            "The two-layer rms range is the minimum and maximum of the 3, 5, and 10 m depths "
+            "(planning estimates) at bedrock eps_r = 7.5. The 10 m case lies inside that range (calculated). "
+            "A physical measurement check of the full-wave or layered-medium sky-side effective area "
+            "A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required "
+            "before reopening DEC-008 or replacing the 30 m^2 placeholder. "
+            "The numerical tolerance remains undefined."
         ),
         "Beamformer": "Core redundancy, grating onset, beams at the halo timing frequency, noiseless placement phase RMS, clock coherence limit, and correlator multiply-add rate. Placement sigmas are planning estimates.",
         "Delivery": (

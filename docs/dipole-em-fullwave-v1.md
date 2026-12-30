@@ -28,7 +28,9 @@ At the z = 51 frequency, 27.315495 MHz (calculated from the measured rest freque
 | Analytic E1, high-Z | 64.7924 |
 | 30 m^2 placeholder, sky temperature only | 11.040 |
 
-The full-wave element is quieter than E1 at this frequency and noisier than the placeholder. The placeholder stays in the DEC-005 reference. This package does not close issue #10. Closure still requires a measured impedance or beam. The numeric tolerance is not yet defined. Package 3, the regolith-simulant bench, remains gated on Nick's explicit hardware go. Package 1 is computational and does not need that go.
+The full-wave element is quieter than E1 at this frequency and noisier than the placeholder. The placeholder stays in the DEC-005 reference. A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. Package 3 remains gated on Nick's explicit hardware go. Package 1 is computational and does not need that go.
+
+On the baseline regolith, N = 15, 25, and 35 were solved at 27.315495 MHz (calculated) and at 30 MHz (planning estimate). At 27.315495 MHz, near the antiresonance, Z_in moves from 2949.2487 + j1331.2898 ohm at N = 15, through 3512.8945 + j12.4786 ohm at N = 25, to 3383.9752 - j634.2028 ohm at N = 35 (calculated). That impedance cannot be stated as converged. Sky-side area moves from 10.6997 m^2 to 10.7394 m^2 and the P32 high-Z rms from 32.4554 mJy to 33.6329 mJy (calculated). At 30 MHz the resistance still moves from 2191.3393 ohm to 1060.3960 ohm, while the sky-side area stays within 9.3898 m^2 to 9.4301 m^2 and the rms within 45.3760 mJy to 46.8170 mJy (calculated). A measured Z_in near the antiresonance is not a comparison against a converged calculation.
 
 The free-space check at L = λ/2 (14.989623 MHz, calculated) separates two impedances. The sinusoidal induced-EMF reaction on the N = 25 rooftop matrix is 73.1753 + j42.0841 ohm (calculated), against the textbook 73.1 + j42.5 ohm (published, Balanis; Harrington). The driven delta-gap solution on the same mesh is 78.6482 + j44.1799 ohm (calculated). The gap is one segment wide, so that driven value is not the textbook figure. The first free-space reactance zero is 14.539063 MHz, L/λ = 0.4850, with R = 71.8902 ohm and X = -1.4666 ohm (calculated). That sits at the top of the usual thin-wire shortening band near 0.48 λ.
 
@@ -40,7 +42,7 @@ Time dependence is e^{jωt}. The vertical wavenumber uses the square root with I
 
 ### 2.1 Thin-wire method of moments
 
-The unknown is the current on a straight PEC wire of length L = 10 m and radius a = 1 mm, along x. The basis is the rooftop (piecewise-linear triangle) on interior nodes. Segment counts are odd, so no node sits at the feed. The center gap lies between the two nodes that straddle x = 0. End nodes are fixed at I = 0. The production mesh is N = 25 segments. N = 15 and N = 35 are the convergence check.
+The unknown is the current on a straight PEC wire of length L = 10 m and radius a = 1 mm, along x. The basis is the rooftop (piecewise-linear triangle) on interior nodes. Segment counts are odd, so no node sits at the feed. The center gap lies between the two nodes that straddle x = 0. End nodes are fixed at I = 0. The production mesh is N = 25 segments. N = 15 and N = 35 are the convergence check, in free space at L = λ/2 and on the baseline regolith at 27.315495 MHz (calculated) and at 30 MHz (planning estimate).
 
 The direct impedance uses the exact thin-wire kernel R = sqrt((x − x')^2 + a^2) and the free-space Green's function G = e^{-jkR} / (4πR). In the rooftop Galerkin form,
 
@@ -146,6 +148,27 @@ The half-wave frequency below is c / (2 L) = 14.989623 MHz (calculated). Symmetr
 
 From N = 25 to N = 35 the driven impedance moves by +0.1956 + j0.3899 ohm (calculated). From N = 15 to N = 25 it moves by +0.3830 + j1.2692 ohm (calculated). The slow drift is the shrinking gap, not a failure of the sinusoidal reaction. That reaction at N = 25 is 0.075 ohm in resistance and 0.416 ohm in reactance from 73.1 + j42.5.
 
+### Baseline regolith mesh
+
+The production mesh on the baseline regolith (eps_r = 3.0, tan δ = 0.005/3, h = 0.05 m, planning estimate) is N = 25. N = 15 and N = 35 are the same odd segment counts used in free space. N = 25 matches the baseline spectrum at each frequency. The table below is the generated mesh block.
+
+| MHz | N | R | X | f_sky | A_eff_sky | dS_fw |
+| --- | --- | --- | --- | --- | --- | --- |
+| 27.315495 | 15 | 2949.2487 | 1331.2898 | 0.160291 | 10.6997 | 32.4554 |
+| 27.315495 | 25 | 3512.8945 | 12.4786 | 0.159896 | 10.7309 | 33.2323 |
+| 27.315495 | 35 | 3383.9752 | -634.2028 | 0.159783 | 10.7394 | 33.6329 |
+| 30.000000 | 15 | 2191.3393 | -1690.8909 | 0.148753 | 9.4301 | 45.3760 |
+| 30.000000 | 25 | 1300.5836 | -1656.6410 | 0.147171 | 9.3988 | 46.3000 |
+| 30.000000 | 35 | 1060.3960 | -1570.9440 | 0.146735 | 9.3898 | 46.8170 |
+
+R and X are the driven input impedance in ohm. A_eff_sky is the sky-side effective area in m^2. dS_fw is the P32 high-Z rms in mJy. Every entry is calculated.
+
+At 27.315495 MHz (calculated) the feed is near the antiresonance. From N = 15 to N = 25 the driven impedance moves by +563.6458 - j1318.8112 ohm (calculated). From N = 25 to N = 35 it moves by -128.9193 - j646.6814 ohm (calculated). The reactance changes sign. Input impedance near the antiresonance shifts substantially with mesh and cannot be stated as converged. Sky-side area moves from 10.6997 m^2 to 10.7394 m^2, a span of 0.0397 m^2 (calculated). P32 high-Z rms moves from 32.4554 mJy to 33.6329 mJy, a span of 1.1775 mJy (calculated). From N = 25 to N = 35 the rms moves by +0.4006 mJy (calculated). f_sky stays between 0.159783 and 0.160291 (calculated).
+
+At 30 MHz (planning estimate) the resistance moves from 2191.3393 ohm at N = 15 to 1060.3960 ohm at N = 35, a drop of 1130.9433 ohm (calculated). Reactance moves from -1690.8909 ohm to -1570.9440 ohm (calculated). Sky-side area stays within 9.3898 m^2 to 9.4301 m^2 and the rms within 45.3760 mJy to 46.8170 mJy (calculated).
+
+The implication for Package 3 is that a measured Z_in, near the antiresonance or in the high-impedance region above it, cannot be compared with a single mesh as a converged prediction. Sky-side area and P32 sensitivity are the stable calculated quantities for that comparison. Neither quantity reopens DEC-008. The numerical tolerance remains undefined.
+
 Passivity on the baseline spectrum holds at every study frequency: R_in > 0 and 0 < f_sky < 1 (calculated). Free-space f_sky is 0.500000 and the power ratio is 1.000000 at the half-wave mesh, and 1.000008 at 50 MHz (calculated).
 
 The production Sommerfeld step minus the dense trapezoid, baseline, 30 MHz, N = 25, is −11.2851 + j1.0753 ohm (calculated).
@@ -199,11 +222,11 @@ Loss tangent from 0.001 to 0.010 moves the z = 51 rms by less than 0.01 mJy (cal
 
 ## 7. Implications for DEC-008 and Package 3
 
-DEC-008 adopted the analytic E1 comparison and kept the constant 30 m^2 placeholder in the P32 reference. It reopens when a full-wave or layered-medium A_eff(f) has been checked against a measurement. This package supplies the full-wave and layered-medium calculation. It does not supply the measurement, and the acceptance tolerance is not yet defined. Issue #10 stays open. The P32 ledger is unchanged: `sim/phase1_summary.py` and the DEC-005 placeholder are not edited here.
+DEC-008 adopted the analytic E1 comparison and kept the constant 30 m^2 placeholder in the P32 reference. This package supplies the full-wave and layered-medium calculation. It does not supply the measurement. A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. Issue #10 stays open. `sim/phase1_summary.py` now records the Package 1 quantities in the Phase-1 rollup. The DEC-005 30 m^2 placeholder is not edited.
 
 What the calculation changes in the argument, without changing the reference, is the size and the shape of the gap. At 30 MHz the full-wave sky-side area is 9.3988 m^2, about three times the E1 area of 2.8556 m^2 and about one third of the placeholder. At 27.315495 MHz the full-wave rms is 33.2323 mJy, about half the E1 rms of 64.7924 mJy and about three times the placeholder rms of 11.040 mJy. A funder should treat 30 m^2 as an inherited planning input (Smith and Pober 2025; FarView NEC), not as the prediction of this solver.
 
-Package 3 is the regolith-simulant measurement of impedance and beam. It is powered RF. It does not start without Nick's explicit hardware go. The useful comparison, once that go exists, is Z_in(f) and a sky-versus-ground partition against this CSV, at the baseline eps_r = 3 case and at a second permittivity inside 2.05 to 3.85. The tolerance remains the open DEC-008 item.
+Package 3 is the regolith-simulant measurement of impedance and beam. It is powered RF. It does not start without Nick's explicit hardware go. Near the antiresonance, calculated Z_in shifts by hundreds of ohms from N = 15 to N = 35 (calculated, Section 4). A measured Z_in should not be accepted or rejected against one mesh as if that impedance were converged. Sky-side area and the P32 rms move only modestly and are the quantities to carry into the comparison, at the baseline eps_r = 3 case and at a second permittivity inside 2.05 to 3.85. They still do not replace the placeholder. The numerical tolerance remains undefined.
 
 ## 8. Limitations
 
@@ -213,4 +236,4 @@ Ground power is accepted power minus sky power. Dielectric loss and any surface-
 
 The production Sommerfeld step differs from the dense trapezoid by −11.2851 + j1.0753 ohm at the baseline 30 MHz point (calculated). Areas and sensitivities inherit that quadrature uncertainty. The Hankel expansion for the Bessel functions is accurate to about 10^{-11} at |z| = 15 (calculated against the power series). It is not the dominant error.
 
-No bench measurement has been compared with these impedances or areas. Until that comparison exists, DEC-008 does not replace the DEC-005 30 m^2 placeholder.
+No bench measurement has been compared with these impedances or areas. A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined.

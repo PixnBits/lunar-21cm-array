@@ -14,7 +14,7 @@ The 354 h figure is the published equatorial night used to size storage (DEC-004
 
 The adopted far-side screen keeps five leading sites. The published source spelling of the second is Mare Muscoviense. DEC-002 prose uses Mare Moscoviense. Scores are in the ledger.
 
-No project cost is computed. Costs and schedules for the 2027 work are not found / not yet costed. The year 2027 is the DEC-001 planning estimate for the ground program, not a funded schedule. Any test that powers an RF or optical transmitter, a power rig, or moving or heating hardware requires Nick's explicit go.
+No project cost is computed. Costs and schedules for the 2027 work are not found / not yet costed. The year 2027 is the DEC-001 planning estimate for the ground program, not a funded schedule. Any test that powers an RF or optical transmitter, a power rig, or moving or heating hardware requires Nick's explicit go. Computational Package 1 is complete. Packages 2-6 remain gated on Nick's explicit hardware go. DEC-008 and issue #10 remain open pending Package 3 measurement. The DEC-005 30 m^2 placeholder is unchanged.
 
 ## 2. Unified P32 baseline
 
@@ -125,6 +125,19 @@ E1 analytic comparison at the published eps_r = 3.00 case. The placeholder rms s
 | dipole_ratio_rx | T_A/T_rx_ref at the first receiver-noise-dominated frequency | ratio | 1.995e-1 | 1 | calculated | sim.dipole_regolith | DEC-008 |
 | dipole_rms_analytic_mjy | E1 high-Z, eps_r = 3, z=51, eta_rad = 1 | P32 analytic rms | 64.7924 | mJy | calculated | sim.dipole_regolith | DEC-008 |
 | dipole_rms_placeholder_mjy | same geometry, DEC-005 30 m^2 placeholder, not substituted | P32 placeholder rms | 11.040 | mJy | calculated | sim.dipole_regolith | DEC-008 |
+
+## Package 1
+
+Thin-wire full-wave dipole on the baseline regolith (eps_r = 3, tan d = 0.005/3, h = 0.05 m, planning estimate). The DEC-005 30 m^2 placeholder is not replaced. Input impedance near the antiresonance is not mesh-converged. Sky-side area and P32 rms move only modestly from N = 25 to N = 35 (calculated). The two-layer rms range is the minimum and maximum of the 3, 5, and 10 m depths (planning estimates) at bedrock eps_r = 7.5. The 10 m case lies inside that range (calculated). A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fw_f_res_mhz | baseline regolith, eps_r = 3, tan d = 0.005/3, h = 0.05 m (planning estimate), N = 25 | first reactance zero | 13.179688 | MHz | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_area_30mhz_m2 | baseline regolith, N = 25, 30 MHz (planning estimate) | sky-side effective area | 9.3988 | m^2 | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_rms_z51_n25_mjy | baseline regolith, N = 25, 27.315495 MHz (calculated), high-Z | P32 rms | 33.2323 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_two_rms_min_mjy | two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; minimum is two_d5_eps7.5 at 5 m (planning estimate) | P32 rms | 23.6713 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_two_rms_max_mjy | two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; maximum is two_d3_eps7.5 at 3 m (planning estimate) | P32 rms | 54.9400 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
+| fw_rms_z51_n35_mjy | baseline regolith, N = 35, 27.315495 MHz (calculated), high-Z, compared with N = 25 | P32 rms | 33.6329 | mJy | calculated | sim.dipole_em_fullwave | DEC-008 |
 
 ## Beamformer
 
@@ -260,6 +273,19 @@ Each check reads two module entry points. A failed check prevents this file from
 | core_baselines_geometry_vs_combinatorial | sim.beamformer_cal.geometry.n_core_baselines | 276 | n_core(n_core-1)/2 | 276 | pass |
 | redundancy_margin_vs_definition | sim.beamformer_cal.geometry.margin | 214 | n_core_baselines-(n_core+n_unique) | 214 | pass |
 | a_eff_pathfinder_vs_dipole | sim.pathfinder_ref.A_EFF_M2 | 30 | sim.dipole_regolith.A_EFF_M2 | 30 | pass |
+| fw_length_vs_e1 | sim.dipole_em_fullwave.LENGTH_M | 10 | sim.dipole_regolith.E1.length_m | 10 | pass |
+| fw_radius_vs_dipole | sim.dipole_em_fullwave.RADIUS_M | 0.001000 | sim.dipole_regolith.WIRE_RADIUS_M | 0.001000 | pass |
+| fw_eps_vs_dipole | sim.dipole_em_fullwave.baseline_stack.eps_r | 3 | sim.dipole_regolith.EPS_FARSIDE | 3 | pass |
+| fw_tand_vs_dipole | sim.dipole_em_fullwave.baseline_stack.tan_d | 0.001667 | sim.dipole_regolith.TAN_D_BASELINE | 0.001667 | pass |
+| fw_aeff_vs_pathfinder | sim.dipole_em_fullwave.A_EFF_M2 | 30 | sim.pathfinder_ref.A_EFF_M2 | 30 | pass |
+| fw_c_vs_pathfinder | sim.dipole_em_fullwave.C_M_S | 299792458 | sim.pathfinder_ref.C_M_S | 299792458 | pass |
+| fw_halfwave_vs_pathfinder_c | sim.dipole_em_fullwave.halfwave_hz | 14989622.900000 | sim.pathfinder_ref.C_M_S/(2 L) | 14989622.900000 | pass |
+| fw_halfwave_vs_dipole_ideal | sim.dipole_em_fullwave.halfwave_hz | 14989622.900000 | sim.dipole_regolith.ideal_halfwave_hz(E1, n_eff=1) | 14989622.900000 | pass |
+| fw_z51_hz_vs_pathfinder | sim.dipole_em_fullwave.study_frequencies_hz z=51 | 27315495.226308 | sim.pathfinder_ref.observed_frequency_hz(Z_EVAL) | 27315495.226308 | pass |
+| fw_element_count_vs_pathfinder | sim.dipole_em_fullwave.p32_element_count | 32 | sim.pathfinder_ref.P32 | 32 | pass |
+| fw_tmoon_vs_dipole | sim.dipole_em_fullwave.T_MOON_K | 100 | sim.dipole_regolith.T_MOON_K | 100 | pass |
+| fw_receiver_r_vs_dipole | sim.dipole_em_fullwave.receiver_impedance(z=51) real | 0.027713 | sim.dipole_regolith.receiver_impedance(z=51) real | 0.027713 | pass |
+| fw_receiver_x_vs_dipole | sim.dipole_em_fullwave.receiver_impedance(z=51) imag | -166.472690 | sim.dipole_regolith.receiver_impedance(z=51) imag | -166.472690 | pass |
 | voltage_halo_vs_pathfinder | sim.halo_link.raw_voltage_mbit_s | 720 | sim.pathfinder_ref.voltage_element_mbit_s | 720 | pass |
 | voltage_beamformer_vs_halo | sim.beamformer_cal.compute_summary.voltage_element_mbit_s | 720 | sim.halo_link.raw_voltage_mbit_s | 720 | pass |
 | reverse_n_core_vs_delivery | sim.halo_link.reverse_L0.n_core | 24 | sim.delivery_relay.N_CORE_X*N_CORE_Y | 24 | pass |
@@ -300,6 +326,14 @@ Each check reads two module entry points. A failed check prevents this file from
 | burst_0.05_vs_function | sim.delivery_relay.burst_rows | 158.720000 | sim.delivery_relay.burst_mbit_s | 158.720000 | pass |
 | ranking_has_five_sites | sim.adopted_ranking kept-site count is at least 5 | 1 | required | 1 | pass |
 | ranking_top_is_kept_order | sim.adopted_ranking rank 1 | 1 | required | 1 | pass |
+| fw_e1_area_30_vs_dipole | sim.dipole_em_fullwave.comparison_anchors area at 30 MHz | 2.855578 | sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz | 2.855578 | pass |
+| fw_e1_rms_z51_vs_dipole | sim.dipole_em_fullwave.comparison_anchors E1 rms at z=51 | 64.792379 | sim.dipole_regolith.ds_highz_eta1_lower_mjy at z=51 | 64.792379 | pass |
+| fw_placeholder_rms_vs_pathfinder | sim.dipole_em_fullwave.comparison_anchors placeholder rms | 11.039700 | sim.pathfinder_ref.P32.ds_mjy | 11.039700 | pass |
+| fw_z51_15_passive | sim.dipole_em_fullwave.baseline_point N=15 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_z51_25_passive | sim.dipole_em_fullwave.baseline_point N=25 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_z51_35_passive | sim.dipole_em_fullwave.baseline_point N=35 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
+| fw_two_layer_frequency_vs_pathfinder | sim.dipole_em_fullwave.two_layer_rms_span frequency | 27315495.226308 | sim.pathfinder_ref.observed_frequency_hz(Z_EVAL) | 27315495.226308 | pass |
+| fw_two_layer_frequency_pair | sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency | 27315495.226308 | sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency | 27315495.226308 | pass |
 
 ## 3. Decision-log index
 
@@ -318,11 +352,11 @@ The record is `docs/decision-log.md`. Status text is copied from that log. DEC-0
 | DEC-009 | Accepted (2026-12-29), decision point | Redundant core calibration, sky-based absolute degeneracies, and a halo phase tie-in | [issue #11](https://github.com/PixnBits/lunar-21cm-array/issues/11) |
 | DEC-010 | Accepted (2026-12-30), decision point | One Starship-class landing, a utility rover, and a high-duty store-and-forward relay | [issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13) |
 
-The 15 mK limit is published. The 30 m^2 area is a planning estimate and a published placeholder. Both are applied as stated in DEC-007 and DEC-008.
+The 15 mK limit is published. The 30 m^2 area is a planning estimate and a published placeholder. Both are applied as stated in DEC-007 and DEC-008. Computational Package 1 does not change the DEC-008 adopted choice. The DEC-005 30 m^2 placeholder is unchanged.
 
 ## 4. Reversible decision-point register
 
-All six issues were open when this brief was written. This package does not close them and does not add comments. Reopen a decision only when a trigger on its issue occurs. The models already compute the alternatives. Do not develop those alternatives in parallel unless a trigger fires.
+All six issues were open when this brief was written. This package does not close them and does not add comments. Computational Package 1 is complete. DEC-008 and issue #10 remain open pending Package 3 measurement. The DEC-005 30 m^2 placeholder is unchanged. Reopen a decision only when a trigger on its issue occurs. The models already compute the alternatives. Do not develop those alternatives in parallel unless a trigger fires.
 
 ### Issue #4, DEC-005
 
@@ -358,7 +392,7 @@ At 17 m, one emitter, the adopted attenuation for the dipole area runs from 69.7
 
 ### Issue #10, DEC-008
 
-[Issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10) has no comments. The comparison model is analytic. It is not a full-wave simulation and not a measurement. E1, a surface-laid 10 m tip-to-tip dipole with a high-impedance front end at eps_r = 3.00 (published), is the modeling baseline. The DEC-005 sensitivity keeps A_eff = 30 m^2 (planning estimate, published). Analytic areas are not substituted. Alternatives on the issue:
+[Issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10) has no comments. DEC-008 adopted the analytic E1 comparison. Package 1 now supplies a full-wave calculation. That calculation is not a measurement. E1, a surface-laid 10 m tip-to-tip dipole with a high-impedance front end at eps_r = 3.00 (published), remains the analytic modeling baseline. The DEC-005 sensitivity keeps A_eff = 30 m^2 (planning estimate, published). Analytic areas are not substituted. The DEC-005 30 m^2 placeholder is unchanged. A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. Alternatives on the issue:
 
 - (a) Replace the placeholder now with the analytic A_eff(f).
 - (b) A surface-laid 5 m dipole.
@@ -366,6 +400,8 @@ At 17 m, one emitter, the adopted attenuation for the dipole area runs from 69.7
 - (d) A 50 ohm receiver with conjugate matching. A measured 50 ohm LNA noise temperature was not found in the sources reviewed.
 
 For the E1 baseline the sinusoidal-model resonance is 10.302804 MHz (calculated). At 30 MHz the sky-side matched area is 2.8556 m^2 and equals the high-impedance delivered area at a radiation efficiency of 1 (calculated). The high-impedance case is sky-noise dominated at 5, 10, and 17 MHz and receiver-noise dominated from 27.315495 MHz upward (calculated). There is one transition. At 27.315495 MHz the analytic P32 rms is 64.7924 mJy and the placeholder rms is 11.040 mJy at three decimal places (calculated). No E1 row is flagged unreliable.
+
+The baseline-regolith full-wave resonance (eps_r = 3, tan d = 0.005/3, h = 0.05 m (planning estimate), N = 25) is 13.179688 MHz (calculated). At 30 MHz (planning estimate) the sky-side effective area is 9.3988 m^2 (calculated). At 27.315495 MHz (calculated) the P32 high-Z rms is 33.2323 mJy at N = 25 and 33.6329 mJy at N = 35 (calculated). Input impedance near that antiresonance shifts by hundreds of ohms from N = 15 to N = 35 and cannot be stated as converged (calculated). Sky-side area and the P32 rms move only modestly (calculated). The two-layer series at bedrock eps_r = 7.5 spans 23.6713 mJy at 5 m (two_d5_eps7.5, planning estimate) to 54.9400 mJy at 3 m (two_d3_eps7.5, planning estimate) (calculated). The 10 m case (planning estimate) lies inside that range (calculated). These figures do not replace the placeholder.
 
 ### Issue #11, DEC-009
 
@@ -395,13 +431,13 @@ Delivered mass is 755.8592 kg in the low-battery, zero-allowance case and 2593.5
 
 ## 5. 2027 Earth-analog and bench test program
 
-The order is the work order. The year is the DEC-001 planning estimate. It is not a funded schedule. Cost and schedule for every package: not found / not yet costed. A package that uses a powered RF transmitter, a powered optical transmitter, a power rig, or moving or heating hardware does not start without Nick's explicit go.
+The order is the work order. The year is the DEC-001 planning estimate. It is not a funded schedule. Cost and schedule for every package: not found / not yet costed. A package that uses a powered RF transmitter, a powered optical transmitter, a power rig, or moving or heating hardware does not start without Nick's explicit go. Computational Package 1 is complete. Packages 2-6 remain gated on Nick's explicit hardware go.
 
 | Order | Work package | Go | Acceptance | Cost and schedule |
 | --- | --- | --- | --- | --- |
-| 1 | Full-wave electromagnetic simulation of a dipole on regolith | Not required. The package is computational and operates no transmitter, power rig, or moving or heating hardware. | DEC-008 reopens when a full-wave or layered-medium effective area, as a function of frequency, has been checked against a measurement. The numeric tolerance of that check is not yet defined. Until then the 30 m^2 placeholder stays (planning estimate, published) and analytic areas are not substituted. | not found / not yet costed |
+| 1 | Full-wave electromagnetic simulation of a dipole on regolith. Computational Package 1 is complete. | Not required. The package is computational and operates no transmitter, power rig, or moving or heating hardware. | A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. The DEC-005 30 m^2 placeholder is unchanged. | not found / not yet costed |
 | 2 | Shielded-chamber emissions and filter measurements | Required. Powered RF. Nick's explicit go. | A measured emission, referred to the antenna, at or below the adopted allowed temperature in the ledger (calculated). That temperature is the stricter of the published 15 mK limit and the per-element radiometer. No enclosure shielding effectiveness is assumed (DEC-007). | not found / not yet costed |
-| 3 | Dipole on regolith simulant: impedance and beam | Required. Powered RF. Nick's explicit go. | DEC-008 names a measured impedance or beam as the trigger. The numeric tolerance is not yet defined. | not found / not yet costed |
+| 3 | Dipole on regolith simulant: impedance and beam | Required. Powered RF. Nick's explicit go. | A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. | not found / not yet costed |
 | 4 | On-sky small-cluster calibration and an optical-link demonstration, 30 to 50 MHz | Required. Powered RF and a powered optical transmitter. Nick's explicit go. | Not yet defined. The 30 to 50 MHz span is the upper part of the 5 to 50 MHz observing band (planning estimate, published) and sits in the receiver-noise-dominated region of the E1 baseline, which begins at 27.315495 MHz (calculated). DEC-006 states that storage capacity and the science duty cycle are not yet assessed. | not found / not yet costed |
 | 5 | Battery and thermal-cycle test over 354 h | Required. Power rigs and heating. Nick's explicit go. | Not yet defined. DEC-004 states that no pathfinder night-power budget is defined. The 354 h duration is the published equatorial night used for sizing. | not found / not yet costed |
 | 6 | Rover placement tolerance test | Required. Moving hardware. Nick's explicit go. | Not yet defined. The 0.05 m, 0.20 m, and 1.00 m cases are planning estimates in DEC-009, not a pass/fail statistic. DEC-010 states that a hopper cannot guarantee the 0.05 to 0.20 m cases and that no measured rover placement accuracy was found. | not found / not yet costed |
@@ -413,7 +449,7 @@ A trigger reopens the named decision. It does not by itself authorize hardware. 
 | Risk | Why it is open | Re-evaluation trigger | 2027 test |
 | --- | --- | --- | --- |
 | Power-spectrum detection | D2n/D2s for P32 is 1.290e5 (calculated). Dark Ages power-spectrum detection is out of scope for P32. | A requirement for that detection. Issue #4 favors none of P16, P32, or P64. | Does not retire. |
-| Element area versus the placeholder | At 30 MHz the E1 sky-side area is 2.8556 m^2 (calculated). The placeholder is 30 m^2 (planning estimate, published). At 27.315495 MHz the analytic rms is 64.7924 mJy and the placeholder rms is 11.040 mJy (calculated). | A full-wave or layered-medium area checked against measurement (issue #10). | Packages 1 and 3. The tolerance is not yet defined, so they do not yet close the risk. |
+| Element area versus the placeholder | At 30 MHz (planning estimate) the E1 sky-side area is 2.8556 m^2 and the full-wave baseline-regolith sky-side area is 9.3988 m^2 (calculated). The placeholder is 30 m^2 (planning estimate, published). At 27.315495 MHz (calculated) the analytic rms is 64.7924 mJy, the full-wave N = 25 rms is 33.2323 mJy, and the N = 35 rms is 33.6329 mJy (calculated). Input impedance near that antiresonance cannot be stated as converged (calculated). The two-layer bedrock eps_r = 7.5 series spans 23.6713 mJy at two_d5_eps7.5 (5 m, planning estimate) to 54.9400 mJy at two_d3_eps7.5 (3 m, planning estimate) (calculated). The placeholder rms is 11.040 mJy (calculated). Package 1 does not close this risk. | A physical measurement check of the full-wave or layered-medium sky-side effective area A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder. The numerical tolerance remains undefined. | Package 1 calculation is complete and does not close the risk. Package 3 supplies the measurement and remains gated on Nick's explicit hardware go. |
 | Receiver noise above the crossover | The E1 baseline is receiver-noise dominated from 27.315495 MHz (calculated). A measured 50 ohm LNA temperature was not found. | A measured front-end noise and input impedance (issue #10). | Packages 3 and 4. The acceptance criterion is not yet defined. |
 | In-band self-interference | Core-spacing attenuation is 69.735 to 107.182 dB, and the 500 m range is 40.365 to 77.812 dB (calculated). Four neighbors leave 1.756 dB unmet after 74 dB (calculated, published insertion loss). No project hardware has been measured. | A measured emission that replaces the RE102 reference levels (issue #8). | Package 2, against the adopted allowed temperature. |
 | Halo snapshots and the reverse path | Duty 0.01 is a planning estimate. The return is 7.200 Mbit/s and the noise factor is 10 (calculated). The L4 reverse path is 17280.000 Mbit/s (calculated). Storage capacity and the science duty are not assessed. Line of sight is not checked against topography. | The triggers on issue #6, including a need for continuous coverage, blocked line of sight, or measured optical-terminal emissions or power. | Package 4. The acceptance criterion is not yet defined. |
@@ -425,7 +461,7 @@ A trigger reopens the named decision. It does not by itself authorize hardware. 
 | Site selection at lander scale | The adopted screen ranks sites. It does not resolve lander-scale hazards (DEC-002). Magnetic flags are unscored, and not_identified does not establish a weak field (DEC-003). | A change of screen or anchors would be a new decision. No such trigger is open on issues #4, #6, #8, #10, #11, or #13. | Does not retire. |
 | Many clusters treated as one cluster copied | Mass and element count scale linearly in the delivery model. Inter-cluster baselines, sensitivity, calibration, and the correlator do not. | Any science requirement that needs those inter-cluster quantities. None is computed here. | Does not retire. |
 
-Programmatic gaps, stated once: the six issues remain open; costs and schedules are not found / not yet costed; hardware named in section 5 waits on Nick's explicit go.
+Programmatic gaps, stated once: the six issues remain open; costs and schedules are not found / not yet costed. Computational Package 1 is complete. Packages 2-6 remain gated on Nick's explicit hardware go.
 
 ## 7. Scaling roadmap
 
@@ -452,7 +488,7 @@ The command reads the simulation modules, runs the cross-module checks, and only
 ## 9. Open items
 
 - Costs and schedules for the section 5 packages: not found / not yet costed.
-- Numeric acceptance tolerances for packages 1, 3, 4, 5, and 6: not yet defined.
+- Package 1 calculation is complete. The numerical tolerance on the Package 3 A_eff(f) measurement remains undefined, as do the acceptance tolerances for packages 4, 5, and 6.
 - Pathfinder night-power budget: not defined (DEC-004). Halo power: undecided (DEC-005).
 - On-element storage capacity and the science duty cycle: not assessed (DEC-006).
 - Far-side equatorial relay contact duty, relay-terminal mass, core-wiring mass, and solar, electronics, and thermal masses: not found in the sources reviewed (DEC-010).
