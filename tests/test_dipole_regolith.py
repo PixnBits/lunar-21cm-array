@@ -372,6 +372,6 @@ def test_docs_and_decision_pin_the_baseline() -> None:
     assert "sim.dipole_regolith" in readme
     assert "dipole-on-regolith RF modeling" not in readme
     assert (
-        "GDAL and rasterio; beam-former implementation; hardware trades; web interfaces."
+        "GDAL and rasterio; hardware trades; web interfaces."
         in readme
     )

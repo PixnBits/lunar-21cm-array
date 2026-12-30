@@ -14,6 +14,8 @@ The element self-interference emissions and shielding budget is [`docs/emissions
 
 The dipole-on-regolith comparison is [`docs/dipole-regolith-v1.md`](docs/dipole-regolith-v1.md) (DEC-008 Accepted (2026-12-29), decision point). It adopts an analytic model of a surface-laid 10 m tip-to-tip dipole with a high-impedance front end as the Phase-1 element comparison, and it keeps the constant 30 m^2 placeholder in the DEC-005 P32 reference. Analytic areas are not substituted for that placeholder. Regenerate the tables with `python3 -m sim.dipole_regolith`.
 
+The P32 beamformer and redundant-calibration study is [`docs/beamformer-cal-v1.md`](docs/beamformer-cal-v1.md) (DEC-009 Accepted (2026-12-29), decision point). It adopts redundant calibration of the 24-element core, sky-based breaking of the absolute degeneracies, and a halo phase tie-in. The core has 276 baselines, 38 unique groups, and a redundancy margin of 214 (calculated). The first grating lobe of the 17 m grid enters the visible hemisphere at 17.634850 MHz (calculated). At 50 MHz the core natural beam is 2.9368 by 4.4757 deg with a 0.0000 dB grating lobe, and the full array is 0.5674 by 0.5763 deg with a peak sidelobe of -0.2195 dB (calculated). Regenerate the tables with `python3 -m sim.beamformer_cal`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
@@ -103,4 +105,4 @@ python3 -m sim.extract_sites --ranking-only
 
 ## Out of scope
 
-GDAL and rasterio; beam-former implementation; hardware trades; web interfaces.
+GDAL and rasterio; hardware trades; web interfaces.
