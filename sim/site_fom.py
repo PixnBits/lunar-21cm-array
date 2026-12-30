@@ -8,6 +8,9 @@ Default criterion weights are planning estimates (science-first):
 
 Weights are normalized to sum to 1.00 (calculated) before scoring.
 Min-max normalization is across the supplied candidate set (calculated).
+Optional fixed anchors score each criterion on a preset worst-to-best
+interval. That score does not depend on the other candidates. The default
+is min-max.
 """
 
 from __future__ import annotations
@@ -43,6 +46,16 @@ HIGHER_IS_BETTER: frozenset[str] = frozenset(
 LOWER_IS_BETTER: frozenset[str] = frozenset({"mean_slope_deg", "roughness_m"})
 if HIGHER_IS_BETTER | LOWER_IS_BETTER != frozenset(SCORED_CRITERIA):
     raise RuntimeError("scored criteria must partition into higher/lower-is-better")
+
+# Fixed-scoring anchors, worst then best. Planning estimates. Unused by the
+# default min-max path. Roughness worst is one wavelength at 50 MHz rounded
+# to 0.1 m (calculated: 299792458 / 5e7 = 5.9958 m).
+DEFAULT_ANCHORS: dict[str, tuple[float, float]] = {
+    "mean_slope_deg": (5.0, 0.0),
+    "roughness_m": (6.0, 0.0),
+    "rf_quiet_proxy": (0.0, 1.0),
+    "starship_access_score": (0.0, 1.0),
+}
 
 INPUT_COLUMNS: tuple[str, ...] = (
     "site_id",
@@ -206,6 +219,71 @@ def load_weight_overrides_json(path: str | Path) -> dict[str, float]:
     return {str(k): _as_weight_value(str(k), v) for k, v in raw.items()}
 
 
+def _as_anchor_endpoint(key: str, raw: object, which: str) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise SiteFomError(f"anchor {key} {which} must be a finite number")
+    value = float(raw)
+    if not math.isfinite(value):
+        raise SiteFomError(f"anchor {key} {which} must be a finite number")
+    return value
+
+
+def _parse_anchor_pair(key: str, raw: object) -> tuple[float, float]:
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2:
+        raise SiteFomError(f"anchor {key} must be [worst, best]")
+    worst = _as_anchor_endpoint(key, raw[0], "worst")
+    best = _as_anchor_endpoint(key, raw[1], "best")
+    if worst == best:
+        raise SiteFomError(f"anchor {key} worst and best must differ")
+    return worst, best
+
+
+def resolve_anchors(
+    overrides: Mapping[str, Sequence[float]] | None = None,
+) -> dict[str, tuple[float, float]]:
+    """Return worst/best anchors. Omitted keys keep DEFAULT_ANCHORS."""
+    resolved = {key: pair for key, pair in DEFAULT_ANCHORS.items()}
+    if overrides:
+        unknown = sorted(str(key) for key in overrides if key not in SCORED_CRITERIA)
+        if unknown:
+            raise SiteFomError("unknown anchor keys: " + ", ".join(unknown))
+        for key, raw in overrides.items():
+            resolved[str(key)] = _parse_anchor_pair(str(key), raw)
+    return resolved
+
+
+def load_anchors_json(path: str | Path) -> dict[str, tuple[float, float]]:
+    json_path = Path(path)
+    if not json_path.is_file():
+        raise SiteFomError(f"anchors JSON not found: {json_path}")
+    try:
+        raw = json.loads(json_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SiteFomError(f"anchors JSON is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise SiteFomError(
+            "anchors JSON must be an object of criterion names to [worst, best]"
+        )
+    unknown = sorted(str(key) for key in raw if key not in SCORED_CRITERIA)
+    if unknown:
+        raise SiteFomError("unknown anchor keys: " + ", ".join(unknown))
+    return {str(key): _parse_anchor_pair(str(key), value) for key, value in raw.items()}
+
+
+def anchor_score(value: float, worst: float, best: float) -> float:
+    """clamp((value - worst) / (best - worst), 0, 1)."""
+    if not math.isfinite(value) or not math.isfinite(worst) or not math.isfinite(best):
+        raise SiteFomError("anchor score inputs must be finite")
+    if worst == best:
+        raise SiteFomError("anchor worst and best must differ")
+    score = (value - worst) / (best - worst)
+    if score < 0.0:
+        return 0.0
+    if score > 1.0:
+        return 1.0
+    return score
+
+
 def normalize_weights(weights: Mapping[str, float]) -> dict[str, float]:
     unknown = sorted(k for k in weights if k not in SCORED_CRITERIA)
     if unknown:
@@ -254,7 +332,9 @@ def _normalize_column(values: Sequence[float], *, higher_is_better: bool) -> lis
 def rank_sites(
     sites: Sequence[Site],
     weights: Mapping[str, float] | None = None,
+    anchors: Mapping[str, Sequence[float]] | None = None,
 ) -> list[RankedSite]:
+    """Rank sites. anchors=None keeps min-max scoring. A mapping selects fixed anchors."""
     if not sites:
         raise SiteFomError("no sites to rank")
     merged = dict(DEFAULT_WEIGHTS)
@@ -269,13 +349,23 @@ def rank_sites(
         criterion: [site.value(criterion) for site in sites]
         for criterion in SCORED_CRITERIA
     }
-    normalized_cols = {
-        criterion: _normalize_column(
-            columns[criterion],
-            higher_is_better=criterion not in LOWER_IS_BETTER,
-        )
-        for criterion in SCORED_CRITERIA
-    }
+    if anchors is None:
+        normalized_cols = {
+            criterion: _normalize_column(
+                columns[criterion],
+                higher_is_better=criterion not in LOWER_IS_BETTER,
+            )
+            for criterion in SCORED_CRITERIA
+        }
+    else:
+        resolved_anchors = resolve_anchors(anchors)
+        normalized_cols = {
+            criterion: [
+                anchor_score(value, *resolved_anchors[criterion])
+                for value in columns[criterion]
+            ]
+            for criterion in SCORED_CRITERIA
+        }
 
     scored: list[tuple[float, str, Site, dict[str, float]]] = []
     for index, site in enumerate(sites):
@@ -297,9 +387,17 @@ def _fmt_float(value: float, digits: int) -> str:
     return f"{value:.{digits}f}"
 
 
+def _fmt_anchor_endpoint(value: float) -> str:
+    rounded = round(value)
+    if math.isclose(value, rounded, rel_tol=0.0, abs_tol=1e-9):
+        return str(int(rounded))
+    return f"{value:.4f}"
+
+
 def format_markdown_table(
     ranked: Sequence[RankedSite],
     weights: Mapping[str, float],
+    anchors: Mapping[str, Sequence[float]] | None = None,
 ) -> str:
     resolved = resolve_weights(cli_overrides=dict(weights))
 
@@ -354,7 +452,21 @@ def format_markdown_table(
         "| " + " | ".join("-" * widths[i] for i in range(len(headers))) + " |",
     ]
     lines.extend(fmt(row) for row in rows)
-    return "\n".join(lines) + "\n"
+    text = "\n".join(lines) + "\n"
+    if anchors is None:
+        return text
+    resolved_anchors = resolve_anchors(anchors)
+    bits = ", ".join(
+        f"{key}={_fmt_anchor_endpoint(resolved_anchors[key][0])} to "
+        f"{_fmt_anchor_endpoint(resolved_anchors[key][1])}"
+        for key in SCORED_CRITERIA
+    )
+    return (
+        "Fixed anchors (worst to best; planning estimates unless overridden): "
+        + bits
+        + "\n\n"
+        + text
+    )
 
 
 def write_ranked_csv(path: str | Path, ranked: Sequence[RankedSite]) -> None:
@@ -444,6 +556,23 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="W",
             help=f"Override planning-estimate weight for {key} (>= 0).",
         )
+    parser.add_argument(
+        "--scoring",
+        choices=("minmax", "fixed"),
+        default="minmax",
+        help=(
+            "minmax normalizes across the supplied set (default). "
+            "fixed scores each criterion with worst/best anchors."
+        ),
+    )
+    parser.add_argument(
+        "--anchors-json",
+        default=None,
+        help=(
+            "JSON object of criterion names to [worst, best]. "
+            "Used only with --scoring fixed. Omitted keys keep the planning-estimate anchors."
+        ),
+    )
     return parser
 
 
@@ -466,14 +595,24 @@ def run_ranking(
     cli_overrides: Mapping[str, float] | None = None,
     output_csv: str | Path | None = None,
     stdout: TextIO = sys.stdout,
+    scoring: str = "minmax",
+    anchors_json: str | Path | None = None,
 ) -> list[RankedSite]:
+    if scoring not in ("minmax", "fixed"):
+        raise SiteFomError("scoring must be minmax or fixed")
+    if scoring == "minmax" and anchors_json is not None:
+        raise SiteFomError("anchors JSON is used only with --scoring fixed")
     sites = load_sites(input_csv)
     json_overrides = (
         load_weight_overrides_json(weights_json) if weights_json is not None else None
     )
     weights = resolve_weights(json_overrides=json_overrides, cli_overrides=cli_overrides)
-    ranked = rank_sites(sites, weights)
-    stdout.write(format_markdown_table(ranked, weights))
+    anchors = None
+    if scoring == "fixed":
+        loaded = load_anchors_json(anchors_json) if anchors_json is not None else {}
+        anchors = resolve_anchors(loaded)
+    ranked = rank_sites(sites, weights, anchors)
+    stdout.write(format_markdown_table(ranked, weights, anchors))
     if output_csv is not None:
         write_ranked_csv(output_csv, ranked)
     return ranked
@@ -488,6 +627,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             weights_json=args.weights_json,
             cli_overrides=_cli_overrides_from_args(args) or None,
             output_csv=args.output_csv,
+            scoring=args.scoring,
+            anchors_json=args.anchors_json,
         )
     except SiteFomError as exc:
         print(f"error: {exc}", file=sys.stderr)

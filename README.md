@@ -2,11 +2,21 @@
 
 Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm array. The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). Architecture and program decisions are recorded in [`docs/decision-log.md`](docs/decision-log.md).
 
-This repository currently provides a deterministic site Figure-of-Merit (FoM) ranking tool. It scores candidate sites from a CSV of scalar metrics. It does not ingest LRO/LOLA rasters and does not identify or endorse real landing sites.
+The adopted far-side site ranking is [`results/ranking_adopted.md`](results/ranking_adopted.md) (DEC-003, accepted). It keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
 
-## Site FoM ranking
+## Adopted ranking (DEC-003)
 
-Run from the repository root. Runtime ranking uses the Python standard library only.
+Run from the repository root. The command uses the Python standard library only.
+
+```bash
+python3 -m sim.adopted_ranking
+```
+
+A site is kept when theta + 1e-6 deg >= 115 (calculated). Fixed anchors, worst to best, are planning estimates: mean slope 5 deg to 0, roughness 6 m to 0, access score 0 to 1. The RF weight is 0. The remaining weights renormalize to 0.4167, 0.2500, and 0.3333 (calculated). The access estimate carries one third of that weight. Magnetic flags are copied onto the table and are not scored. `not_identified` does not establish a weak field. Inputs are `data/candidate_sites_v1.csv` and `data/magnetic_flags_v2.csv`.
+
+## Legacy site FoM (min-max)
+
+Retained so the v1 ranking stays reproducible. This is not the adopted ranking. Run from the repository root. Runtime ranking uses the Python standard library only.
 
 ```bash
 python3 -m sim.site_fom --input data/sample_sites_placeholder.csv
@@ -66,6 +76,21 @@ python3 -m venv .venv
 
 If `python3 -m venv` cannot bootstrap pip (`ensurepip` missing), create the same gitignored `.venv` with `uv venv .venv` and `uv pip install --python .venv/bin/python pytest`.
 
-## Out of scope (this scaffold)
+## Legacy candidate extract (v1)
 
-Downloading or parsing LRO/LOLA GeoTIFF/PDS rasters; GDAL/rasterio; dipole-on-regolith RF modeling; beam-former implementation; web interfaces; claims about actual lunar sites.
+Retained for reproducibility. Run from the repository root. The extract uses the Python standard library only. It reads cached windows under `data/raw/` when they are present and otherwise requests only the needed byte ranges.
+
+```bash
+python3 -m sim.extract_sites --cache-dir data/raw
+python3 -m sim.sensitivity
+```
+
+Rewrite the default-weight ranking from `data/candidate_sites_v1.csv` without reading elevation data:
+
+```bash
+python3 -m sim.extract_sites --ranking-only
+```
+
+## Out of scope
+
+GDAL and rasterio; dipole-on-regolith RF modeling; beam-former implementation; hardware trades; web interfaces.
