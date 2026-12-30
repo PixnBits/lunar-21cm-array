@@ -5,10 +5,11 @@ stay computable from the same CONFIGURATIONS. Voltage rates, correlator
 constants, per-element envelopes, and usable-basis lithium-ion mass are
 imported. They are not redefined here.
 
-Planning estimates in this module: the 10 MHz subband, the 0.10 duty cycle,
+Planning estimates in this module: the 10 MHz subband, the 0.10 L3 duty
+cycle, the snapshot capture duties 1.0, 0.10, and 0.01, the core-beam counts,
 and the parametric additive powers 0, 1, and 5 W. The additive is not a
 specification and is not tied to a reduction level. Link-terminal power and
-mass are not sourced.
+mass are not sourced. Storage hardware capacity is not assessed.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import io
 import math
 import sys
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Sequence
 
@@ -49,8 +51,13 @@ from sim.pathfinder_ref import (
 # Planning estimates. Not specifications.
 SUBBAND_HZ = 10.0e6
 DUTY_CYCLE = 0.10
+# Snapshot capture duties for central correlation. Separate from L3.
+CAPTURE_DUTIES: tuple[float, ...] = (1.0, 0.10, 0.01)
 PARAMETRIC_ADDITIVES_W: tuple[float, ...] = (0.0, 1.0, 5.0)
 L1_BITS = 2
+# Decimal gigabyte. Not 2^30.
+BYTES_PER_GB = 1_000_000_000
+_REVERSE_LEVELS: tuple[str, ...] = ("L0", "L1", "L2")
 
 # Published lunar radius, NASA GSFC SpaceMath.
 LUNAR_RADIUS_KM = 1738.0
@@ -76,6 +83,14 @@ MD_NAME = "halo_link_v1.md"
 
 BASIS_SUM = "sum of element rates"
 BASIS_UNIQUE = "unique baselines"
+DELIVERY_BROADCAST = "one broadcast from the core, received by each halo element"
+DELIVERY_PER_HALO_BEAM = (
+    "one distinct beam per halo element; each halo element receives one beam"
+)
+BEAM_SHARED = "one shared reference"
+BEAM_PER_HALO = "one beam per halo element"
+PRODUCT_L0 = "L0 raw 4-bit"
+PRODUCT_CHANNELIZED = "channelized 4-bit"
 
 _LEVEL_SPECS: tuple[tuple[str, str], ...] = (
     ("L0", "raw 4-bit Nyquist voltages"),
@@ -221,6 +236,47 @@ class FiberRow:
 
 
 @dataclass(frozen=True)
+class ReverseRow:
+    config: str
+    level: str
+    description: str
+    n_core: int
+    n_halo: int
+    stream_mbit_s: float
+    broadcast_mbit_s: float
+    delivery: str
+
+
+@dataclass(frozen=True)
+class BeamRow:
+    config: str
+    n_core: int
+    n_halo: int
+    beam_count: int
+    label: str
+    per_beam_mbit_s: float
+    core_transmit_mbit_s: float
+    receive_per_halo_mbit_s: float
+    correlations_per_halo: int
+    product_per_element_mbit_s: float
+    product_aggregate_mbit_s: float
+    delivery: str
+
+
+@dataclass(frozen=True)
+class SnapshotRow:
+    config: str
+    n_halo: int
+    product: str
+    duty: float
+    stored_mbit_s: float
+    average_return_mbit_s: float
+    average_return_aggregate_mbit_s: float
+    volume_gb: float
+    noise_factor: float
+
+
+@dataclass(frozen=True)
 class Study:
     rates: tuple[RateRow, ...]
     power: tuple[PowerRow, ...]
@@ -230,6 +286,9 @@ class Study:
     drifts: tuple[DriftRow, ...]
     coherence: CoherenceRow
     fiber: tuple[FiberRow, ...]
+    reverse: tuple[ReverseRow, ...]
+    beams: tuple[BeamRow, ...]
+    snapshots: tuple[SnapshotRow, ...]
     additives_w: tuple[float, ...]
 
 
@@ -295,6 +354,76 @@ def raw_voltage_mbit_s() -> float:
 def requantized_mbit_s(n_bits: int = L1_BITS) -> float:
     """L1 default is 2 bits, half of L0 when the bit depth is halved."""
     return voltage_element_mbit_s(n_bits=n_bits)
+
+
+def channelized_4bit_mbit_s() -> float:
+    """Critically sampled 4-bit channelization of the L0 voltage stream.
+
+    A real Nyquist stream and a critically sampled complex channelization of
+    the same bandwidth, bit depth, and polarization count carry the same bit
+    rate. The result equals voltage_element_mbit_s(). It is not the 10 MHz
+    subband.
+    """
+    return voltage_element_mbit_s()
+
+
+def element_stream_mbit_s(level: str) -> float:
+    """One-element voltage rate at L0, L1, or L2 (calculated)."""
+    if level == "L0":
+        return raw_voltage_mbit_s()
+    if level == "L1":
+        return requantized_mbit_s()
+    if level == "L2":
+        return subband_mbit_s()
+    raise ValueError("level must be L0, L1, or L2")
+
+
+def reverse_broadcast_mbit_s(n_core: int, stream_mbit_s: float) -> float:
+    """Aggregate core voltage rate for one broadcast to the halo (calculated).
+
+    Every halo element receives this transmission. The rate is not multiplied
+    by n_halo.
+    """
+    core = _require_positive_int("n_core", n_core)
+    stream = _require_non_negative("stream_mbit_s", stream_mbit_s)
+    return core * stream
+
+
+def noise_factor(duty: float) -> float:
+    """1/sqrt(duty). Less integration time raises the noise by this factor."""
+    duty_value = _require_fraction("duty", duty)
+    return float(Decimal(1) / Decimal(str(duty_value)).sqrt())
+
+
+def average_return_mbit_s(stored_mbit_s: float, duty: float) -> float:
+    """Stored voltage rate times the capture duty (calculated)."""
+    stored = _require_non_negative("stored_mbit_s", stored_mbit_s)
+    duty_value = _require_fraction("duty", duty)
+    return stored * duty_value
+
+
+def snapshot_volume_gb(
+    rate_mbit_s: float,
+    duty: float,
+    hours: float = NIGHT_HOURS_EQUATORIAL,
+) -> float:
+    """Stored gigabytes per element for one night, at 1e9 bytes per GB.
+
+    The on-element capacity required is this volume unless the data are
+    returned during the night. Storage hardware capacity is not assessed.
+    """
+    rate = _require_non_negative("rate_mbit_s", rate_mbit_s)
+    duty_value = _require_fraction("duty", duty)
+    duration_h = _require_positive("hours", hours)
+    bits = (
+        Decimal(str(rate))
+        * Decimal(1_000_000)
+        * Decimal(str(duration_h))
+        * Decimal(3600)
+        * Decimal(str(duty_value))
+    )
+    gigabytes = bits / Decimal(8) / Decimal(BYTES_PER_GB)
+    return float(gigabytes)
 
 
 def rate_rows(
@@ -648,12 +777,120 @@ def fiber_rows(configs: Sequence[Configuration] = CONFIGURATIONS) -> tuple[Fiber
     return tuple(rows)
 
 
+def _layout_counts(config: Configuration) -> tuple[Configuration, int]:
+    layout = _require_configuration(config)
+    return layout, layout.nx * layout.ny
+
+
+def reverse_rows(config: Configuration) -> tuple[ReverseRow, ...]:
+    """Core-to-halo voltage broadcast at L0, L1, and L2.
+
+    One transmission from the core carries every core stream. Each halo
+    element receives that transmission. This is not a private copy per halo
+    element.
+    """
+    layout, n_core = _layout_counts(config)
+    descriptions = dict(_LEVEL_SPECS)
+    rows: list[ReverseRow] = []
+    for level in _REVERSE_LEVELS:
+        stream = element_stream_mbit_s(level)
+        rows.append(
+            ReverseRow(
+                config=layout.name,
+                level=level,
+                description=descriptions[level],
+                n_core=n_core,
+                n_halo=layout.n_halo,
+                stream_mbit_s=stream,
+                broadcast_mbit_s=reverse_broadcast_mbit_s(n_core, stream),
+                delivery=DELIVERY_BROADCAST,
+            )
+        )
+    return tuple(rows)
+
+
+def beam_rows(config: Configuration) -> tuple[BeamRow, ...]:
+    """One shared reference, or one beam per halo element.
+
+    The beam count is a planning choice. Each beam has the raw voltage rate
+    of one element stream. The products are one correlation per halo element,
+    the L5 rate, not the n_core halo-core baselines.
+    """
+    layout, n_core = _layout_counts(config)
+    per_beam = raw_voltage_mbit_s()
+    per_product = correlation_mbit_s(1)
+    aggregate_product = correlation_mbit_s(layout.n_halo)
+    choices = (
+        (1, BEAM_SHARED, DELIVERY_BROADCAST),
+        (layout.n_halo, BEAM_PER_HALO, DELIVERY_PER_HALO_BEAM),
+    )
+    rows: list[BeamRow] = []
+    for count, label, delivery in choices:
+        beams = _require_positive_int("beam_count", count)
+        rows.append(
+            BeamRow(
+                config=layout.name,
+                n_core=n_core,
+                n_halo=layout.n_halo,
+                beam_count=beams,
+                label=label,
+                per_beam_mbit_s=per_beam,
+                core_transmit_mbit_s=beams * per_beam,
+                receive_per_halo_mbit_s=per_beam,
+                correlations_per_halo=1,
+                product_per_element_mbit_s=per_product,
+                product_aggregate_mbit_s=aggregate_product,
+                delivery=delivery,
+            )
+        )
+    return tuple(rows)
+
+
+def snapshot_rows(config: Configuration) -> tuple[SnapshotRow, ...]:
+    """Duty-cycled raw and channelized voltages returned for central correlation.
+
+    The average return rate is the stored rate times the capture duty. The
+    volume is per halo element for one equatorial night. Channelized 4-bit
+    data are critically sampled and therefore match L0. They are not the
+    10 MHz subband.
+    """
+    layout, _n_core = _layout_counts(config)
+    products = (
+        (PRODUCT_L0, raw_voltage_mbit_s()),
+        (PRODUCT_CHANNELIZED, channelized_4bit_mbit_s()),
+    )
+    rows: list[SnapshotRow] = []
+    for product, stored in products:
+        for duty in CAPTURE_DUTIES:
+            average = average_return_mbit_s(stored, duty)
+            rows.append(
+                SnapshotRow(
+                    config=layout.name,
+                    n_halo=layout.n_halo,
+                    product=product,
+                    duty=duty,
+                    stored_mbit_s=stored,
+                    average_return_mbit_s=average,
+                    average_return_aggregate_mbit_s=average * layout.n_halo,
+                    volume_gb=snapshot_volume_gb(stored, duty),
+                    noise_factor=noise_factor(duty),
+                )
+            )
+    return tuple(rows)
+
+
 def evaluate_study(additive_w: float = 0.0) -> Study:
     """Full v1 calculation. Default additive is 0 W and is not a specification."""
     additives = additive_values(additive_w)
     rates: list[RateRow] = []
+    reverse: list[ReverseRow] = []
+    beams: list[BeamRow] = []
+    snapshots: list[SnapshotRow] = []
     for config in CONFIGURATIONS:
         rates.extend(rate_rows(config))
+        reverse.extend(reverse_rows(config))
+        beams.extend(beam_rows(config))
+        snapshots.extend(snapshot_rows(config))
     return Study(
         rates=tuple(rates),
         power=power_rows(CONFIGURATIONS, additives),
@@ -663,6 +900,9 @@ def evaluate_study(additive_w: float = 0.0) -> Study:
         drifts=drift_rows(),
         coherence=coherence_row(),
         fiber=fiber_rows(),
+        reverse=tuple(reverse),
+        beams=tuple(beams),
+        snapshots=tuple(snapshots),
         additives_w=additives,
     )
 
@@ -959,7 +1199,144 @@ def fiber_block(study: Study) -> str:
     return caption + "\n\n" + _table(headers, body)
 
 
-def table_blocks(study: Study) -> tuple[str, str, str, str, str, str]:
+def reverse_block(study: Study) -> str:
+    full_band = format_fixed(RF_BAND_HZ / 1e6, 0)
+    subband = format_fixed(SUBBAND_HZ / 1e6, 0)
+    caption = (
+        "Reverse core voltages (calculated). "
+        "Local correlation of one halo element against every core element requires "
+        "the core voltage streams at that halo element, not only a clock. "
+        "The broadcast rate is n_core times one element voltage stream. "
+        f"L0 uses voltage_element_mbit_s (Nyquist, 4 bit, 2 pol, {full_band} MHz). "
+        "L1 is 2-bit requantization of that stream. "
+        "The sensitivity loss from 2-bit requantization is not quantified in this study. "
+        f"L2 is the same stream on a {subband} MHz subband (planning estimate) "
+        f"instead of {full_band} MHz. "
+        "The core transmits the aggregate once. "
+        "Each halo element receives that transmission. "
+        f"The delivery is {DELIVERY_BROADCAST}. "
+        "It is not a separate unicast copy per halo element, "
+        "and the rate is not multiplied by n_halo."
+    )
+    headers = (
+        "Config",
+        "Level",
+        "Core elements",
+        "Halo elements",
+        "Stream (Mbit/s)",
+        "Broadcast (Mbit/s)",
+        "Delivery",
+    )
+    body = [
+        (
+            row.config,
+            row.level,
+            str(row.n_core),
+            str(row.n_halo),
+            format_fixed(row.stream_mbit_s, 3),
+            format_fixed(row.broadcast_mbit_s, 3),
+            row.delivery,
+        )
+        for row in study.reverse
+    ]
+    return caption + "\n\n" + _table(headers, body)
+
+
+def beam_block(study: Study) -> str:
+    dump = format_fixed(DUMP_S, 0)
+    caption = (
+        "Core-beam reference (calculated). "
+        "The beam count is a planning choice, not a sourced design. "
+        "One shared reference is one beam. "
+        "One beam per halo element is n_halo beams. "
+        "Each beam has the raw voltage rate of one element stream, voltage_element_mbit_s. "
+        "The shared reference is one broadcast from the core, received by each halo element. "
+        "Distinct beams are separate streams: the core transmit rate is the beam count "
+        "times one element stream, and each halo element receives one stream. "
+        "Either choice yields L5-type products, one correlation per halo element "
+        f"({NCHAN} * {BITS_PER_VIS} bit * {N_POL_PRODUCTS} products / {dump} s). "
+        "That is not the n_core halo-core baselines."
+    )
+    headers = (
+        "Config",
+        "Beam count (planning choice)",
+        "Label",
+        "Per beam (Mbit/s)",
+        "Core transmit (Mbit/s)",
+        "Received per halo (Mbit/s)",
+        "Correlations per halo element",
+        "Product per element (Mbit/s)",
+        "Product aggregate (Mbit/s)",
+        "Delivery",
+    )
+    body = [
+        (
+            row.config,
+            str(row.beam_count),
+            row.label,
+            format_fixed(row.per_beam_mbit_s, 3),
+            format_fixed(row.core_transmit_mbit_s, 3),
+            format_fixed(row.receive_per_halo_mbit_s, 3),
+            str(row.correlations_per_halo),
+            format_fixed(row.product_per_element_mbit_s, 3),
+            format_fixed(row.product_aggregate_mbit_s, 3),
+            row.delivery,
+        )
+        for row in study.beams
+    ]
+    return caption + "\n\n" + _table(headers, body)
+
+
+def snapshot_block(study: Study) -> str:
+    hours = format_fixed(NIGHT_HOURS_EQUATORIAL, 0)
+    duties = _series([format_fixed(duty, 2) for duty in CAPTURE_DUTIES])
+    caption = (
+        "Snapshot return for central correlation (calculated). "
+        "Each halo element stores raw or channelized voltages locally and returns them "
+        "over the link during or after the night. "
+        "The average return rate is the stored rate times the capture duty. "
+        f"Capture duties are {duties} (planning estimates), not a selected science duty cycle. "
+        "L0 is the raw 4-bit Nyquist stream. "
+        "Channelized 4-bit data are a critically sampled channelization of that same stream: "
+        "the same bandwidth, 4 bits, and 2 polarizations. "
+        "Critical sampling preserves the bit rate, so the channelized 4-bit rate equals the L0 rate. "
+        "It is not the 10 MHz subband. "
+        f"Volume is the stored data per halo element for one {hours} h equatorial night, "
+        "in GB of 1e9 bytes. "
+        "On-element storage capacity required is that volume unless the data are returned "
+        "during the night. "
+        "Storage hardware capacity is not assessed. "
+        "The volume does not depend on the halo count. "
+        "Duty cycling reduces integration time and raises noise by 1/sqrt(duty) "
+        "(calculated relation)."
+    )
+    headers = (
+        "Config",
+        "Product",
+        "Duty",
+        "Stored per element (Mbit/s)",
+        "Average return per element (Mbit/s)",
+        "Aggregate average return (Mbit/s)",
+        "Volume per element (GB)",
+        "Noise factor",
+    )
+    body = [
+        (
+            row.config,
+            row.product,
+            format_fixed(row.duty, 2),
+            format_fixed(row.stored_mbit_s, 3),
+            format_fixed(row.average_return_mbit_s, 3),
+            format_fixed(row.average_return_aggregate_mbit_s, 3),
+            format_fixed(row.volume_gb, 3),
+            format_fixed(row.noise_factor, 6),
+        )
+        for row in study.snapshots
+    ]
+    return caption + "\n\n" + _table(headers, body)
+
+
+def table_blocks(study: Study) -> tuple[str, ...]:
     return (
         rates_block(study),
         power_block(study),
@@ -967,11 +1344,14 @@ def table_blocks(study: Study) -> tuple[str, str, str, str, str, str]:
         los_block(study),
         timing_block(study),
         fiber_block(study),
+        reverse_block(study),
+        beam_block(study),
+        snapshot_block(study),
     )
 
 
 def render_markdown(study: Study) -> str:
-    rates, power, core, los, timing, fiber = table_blocks(study)
+    rates, power, core, los, timing, fiber, reverse, beam, snapshot = table_blocks(study)
     relay = format_fixed(FARSIDE_RELAY_MBIT_S, 0)
     lines = [
         "# Halo link calculations (v1)",
@@ -985,7 +1365,12 @@ def render_markdown(study: Study) -> str:
             "(planning estimate, published), not the halo link. "
             "Link-terminal power and mass are not sourced. "
             "The additive powers are parametric planning estimates, not specifications. "
-            "The same additives are applied to every reduction level."
+            "The same additives are applied to every reduction level. "
+            "Reverse core-to-halo voltages are one broadcast from the core, "
+            "received by each halo element. "
+            "Core-beam counts are planning choices. "
+            "Snapshot volumes use a decimal gigabyte of 1e9 bytes. "
+            "Storage hardware capacity is not assessed."
         ),
         "",
         "## Rates",
@@ -1011,6 +1396,18 @@ def render_markdown(study: Study) -> str:
         "## Fiber",
         "",
         fiber,
+        "",
+        "## Reverse core voltages",
+        "",
+        reverse,
+        "",
+        "## Core-beam reference",
+        "",
+        beam,
+        "",
+        "## Snapshot return",
+        "",
+        snapshot,
         "",
     ]
     return "\n".join(lines)
@@ -1055,6 +1452,22 @@ CSV_HEADERS: tuple[str, ...] = (
     "core_mass_low_kg",
     "core_power_high_w",
     "core_mass_high_kg",
+    "stream_mbit_s",
+    "broadcast_mbit_s",
+    "delivery",
+    "beam_count",
+    "beam_label",
+    "core_transmit_mbit_s",
+    "receive_per_halo_mbit_s",
+    "product_per_element_mbit_s",
+    "product_aggregate_mbit_s",
+    "duty",
+    "stored_mbit_s",
+    "average_return_mbit_s",
+    "average_return_aggregate_mbit_s",
+    "volume_gb",
+    "noise_factor",
+    "product",
 )
 
 
@@ -1172,6 +1585,62 @@ def _csv_rows(study: Study) -> tuple[dict[str, str], ...]:
             }
         )
         rows.append(record)
+    for row in study.reverse:
+        record = _blank()
+        record.update(
+            {
+                "table": "reverse",
+                "config": row.config,
+                "level": row.level,
+                "description": row.description,
+                "n_core": str(row.n_core),
+                "n_halo": str(row.n_halo),
+                "stream_mbit_s": format_fixed(row.stream_mbit_s, 3),
+                "broadcast_mbit_s": format_fixed(row.broadcast_mbit_s, 3),
+                "delivery": row.delivery,
+            }
+        )
+        rows.append(record)
+    for row in study.beams:
+        record = _blank()
+        record.update(
+            {
+                "table": "beam",
+                "config": row.config,
+                "n_core": str(row.n_core),
+                "n_halo": str(row.n_halo),
+                "beam_count": str(row.beam_count),
+                "beam_label": row.label,
+                "description": row.label,
+                "per_element_mbit_s": format_fixed(row.per_beam_mbit_s, 3),
+                "core_transmit_mbit_s": format_fixed(row.core_transmit_mbit_s, 3),
+                "receive_per_halo_mbit_s": format_fixed(row.receive_per_halo_mbit_s, 3),
+                "correlations_per_element": str(row.correlations_per_halo),
+                "product_per_element_mbit_s": format_fixed(row.product_per_element_mbit_s, 3),
+                "product_aggregate_mbit_s": format_fixed(row.product_aggregate_mbit_s, 3),
+                "delivery": row.delivery,
+            }
+        )
+        rows.append(record)
+    for row in study.snapshots:
+        record = _blank()
+        record.update(
+            {
+                "table": "snapshot",
+                "config": row.config,
+                "n_halo": str(row.n_halo),
+                "product": row.product,
+                "duty": format_fixed(row.duty, 2),
+                "stored_mbit_s": format_fixed(row.stored_mbit_s, 3),
+                "average_return_mbit_s": format_fixed(row.average_return_mbit_s, 3),
+                "average_return_aggregate_mbit_s": format_fixed(
+                    row.average_return_aggregate_mbit_s, 3
+                ),
+                "volume_gb": format_fixed(row.volume_gb, 3),
+                "noise_factor": format_fixed(row.noise_factor, 6),
+            }
+        )
+        rows.append(record)
     return tuple(rows)
 
 
@@ -1213,8 +1682,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m sim.halo_link",
         description=(
-            "Write halo link rate, power, line-of-sight, timing, and fiber tables "
-            "(calculated). The default additive is 0 W and is not a specification."
+            "Write halo link rate, reverse-path, beam, snapshot, power, "
+            "line-of-sight, timing, and fiber tables (calculated). "
+            "The default additive is 0 W and is not a specification."
         ),
     )
     parser.add_argument(

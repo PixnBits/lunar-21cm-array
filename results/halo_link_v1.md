@@ -1,6 +1,6 @@
 # Halo link calculations (v1)
 
-Calculated quantities use `sim.halo_link`. The baseline is P32 from DEC-005: a 24-element wired core and 8 halo elements on a 500 m ring (planning estimates). P16 and P64 are included so those alternatives stay computable. The FARSIDE 10 Mbit/s figure is an Earth-return reference (planning estimate, published), not the halo link. Link-terminal power and mass are not sourced. The additive powers are parametric planning estimates, not specifications. The same additives are applied to every reduction level.
+Calculated quantities use `sim.halo_link`. The baseline is P32 from DEC-005: a 24-element wired core and 8 halo elements on a 500 m ring (planning estimates). P16 and P64 are included so those alternatives stay computable. The FARSIDE 10 Mbit/s figure is an Earth-return reference (planning estimate, published), not the halo link. Link-terminal power and mass are not sourced. The additive powers are parametric planning estimates, not specifications. The same additives are applied to every reduction level. Reverse core-to-halo voltages are one broadcast from the core, received by each halo element. Core-beam counts are planning choices. Snapshot volumes use a decimal gigabyte of 1e9 bytes. Storage hardware capacity is not assessed.
 
 ## Rates
 
@@ -107,3 +107,57 @@ Radial tether length and mass (calculated). LARAF states that fiber optic and po
 | P16 | 4 | 250 | 1.000 | 4.0 |
 | P32 | 8 | 500 | 4.000 | 16.0 |
 | P64 | 16 | 1000 | 16.000 | 64.0 |
+
+## Reverse core voltages
+
+Reverse core voltages (calculated). Local correlation of one halo element against every core element requires the core voltage streams at that halo element, not only a clock. The broadcast rate is n_core times one element voltage stream. L0 uses voltage_element_mbit_s (Nyquist, 4 bit, 2 pol, 45 MHz). L1 is 2-bit requantization of that stream. The sensitivity loss from 2-bit requantization is not quantified in this study. L2 is the same stream on a 10 MHz subband (planning estimate) instead of 45 MHz. The core transmits the aggregate once. Each halo element receives that transmission. The delivery is one broadcast from the core, received by each halo element. It is not a separate unicast copy per halo element, and the rate is not multiplied by n_halo.
+
+| Config | Level | Core elements | Halo elements | Stream (Mbit/s) | Broadcast (Mbit/s) | Delivery |
+| --- | --- | --- | --- | --- | --- | --- |
+| P16 | L0 | 12 | 4 | 720.000 | 8640.000 | one broadcast from the core, received by each halo element |
+| P16 | L1 | 12 | 4 | 360.000 | 4320.000 | one broadcast from the core, received by each halo element |
+| P16 | L2 | 12 | 4 | 160.000 | 1920.000 | one broadcast from the core, received by each halo element |
+| P32 | L0 | 24 | 8 | 720.000 | 17280.000 | one broadcast from the core, received by each halo element |
+| P32 | L1 | 24 | 8 | 360.000 | 8640.000 | one broadcast from the core, received by each halo element |
+| P32 | L2 | 24 | 8 | 160.000 | 3840.000 | one broadcast from the core, received by each halo element |
+| P64 | L0 | 48 | 16 | 720.000 | 34560.000 | one broadcast from the core, received by each halo element |
+| P64 | L1 | 48 | 16 | 360.000 | 17280.000 | one broadcast from the core, received by each halo element |
+| P64 | L2 | 48 | 16 | 160.000 | 7680.000 | one broadcast from the core, received by each halo element |
+
+## Core-beam reference
+
+Core-beam reference (calculated). The beam count is a planning choice, not a sourced design. One shared reference is one beam. One beam per halo element is n_halo beams. Each beam has the raw voltage rate of one element stream, voltage_element_mbit_s. The shared reference is one broadcast from the core, received by each halo element. Distinct beams are separate streams: the core transmit rate is the beam count times one element stream, and each halo element receives one stream. Either choice yields L5-type products, one correlation per halo element (3750 * 64 bit * 4 products / 60 s). That is not the n_core halo-core baselines.
+
+| Config | Beam count (planning choice) | Label | Per beam (Mbit/s) | Core transmit (Mbit/s) | Received per halo (Mbit/s) | Correlations per halo element | Product per element (Mbit/s) | Product aggregate (Mbit/s) | Delivery |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| P16 | 1 | one shared reference | 720.000 | 720.000 | 720.000 | 1 | 0.016 | 0.064 | one broadcast from the core, received by each halo element |
+| P16 | 4 | one beam per halo element | 720.000 | 2880.000 | 720.000 | 1 | 0.016 | 0.064 | one distinct beam per halo element; each halo element receives one beam |
+| P32 | 1 | one shared reference | 720.000 | 720.000 | 720.000 | 1 | 0.016 | 0.128 | one broadcast from the core, received by each halo element |
+| P32 | 8 | one beam per halo element | 720.000 | 5760.000 | 720.000 | 1 | 0.016 | 0.128 | one distinct beam per halo element; each halo element receives one beam |
+| P64 | 1 | one shared reference | 720.000 | 720.000 | 720.000 | 1 | 0.016 | 0.256 | one broadcast from the core, received by each halo element |
+| P64 | 16 | one beam per halo element | 720.000 | 11520.000 | 720.000 | 1 | 0.016 | 0.256 | one distinct beam per halo element; each halo element receives one beam |
+
+## Snapshot return
+
+Snapshot return for central correlation (calculated). Each halo element stores raw or channelized voltages locally and returns them over the link during or after the night. The average return rate is the stored rate times the capture duty. Capture duties are 1.00, 0.10, and 0.01 (planning estimates), not a selected science duty cycle. L0 is the raw 4-bit Nyquist stream. Channelized 4-bit data are a critically sampled channelization of that same stream: the same bandwidth, 4 bits, and 2 polarizations. Critical sampling preserves the bit rate, so the channelized 4-bit rate equals the L0 rate. It is not the 10 MHz subband. Volume is the stored data per halo element for one 354 h equatorial night, in GB of 1e9 bytes. On-element storage capacity required is that volume unless the data are returned during the night. Storage hardware capacity is not assessed. The volume does not depend on the halo count. Duty cycling reduces integration time and raises noise by 1/sqrt(duty) (calculated relation).
+
+| Config | Product | Duty | Stored per element (Mbit/s) | Average return per element (Mbit/s) | Aggregate average return (Mbit/s) | Volume per element (GB) | Noise factor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P16 | L0 raw 4-bit | 1.00 | 720.000 | 720.000 | 2880.000 | 114696.000 | 1.000000 |
+| P16 | L0 raw 4-bit | 0.10 | 720.000 | 72.000 | 288.000 | 11469.600 | 3.162278 |
+| P16 | L0 raw 4-bit | 0.01 | 720.000 | 7.200 | 28.800 | 1146.960 | 10.000000 |
+| P16 | channelized 4-bit | 1.00 | 720.000 | 720.000 | 2880.000 | 114696.000 | 1.000000 |
+| P16 | channelized 4-bit | 0.10 | 720.000 | 72.000 | 288.000 | 11469.600 | 3.162278 |
+| P16 | channelized 4-bit | 0.01 | 720.000 | 7.200 | 28.800 | 1146.960 | 10.000000 |
+| P32 | L0 raw 4-bit | 1.00 | 720.000 | 720.000 | 5760.000 | 114696.000 | 1.000000 |
+| P32 | L0 raw 4-bit | 0.10 | 720.000 | 72.000 | 576.000 | 11469.600 | 3.162278 |
+| P32 | L0 raw 4-bit | 0.01 | 720.000 | 7.200 | 57.600 | 1146.960 | 10.000000 |
+| P32 | channelized 4-bit | 1.00 | 720.000 | 720.000 | 5760.000 | 114696.000 | 1.000000 |
+| P32 | channelized 4-bit | 0.10 | 720.000 | 72.000 | 576.000 | 11469.600 | 3.162278 |
+| P32 | channelized 4-bit | 0.01 | 720.000 | 7.200 | 57.600 | 1146.960 | 10.000000 |
+| P64 | L0 raw 4-bit | 1.00 | 720.000 | 720.000 | 11520.000 | 114696.000 | 1.000000 |
+| P64 | L0 raw 4-bit | 0.10 | 720.000 | 72.000 | 1152.000 | 11469.600 | 3.162278 |
+| P64 | L0 raw 4-bit | 0.01 | 720.000 | 7.200 | 115.200 | 1146.960 | 10.000000 |
+| P64 | channelized 4-bit | 1.00 | 720.000 | 720.000 | 11520.000 | 114696.000 | 1.000000 |
+| P64 | channelized 4-bit | 0.10 | 720.000 | 72.000 | 1152.000 | 11469.600 | 3.162278 |
+| P64 | channelized 4-bit | 0.01 | 720.000 | 7.200 | 115.200 | 1146.960 | 10.000000 |

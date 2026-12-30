@@ -29,23 +29,33 @@ from sim.pathfinder_ref import (
 )
 from sim.halo_link import (
     ALLAN_DEVIATION,
+    BYTES_PER_GB,
+    CAPTURE_DUTIES,
     COHERENCE_RETAINED,
+    DELIVERY_BROADCAST,
+    DELIVERY_PER_HALO_BEAM,
     DUTY_CYCLE,
     FIBER_KG_PER_KM,
     LUNAR_RADIUS_M,
+    NIGHT_HOURS_EQUATORIAL,
     NU_TIMING_HZ,
     SUBBAND_HZ,
+    average_return_mbit_s,
     battery_mass_kg,
+    beam_rows,
+    channelized_4bit_mbit_s,
     coherence_sigma_phi_rad,
     coherence_tau_limit_s,
     coherence_time_ns,
     correlation_counts,
     correlation_mbit_s,
     duty_averaged_mbit_s,
+    element_stream_mbit_s,
     equal_terminal_height_m,
     evaluate_study,
     fiber_mass_kg,
     horizon_distance_m,
+    noise_factor,
     phase_drift_rad,
     phase_time_offset_ns,
     radial_length_km,
@@ -53,7 +63,11 @@ from sim.halo_link import (
     raw_voltage_mbit_s,
     relay_ratio,
     requantized_mbit_s,
+    reverse_broadcast_mbit_s,
+    reverse_rows,
     rf_period_ns,
+    snapshot_rows,
+    snapshot_volume_gb,
     subband_mbit_s,
     table_blocks,
     two_terminal_los_m,
@@ -124,6 +138,110 @@ def test_p16_and_p64_stay_computable() -> None:
     assert p64["L4"].correlations_per_element == 48
     assert p16["L4h"].unique_correlations == 54
     assert p64["L4h"].unique_correlations == 888
+
+
+def test_reverse_broadcast_is_one_core_transmission() -> None:
+    expected = {
+        "P16": {"L0": 12 * 720.0, "L1": 12 * 360.0, "L2": 12 * 160.0},
+        "P32": {"L0": 24 * 720.0, "L1": 24 * 360.0, "L2": 24 * 160.0},
+        "P64": {"L0": 48 * 720.0, "L1": 48 * 360.0, "L2": 48 * 160.0},
+    }
+    for config in CONFIGURATIONS:
+        rates = {row.level: row for row in rate_rows(config)}
+        rows = {row.level: row for row in reverse_rows(config)}
+        assert set(rows) == {"L0", "L1", "L2"}
+        for level, broadcast in expected[config.name].items():
+            stream = element_stream_mbit_s(level)
+            row = rows[level]
+            assert row.stream_mbit_s == pytest.approx(stream)
+            assert row.broadcast_mbit_s == pytest.approx(broadcast)
+            assert row.broadcast_mbit_s == pytest.approx(
+                reverse_broadcast_mbit_s(row.n_core, stream)
+            )
+            assert row.broadcast_mbit_s == pytest.approx(row.n_core * stream)
+            assert row.n_halo * row.broadcast_mbit_s == pytest.approx(row.n_halo * row.n_core * stream)
+            assert row.n_halo > 1
+            assert row.delivery == DELIVERY_BROADCAST
+            assert row.broadcast_mbit_s > rates[level].aggregate_mbit_s
+            assert row.broadcast_mbit_s > rates["L4"].aggregate_mbit_s
+        assert rows["L2"].broadcast_mbit_s < rates["L0"].aggregate_mbit_s
+    p32 = {row.level: row for row in reverse_rows(CONFIGURATIONS[1])}
+    assert p32["L0"].broadcast_mbit_s == pytest.approx(17280.0)
+    assert p32["L1"].broadcast_mbit_s == pytest.approx(8640.0)
+    assert p32["L2"].broadcast_mbit_s == pytest.approx(3840.0)
+
+
+def test_core_beam_yields_one_correlation_per_halo_element() -> None:
+    raw = raw_voltage_mbit_s()
+    for config in CONFIGURATIONS:
+        rows = beam_rows(config)
+        assert [row.beam_count for row in rows] == [1, config.n_halo]
+        shared, per_halo = rows
+        assert shared.label == "one shared reference"
+        assert per_halo.label == "one beam per halo element"
+        assert shared.delivery == DELIVERY_BROADCAST
+        assert per_halo.delivery == DELIVERY_PER_HALO_BEAM
+        for row in rows:
+            assert row.per_beam_mbit_s == pytest.approx(raw)
+            assert row.per_beam_mbit_s == pytest.approx(720.0)
+            assert row.receive_per_halo_mbit_s == pytest.approx(raw)
+            assert row.core_transmit_mbit_s == pytest.approx(row.beam_count * raw)
+            assert row.correlations_per_halo == 1
+            assert row.correlations_per_halo != config.nx * config.ny
+            assert row.product_per_element_mbit_s == pytest.approx(correlation_mbit_s(1))
+            assert row.product_aggregate_mbit_s == pytest.approx(correlation_mbit_s(config.n_halo))
+        assert shared.core_transmit_mbit_s == pytest.approx(720.0)
+        assert per_halo.core_transmit_mbit_s == pytest.approx(config.n_halo * 720.0)
+    p32 = beam_rows(CONFIGURATIONS[1])
+    assert p32[1].core_transmit_mbit_s == pytest.approx(5760.0)
+    assert p32[0].product_aggregate_mbit_s == pytest.approx(0.128)
+
+
+def test_snapshot_volume_noise_and_channelized_rate() -> None:
+    assert channelized_4bit_mbit_s() == pytest.approx(raw_voltage_mbit_s())
+    assert channelized_4bit_mbit_s() == pytest.approx(720.0)
+    assert channelized_4bit_mbit_s() != pytest.approx(subband_mbit_s())
+    assert CAPTURE_DUTIES == (1.0, 0.10, 0.01)
+    assert BYTES_PER_GB == 1_000_000_000
+    assert noise_factor(1.0) == pytest.approx(1.0)
+    assert noise_factor(0.10) == pytest.approx(1.0 / math.sqrt(0.10))
+    assert noise_factor(0.01) == pytest.approx(10.0)
+    assert format_fixed(noise_factor(0.10), 6) == "3.162278"
+    assert format_fixed(noise_factor(0.01), 6) == "10.000000"
+    assert format_fixed(noise_factor(1.0), 6) == "1.000000"
+    hours = NIGHT_HOURS_EQUATORIAL
+    assert hours == 354
+    for duty, volume in ((1.0, 114696.0), (0.10, 11469.6), (0.01, 1146.96)):
+        expected_bytes = 720.0 * 1e6 * hours * 3600.0 * duty / 8.0
+        assert snapshot_volume_gb(720.0, duty) == pytest.approx(expected_bytes / BYTES_PER_GB)
+        assert snapshot_volume_gb(720.0, duty) == pytest.approx(volume)
+        assert average_return_mbit_s(720.0, duty) == pytest.approx(720.0 * duty)
+    for config in CONFIGURATIONS:
+        rows = snapshot_rows(config)
+        assert len(rows) == 6
+        for row in rows:
+            assert row.stored_mbit_s == pytest.approx(720.0)
+            assert row.average_return_mbit_s == pytest.approx(row.stored_mbit_s * row.duty)
+            assert row.average_return_aggregate_mbit_s == pytest.approx(
+                row.average_return_mbit_s * config.n_halo
+            )
+            assert row.volume_gb == pytest.approx(snapshot_volume_gb(row.stored_mbit_s, row.duty))
+            assert row.noise_factor == pytest.approx(noise_factor(row.duty))
+        products = {row.product for row in rows}
+        assert products == {"L0 raw 4-bit", "channelized 4-bit"}
+        l0 = [row for row in rows if row.product == "L0 raw 4-bit"]
+        channelized = [row for row in rows if row.product == "channelized 4-bit"]
+        for left, right in zip(l0, channelized):
+            assert left.duty == right.duty
+            assert left.average_return_mbit_s == pytest.approx(right.average_return_mbit_s)
+            assert left.volume_gb == pytest.approx(right.volume_gb)
+    p32 = snapshot_rows(CONFIGURATIONS[1])
+    by_duty = {row.duty: row for row in p32 if row.product == "L0 raw 4-bit"}
+    assert by_duty[0.10].average_return_aggregate_mbit_s == pytest.approx(576.0)
+    assert by_duty[0.01].average_return_mbit_s == pytest.approx(7.2)
+    assert format_fixed(by_duty[1.0].volume_gb, 3) == "114696.000"
+    assert format_fixed(by_duty[0.10].volume_gb, 3) == "11469.600"
+    assert format_fixed(by_duty[0.01].volume_gb, 3) == "1146.960"
 
 
 def test_correlation_counts_for_p32() -> None:
@@ -258,6 +376,15 @@ def test_fiber_mass() -> None:
         (lambda: battery_mass_kg(-1.0),),
         (lambda: evaluate_study(-1.0),),
         (lambda: rate_rows("P32"),),  # type: ignore[arg-type]
+        (lambda: element_stream_mbit_s("L3"),),
+        (lambda: element_stream_mbit_s("L4"),),
+        (lambda: reverse_broadcast_mbit_s(0, 720.0),),
+        (lambda: reverse_broadcast_mbit_s(True, 720.0),),  # type: ignore[arg-type]
+        (lambda: noise_factor(0.0),),
+        (lambda: noise_factor(1.1),),
+        (lambda: average_return_mbit_s(-1.0, 0.1),),
+        (lambda: snapshot_volume_gb(720.0, 0.0),),
+        (lambda: reverse_rows("P32"),),  # type: ignore[arg-type]
     ],
 )
 def test_invalid_inputs_raise(call) -> None:
@@ -323,6 +450,35 @@ def test_committed_results_match_regeneration(tmp_path: Path) -> None:
     l4h = next(row for row in rows if row["table"] == "rates" and row["config"] == "P32" and row["level"] == "L4h")
     assert l4h["correlations_per_element"] == "31"
     assert l4h["unique_correlations"] == "220"
+    reverse = next(row for row in rows if row["table"] == "reverse" and row["config"] == "P32" and row["level"] == "L0")
+    assert reverse["broadcast_mbit_s"] == "17280.000"
+    assert reverse["stream_mbit_s"] == "720.000"
+    assert reverse["delivery"] == "one broadcast from the core, received by each halo element"
+    beam = next(row for row in rows if row["table"] == "beam" and row["config"] == "P32" and row["beam_count"] == "8")
+    assert beam["core_transmit_mbit_s"] == "5760.000"
+    assert beam["product_per_element_mbit_s"] == "0.016"
+    assert beam["correlations_per_element"] == "1"
+    snapshot = next(
+        row
+        for row in rows
+        if row["table"] == "snapshot"
+        and row["config"] == "P32"
+        and row["product"] == "L0 raw 4-bit"
+        and row["duty"] == "0.01"
+    )
+    assert snapshot["average_return_mbit_s"] == "7.200"
+    assert snapshot["volume_gb"] == "1146.960"
+    assert snapshot["noise_factor"] == "10.000000"
+    channelized = next(
+        row
+        for row in rows
+        if row["table"] == "snapshot"
+        and row["config"] == "P32"
+        and row["product"] == "channelized 4-bit"
+        and row["duty"] == "1.00"
+    )
+    assert channelized["stored_mbit_s"] == "720.000"
+    assert channelized["volume_gb"] == "114696.000"
 
 
 def test_doc_embeds_generated_tables() -> None:
@@ -366,6 +522,18 @@ def _key_figures() -> tuple[str, ...]:
         format_fixed(fiber.length_km, 3),
         format_fixed(relay_ratio(p32["L4"].per_element_mbit_s), 4),
         "87.5",
+        "17280.000",
+        "8640.000",
+        "3840.000",
+        "34560.000",
+        "114696.000",
+        "11469.600",
+        "1146.960",
+        "3.162278",
+        "10.000000",
+        "1.000000",
+        "7.200",
+        "one broadcast from the core",
     )
 
 
@@ -380,7 +548,13 @@ def test_findings_and_dec006_pin_model_numbers() -> None:
     assert "issue: TBD" in decision
     assert "reversible" in decision.lower() or "Reversible" in decision
     assert "sim/halo_link.py" in decision
-    for label in ("(a)", "(b)", "(c)"):
+    for label in ("(a)", "(b)", "(c)", "(d)"):
         assert label in decision
+    assert "correlation performed centrally" in decision
+    assert "L4 is not the baseline" in decision
+    assert "Accepted (2026-12-29), decision point" in decision
+    findings_text = findings.lower()
+    assert "l4 is not the baseline" in findings_text
+    assert "correlation performed centrally" in findings
     assert "docs/halo-link-v1.md" in README.read_text(encoding="utf-8")
     assert "sim.halo_link" in README.read_text(encoding="utf-8")
