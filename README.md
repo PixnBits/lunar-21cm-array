@@ -22,6 +22,8 @@ The P32 beamformer and redundant-calibration study is [`docs/beamformer-cal-v1.m
 
 The Starship cargo, surface placement, and far-side orbital relay trade is [`docs/delivery-relay-v1.md`](docs/delivery-relay-v1.md) (DEC-010 Accepted (2026-12-30), decision point). It adopts Starship-class cargo delivery of one P32 cluster, a utility rover that deploys the wired core and carries the 8 halo units to the 500 m ring, and a high-duty far-side relay with store-and-forward buffering. The low-battery, zero-allowance delivered mass is 755.8592 kg and the high-battery, 500 kg allowance mass is 2593.5284 kg (calculated). The baseline rover traverse budget is 5073.063379 m (calculated). Regenerate the tables with `python3 -m sim.delivery_relay`.
 
+The far-side relay contact-duty study is [`docs/relay-orbit-v1.md`](docs/relay-orbit-v1.md). It calculates contact duty, blackout, store-and-forward buffer, and burst rate for an Earth-Moon L2 halo, elliptical frozen orbits, and low polar orbiters at the three DEC-003 sites and an equatorial far-side reference. It supports DEC-010 and does not change that decision. Issue #13 remains open. Regenerate the tables with `python3 -m sim.relay_orbit`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
