@@ -8,6 +8,8 @@ The lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night
 
 The pathfinder reference design is [`docs/pathfinder-reference-v1.md`](docs/pathfinder-reference-v1.md) (DEC-005 Accepted (2026-12-29), decision point). It compares 16-, 32-, and 64-element layouts and adopts P32, a 24-element wired core on a 6 by 4 grid at 17 m plus 8 wireless halo elements (planning estimates), as the Phase-1 reference. P16 and P64 remain computable alternatives, recorded in [issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4). Dark Ages power-spectrum detection is out of scope. Regenerate the tables with `python3 -m sim.pathfinder_ref`.
 
+The halo data-link trade is [`docs/halo-link-v1.md`](docs/halo-link-v1.md) (DEC-006 Accepted (2026-12-29), decision point). For the P32 halo it adopts a free-space optical link that returns duty-cycled raw or channelized voltage snapshots to the wired core, with correlation performed centrally at the core. The alternatives stay computable. Regenerate the tables with `python3 -m sim.halo_link`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
