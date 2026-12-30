@@ -414,6 +414,11 @@ def test_docs_pin_the_decision() -> None:
     assert "## DEC-010:" in decision
     body = decision[decision.index("## DEC-010:") :]
     assert "Accepted (2026-12-30), decision point" in body
+    link = "[issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13)"
+    assert link in body
+    assert link in doc
+    assert "ISSUE_LINK_PLACEHOLDER" not in decision
+    assert "ISSUE_LINK_PLACEHOLDER" not in doc
     assert "reversible" in body.lower()
     assert "sim/delivery_relay.py" in body
     for label in ("(a)", "(b)", "(c)", "(d)"):

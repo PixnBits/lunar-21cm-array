@@ -1,7 +1,7 @@
 # Starship cargo delivery, surface placement, and far-side orbital relay, v1
 
 - **Date:** 2026-12-30
-- **Status:** DEC-010 Accepted (2026-12-30), decision point. Re-evaluation triggers are recorded in the DEC-010 GitHub issue.
+- **Status:** DEC-010 Accepted (2026-12-30), decision point ([issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13))
 - **Model:** `sim/delivery_relay.py` (`python3 -m sim.delivery_relay`)
 - **Layout:** P32, DEC-005. Fiber specific mass: DEC-006. Placement tolerance: DEC-009. Emissions: DEC-007.
 
@@ -263,7 +263,7 @@ Option (a) is the only placement option that both reaches the 500 m ring on a st
 
 On the relay, duty 0.80 and the published 0.85 case keep the burst between 9.336471 Mbit/s and 9.920000 Mbit/s (calculated), next to the published 8 Mbit/s and well under the published 43 Mbit/s. Duty 0.05 does not. The recommended carrier is therefore a high-duty far-side relay, Earth-Moon L2 or an elliptical frozen orbit, with store-and-forward buffering sized from the gap table, using optical or Ka-band. Optical is the carrier FarView associates with a full observatory, and RA.479-5 does not address it. Ka-band sits in the "above 25 GHz" range Annex 1 calls most acceptable, with the molecular-line caveats. A single low polar orbiter and an S-band relay stay as alternatives.
 
-The decision is reversible. Re-evaluation triggers, to be recorded in the DEC-010 GitHub issue: a sourced mass for the solar array, power conditioning, electronics, correlator, thermal hardware, relay terminal, or core wiring that moves a total across a lander capacity; a measured lunar cargo delivery; a measured rover placement against the DEC-009 0.05-0.20 m tolerance; a sourced crane reach or hopper landing accuracy; a sourced contact duty for a far-side equatorial site; a sourced optical-terminal mass or power; a terrain route that invalidates the straight-line budget.
+The decision is reversible. Re-evaluation triggers, to be recorded in [issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13): a sourced mass for the solar array, power conditioning, electronics, correlator, thermal hardware, relay terminal, or core wiring that moves a total across a lander capacity; a measured lunar cargo delivery; a measured rover placement against the DEC-009 0.05-0.20 m tolerance; a sourced crane reach or hopper landing accuracy; a sourced contact duty for a far-side equatorial site; a sourced optical-terminal mass or power; a terrain route that invalidates the straight-line budget.
 
 ## 9. Gaps
 
