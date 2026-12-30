@@ -10,6 +10,8 @@ The pathfinder reference design is [`docs/pathfinder-reference-v1.md`](docs/path
 
 The halo data-link trade is [`docs/halo-link-v1.md`](docs/halo-link-v1.md) (DEC-006 Accepted (2026-12-29), decision point). For the P32 halo it adopts a free-space optical link that returns duty-cycled raw or channelized voltage snapshots to the wired core, with correlation performed centrally at the core. The alternatives stay computable. Regenerate the tables with `python3 -m sim.halo_link`.
 
+The element self-interference emissions and shielding budget is [`docs/emissions-budget-v1.md`](docs/emissions-budget-v1.md) (DEC-007 Accepted (2026-12-29), decision point). The allowed emission at each antenna is the stricter of 15 mK and the per-element radiometer, and the enclosure-plus-filter attenuation is computed against the MIL-STD-461G RE102 reference levels. The requirement applies to every element and every link option. Regenerate the tables with `python3 -m sim.emissions_budget`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
