@@ -1,0 +1,463 @@
+# Phase-1 program v1
+
+Funding brief for the lunar far-side 21 cm pathfinder. Every number below is labeled measured, calculated, planning estimate, or published. A statement may carry more than one label when both apply. No cost, schedule, mass, or measurement has been added beyond the decision log and the simulation modules. Where a figure was not found, the text says so.
+
+## 1. Executive summary
+
+The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). DEC-001 (accepted) adopts a modular, Earth-built, pathfinder-first architecture and defers full ISRU manufacturing and an initial dispersal of about 500,000 probes (planning estimate, reference concept). Starship-class cargo is assumed available in 2028 and after (planning estimate, DEC-001). That date is not a project schedule.
+
+P32 is the Phase-1 reference (DEC-005, decision point, [issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4)). The layout is a 24-element wired core on a 6 by 4 grid at 17 m plus 8 wireless halo elements on a 500 m ring (planning estimates). The cluster has 32 elements and, on the published 100 t cargo target, one landing in both battery cases (element count calculated from the layout; landing count calculated). P32 is the instrument that can be calibrated, shielded, powered through one equatorial night, placed, and returned through a relay. Dark Ages power-spectrum detection is out of scope for P32. D2n/D2s, thermal noise over the power-spectrum signal at z = 51, k = 0.1 Mpc^-1, 10 MHz, and 1000 h, is 1.290e5 (calculated). Published power-spectrum concepts are a minimum near 50,000 dipoles and 0.3 km^2 in the core (calculated, published) or of order 10^6 antennas (planning estimate, published).
+
+What one cluster can retire is the engineering risk in front of that megarray: calibration of a redundant core, in-band self-interference, survival across the night, and delivery of a single cluster. What it cannot retire is the power-spectrum detection itself, or the imaging and calibration performance of many clusters working together. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled.
+
+The 354 h figure is the published equatorial night used to size storage (DEC-004). DEC-010 also uses that length as the deployment-time comparison window. It is not a measured traverse and it is not a separate lunar-day claim. Usable-basis lithium-ion storage is 3.327068 kg/W (calculated). One MMRTG mass crosses that storage at 13.53 W (calculated). The wired-core baseline remains solar photovoltaic generation plus lithium-ion because of availability, launch authorization, and flight heritage, not because it is the lighter option (DEC-004). Halo power is undecided.
+
+The adopted far-side screen keeps five leading sites. The published source spelling of the second is Mare Muscoviense. DEC-002 prose uses Mare Moscoviense. Scores are in the ledger.
+
+No project cost is computed. Costs and schedules for the 2027 work are not found / not yet costed. The year 2027 is the DEC-001 planning estimate for the ground program, not a funded schedule. Any test that powers an RF or optical transmitter, a power rig, or moving or heating hardware requires Nick's explicit go.
+
+## 2. Unified P32 baseline
+
+The text in this section is `results/phase1_summary_v1.md`, copied byte for byte from `python3 -m sim.phase1_summary`. Classes sit in the Class column. Consistency checks were run before the file was written.
+
+# Phase-1 summary v1
+
+Deterministic ledger from `python3 -m sim.phase1_summary`. Values come from the simulation modules. They are not copied from committed result files. Classes are measured, calculated, planning estimate, or published. A row may list more than one class when both apply.
+
+The 354 h figure is the published equatorial lunar-night duration used for storage sizing. DEC-010 also uses that length as the deployment-time comparison window.
+
+## Sites
+
+Top five sites kept by the DEC-003 screen, in adopted rank order. FoM is calculated. The published source name is the FarView table spelling.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| site_rank_1_id | rank 1 | site_id | ISAEV | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_1_name | rank 1 | published source name | Isaev | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_1_fom | rank 1 ISAEV | adopted FoM | 0.814013 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_2_id | rank 2 | site_id | MARE_MOSCOVIENSE | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_2_name | rank 2 | published source name | Mare Muscoviense | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_2_fom | rank 2 MARE_MOSCOVIENSE | adopted FoM | 0.808113 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_3_id | rank 3 | site_id | TSIOLKOVSKY | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_3_name | rank 3 | published source name | Tsiolkovsky | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_3_fom | rank 3 TSIOLKOVSKY | adopted FoM | 0.802917 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_4_id | rank 4 | site_id | THOMSON_MARE_INGENII | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_4_name | rank 4 | published source name | Thomson/Mare Ingenii | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_4_fom | rank 4 THOMSON_MARE_INGENII | adopted FoM | 0.773004 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_5_id | rank 5 | site_id | LEIBNITZ | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_5_name | rank 5 | published source name | Leibnitz | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_5_fom | rank 5 LEIBNITZ | adopted FoM | 0.755688 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+
+## Night power
+
+The 354 h duration is the published equatorial night used to size storage. DEC-010 also uses that length as the deployment-time comparison window. The specific-mass inputs 160 Wh/kg, usable fraction 0.70, and discharge efficiency 0.95 are published constants in sim.night_power_sizing.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| night_hours | equatorial lunar night used for sizing | duration | 354 | h | published | sim.night_power_sizing | DEC-004 |
+| li_ion_kg_per_w | usable-basis Li-ion, 160 Wh/kg, usable fraction 0.70, discharge efficiency 0.95 | specific mass | 3.327068 | kg/W | calculated | sim.night_power_sizing | DEC-004 |
+| mmrtg_crossover_w | one MMRTG mass equals usable-basis Li-ion mass | crossover power | 13.53 | W | calculated | sim.night_power_sizing | DEC-004 |
+
+## Pathfinder
+
+P32 reference quantities from sim.pathfinder_ref. The 30 m^2 element area is a placeholder (planning estimate, published). Analytic dipole areas are not substituted.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| p32_n_core | P32 wired core | element count | 24 | count | planning estimate | sim.pathfinder_ref | DEC-005 |
+| p32_n_halo | P32 wireless halo | element count | 8 | count | planning estimate | sim.pathfinder_ref | DEC-005 |
+| p32_spacing_m | P32 core grid | spacing | 17 | m | planning estimate | sim.pathfinder_ref | DEC-005 |
+| p32_halo_radius_m | P32 halo ring | radius | 500 | m | planning estimate | sim.pathfinder_ref | DEC-005 |
+| p32_n_baselines | P32 full array | unique unordered baselines | 496 | count | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_resolution_deg | P32 full array at z=51 | resolution lambda/b_max | 0.629 | deg | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_area_m2 | P32 full array, 30 m^2 placeholder per element | collecting area | 960 | m^2 | calculated, planning estimate | sim.pathfinder_ref | DEC-005 |
+| p32_rms_mjy | P32 full array, placeholder A_eff and T_sys = T_sky | point-source rms | 11.040 | mJy | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_d2n_over_d2s | P32 core, z=51, k=0.1 Mpc^-1, 10 MHz, 1000 h | D2n/D2s | 1.290e5 | 1 | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_correlator_mbit_s | P32 uncompressed correlator output | rate | 7.936 | Mbit/s | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_power_low_w | P32 total, low per-element envelope | night power | 40 | W | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_power_high_w | P32 total, high per-element envelope | night power | 350 | W | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_mass_low_kg | P32 total, usable-basis Li-ion, low power | battery mass | 133.1 | kg | calculated | sim.pathfinder_ref | DEC-005 |
+| p32_mass_high_kg | P32 total, usable-basis Li-ion, high power | battery mass | 1164.5 | kg | calculated | sim.pathfinder_ref | DEC-005 |
+
+## Halo link
+
+Halo rates, the lowest capture duty, the L0 reverse broadcast, and the dump-length clock drift.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| halo_raw_mbit_s | one halo element, L0 | raw voltage rate | 720.000 | Mbit/s | calculated | sim.halo_link | DEC-006 |
+| halo_duty_low | lowest snapshot capture duty | duty cycle | 0.01 | 1 | planning estimate | sim.halo_link | DEC-006 |
+| halo_duty_low_mbit_s | L0 average return at the lowest capture duty | rate | 7.200 | Mbit/s | calculated | sim.halo_link | DEC-006 |
+| halo_duty_low_noise | noise scale 1/sqrt(duty) at the lowest capture duty | factor | 10.000000 | 1 | calculated | sim.halo_link | DEC-006 |
+| halo_reverse_mbit_s | L0 core-to-halo broadcast, one transmission | rate | 17280.000 | Mbit/s | calculated | sim.halo_link | DEC-006 |
+| halo_drift_dump_deg | first-order phase at the correlator dump and halo timing frequency | phase drift | 10.8000 | deg | calculated | sim.halo_link | DEC-006 |
+
+## Emissions
+
+Adopted allowed temperatures and far-field attenuation ranges. The feedthrough row is unmet attenuation after the largest published 10 MHz insertion loss, not spare margin.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| emissions_t_adopted_5p000000 | 5.000000 MHz, binding criterion_1 | adopted allowed temperature | 15.000 | mK | calculated | sim.emissions_budget | DEC-007 |
+| emissions_t_adopted_17p000000 | 17.000000 MHz, binding criterion_2 | adopted allowed temperature | 12.363 | mK | calculated | sim.emissions_budget | DEC-007 |
+| emissions_t_adopted_27p315495 | 27.315495 MHz, binding criterion_2 | adopted allowed temperature | 3.778 | mK | calculated | sim.emissions_budget | DEC-007 |
+| emissions_t_adopted_50p000000 | 50.000000 MHz, binding criterion_2 | adopted allowed temperature | 0.833 | mK | calculated | sim.emissions_budget | DEC-007 |
+| emissions_core_db_min | 17 m core spacing, N=1, dipole area, far field | minimum adopted attenuation | 69.735 | dB | calculated | sim.emissions_budget | DEC-007 |
+| emissions_core_db_max | 17 m core spacing, N=1, dipole area, far field | maximum adopted attenuation | 107.182 | dB | calculated | sim.emissions_budget | DEC-007 |
+| emissions_halo_db_min | 500 m halo radius, N=1, dipole area, far field | minimum adopted attenuation | 40.365 | dB | calculated | sim.emissions_budget | DEC-007 |
+| emissions_halo_db_max | 500 m halo radius, N=1, dipole area, far field | maximum adopted attenuation | 77.812 | dB | calculated | sim.emissions_budget | DEC-007 |
+| emissions_neighbor_db | four incoherent neighbors | sum factor | 6.021 | dB | calculated | sim.emissions_budget | DEC-007 |
+| emissions_feedthrough_il_db | 4700 nF feedthrough, 10 MHz | insertion loss | 74.000 | dB | published | sim.emissions_budget | DEC-007 |
+| emissions_feedthrough_remainder_db | minimum core-spacing N=4 dipole row after that feedthrough | unmet attenuation | 1.756 | dB | calculated | sim.emissions_budget | DEC-007 |
+
+## Dipole
+
+E1 analytic comparison at the published eps_r = 3.00 case. The placeholder rms stays on the DEC-005 30 m^2 area (planning estimate, published).
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| dipole_eps_r | E1 baseline regolith | relative permittivity | 3.00 | 1 | published | sim.dipole_regolith | DEC-008 |
+| dipole_f_res_mhz | E1, eps_r = 3, sinusoidal model | resonance | 10.302804 | MHz | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_area_30mhz_m2 | E1, eps_r = 3, 30 MHz, sky-side matched area; equals high-Z delivered area at eta_rad = 1 | area | 2.8556 | m^2 | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_crossover_sky_mhz | E1, eps_r = 3, high-Z, last sky-noise-dominated study frequency | frequency | 17.000000 | MHz | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_crossover_rx_mhz | E1, eps_r = 3, high-Z, first receiver-noise-dominated study frequency | frequency | 27.315495 | MHz | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_ratio_sky | T_A/T_rx_ref at the last sky-noise-dominated frequency | ratio | 2.455e0 | 1 | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_ratio_rx | T_A/T_rx_ref at the first receiver-noise-dominated frequency | ratio | 1.995e-1 | 1 | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_rms_analytic_mjy | E1 high-Z, eps_r = 3, z=51, eta_rad = 1 | P32 analytic rms | 64.7924 | mJy | calculated | sim.dipole_regolith | DEC-008 |
+| dipole_rms_placeholder_mjy | same geometry, DEC-005 30 m^2 placeholder, not substituted | P32 placeholder rms | 11.040 | mJy | calculated | sim.dipole_regolith | DEC-008 |
+
+## Beamformer
+
+Core redundancy, grating onset, beams at the halo timing frequency, noiseless placement phase RMS, clock coherence limit, and correlator multiply-add rate. Placement sigmas are planning estimates.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| bf_core_baselines | 6 by 4 core | baselines | 276 | count | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_groups | core, b identified with -b | unique groups | 38 | count | calculated | sim.beamformer_cal | DEC-009 |
+| bf_margin | core redundancy margin | count | 214 | count | calculated | sim.beamformer_cal | DEC-009 |
+| bf_grating_mhz | first core grating condition c/spacing | frequency | 17.634850 | MHz | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_natural_fwhm_l_deg | core array, natural weighting, timing frequency | FWHM l | 2.9368 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_natural_fwhm_m_deg | core array, natural weighting, timing frequency | FWHM m | 4.4757 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_natural_sidelobe_db | core array, natural weighting, timing frequency | peak sidelobe | 0.0000 | dB | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_uniform_fwhm_l_deg | core array, uniform weighting, timing frequency | FWHM l | 2.2061 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_uniform_fwhm_m_deg | core array, uniform weighting, timing frequency | FWHM m | 3.4827 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_core_uniform_sidelobe_db | core array, uniform weighting, timing frequency | peak sidelobe | 0.0000 | dB | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_natural_fwhm_l_deg | full array, natural weighting, timing frequency | FWHM l | 0.5674 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_natural_fwhm_m_deg | full array, natural weighting, timing frequency | FWHM m | 0.5763 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_natural_sidelobe_db | full array, natural weighting, timing frequency | peak sidelobe | -0.2195 | dB | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_uniform_fwhm_l_deg | full array, uniform weighting, timing frequency | FWHM l | 0.3467 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_uniform_fwhm_m_deg | full array, uniform weighting, timing frequency | FWHM m | 0.3476 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_full_uniform_sidelobe_db | full array, uniform weighting, timing frequency | peak sidelobe | -0.1797 | dB | calculated | sim.beamformer_cal | DEC-009 |
+| bf_phase_rms_0p05_deg | core placement sigma 0.05 m, no thermal noise, timing frequency | phase RMS | 0.702684 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_phase_rms_0p20_deg | core placement sigma 0.20 m, no thermal noise, timing frequency | phase RMS | 2.009451 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_phase_rms_1p00_deg | core placement sigma 1.00 m, no thermal noise, timing frequency | phase RMS | 8.552867 | deg | calculated | sim.beamformer_cal | DEC-009 |
+| bf_coherence_s | first-order halo clock coherence limit | time | 63.984 | s | calculated | sim.beamformer_cal | DEC-009 |
+| bf_cmac_per_s | one frequency, correlator complex multiply-adds | rate | 8.928e10 | 1/s | calculated | sim.beamformer_cal | DEC-009 |
+
+## Delivery
+
+One P32 cluster. The 354 h night is the sizing duration and the deployment-time comparison window. It is not a measured traverse.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| del_mass_low_kg | low battery, minimum allowance, 20% margin | delivered mass | 755.8592 | kg | calculated | sim.delivery_relay | DEC-010 |
+| del_mass_high_kg | high battery, maximum allowance, 20% margin | delivered mass | 2593.5284 | kg | calculated | sim.delivery_relay | DEC-010 |
+| del_capacity_t | Starship-class cargo target | capacity | 100 | t | published | sim.delivery_relay | DEC-010 |
+| del_fraction_low | low-battery delivered mass over 100 t | cargo fraction | 0.007559 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| del_fraction_high | high-battery delivered mass over 100 t | cargo fraction | 0.025935 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| del_landings_low | low-battery case on the 100 t target | landings | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| del_landings_high | high-battery case on the 100 t target | landings | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| del_traverse_m | baseline rover traverse | distance | 5073.063379 | m | calculated | sim.delivery_relay | DEC-010 |
+| del_speed_m_s | first planning traverse speed | speed | 0.05 | m/s | planning estimate | sim.delivery_relay | DEC-010 |
+| del_traverse_h | baseline traverse at that speed, motion only | duration | 28.1837 | h | calculated | sim.delivery_relay | DEC-010 |
+| del_stop_h | placement stops, 1 h per element applied to 32 elements | duration | 32.0000 | h | planning estimate, published | sim.delivery_relay | DEC-010 |
+| del_total_h | motion plus stops, compared with the 354 h night | duration | 60.1837 | h | calculated | sim.delivery_relay | DEC-010 |
+| del_gb_24h | correlator output, 24 h | volume | 85.7088 | GB | calculated | sim.delivery_relay | DEC-010 |
+| del_gb_night | correlator output over the equatorial night | volume | 1264.2048 | GB | calculated | sim.delivery_relay | DEC-010 |
+| del_burst_published_duty | published FARSIDE: Lunar Gateway in view 85% of the time | duty cycle | 0.85 | 1 | published | sim.delivery_relay | DEC-010 |
+| del_burst_published_mbit_s | published FARSIDE: Lunar Gateway in view 85% of the time | burst rate | 9.336471 | Mbit/s | calculated | sim.delivery_relay | DEC-010 |
+| del_burst_low_duty_duty | single low orbiter, planning estimate | duty cycle | 0.05 | 1 | planning estimate | sim.delivery_relay | DEC-010 |
+| del_burst_low_duty_mbit_s | single low orbiter, planning estimate | burst rate | 158.720000 | Mbit/s | calculated | sim.delivery_relay | DEC-010 |
+
+## Scaling
+
+Linear replication of one cluster. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled, and no inter-cluster performance number is listed.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| scale_1_low_clusters | 1 cluster(s), low battery, allowance 0 kg, one deployer per cluster | clusters | 1 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_1_low_elements | 1 cluster(s), low battery, allowance 0 kg, one deployer per cluster | elements | 32 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_1_low_mass_kg | 1 cluster(s), low battery, allowance 0 kg, one deployer per cluster | margined mass | 755.8592 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_1_low_fraction | 1 cluster(s), low battery, allowance 0 kg, one deployer per cluster | fraction of 100 t | 0.007559 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_1_low_landings | 1 cluster(s), low battery, allowance 0 kg, one deployer per cluster | landings at 100 t | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| scale_1_high_clusters | 1 cluster(s), high battery, allowance 500 kg, one deployer per cluster | clusters | 1 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_1_high_elements | 1 cluster(s), high battery, allowance 500 kg, one deployer per cluster | elements | 32 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_1_high_mass_kg | 1 cluster(s), high battery, allowance 500 kg, one deployer per cluster | margined mass | 2593.5284 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_1_high_fraction | 1 cluster(s), high battery, allowance 500 kg, one deployer per cluster | fraction of 100 t | 0.025935 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_1_high_landings | 1 cluster(s), high battery, allowance 500 kg, one deployer per cluster | landings at 100 t | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_low_clusters | 10 cluster(s), low battery, allowance 0 kg, one deployer per cluster | clusters | 10 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_10_low_elements | 10 cluster(s), low battery, allowance 0 kg, one deployer per cluster | elements | 320 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_10_low_mass_kg | 10 cluster(s), low battery, allowance 0 kg, one deployer per cluster | margined mass | 7558.5925 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_low_fraction | 10 cluster(s), low battery, allowance 0 kg, one deployer per cluster | fraction of 100 t | 0.075586 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_low_landings | 10 cluster(s), low battery, allowance 0 kg, one deployer per cluster | landings at 100 t | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_high_clusters | 10 cluster(s), high battery, allowance 500 kg, one deployer per cluster | clusters | 10 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_10_high_elements | 10 cluster(s), high battery, allowance 500 kg, one deployer per cluster | elements | 320 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_10_high_mass_kg | 10 cluster(s), high battery, allowance 500 kg, one deployer per cluster | margined mass | 25935.2842 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_high_fraction | 10 cluster(s), high battery, allowance 500 kg, one deployer per cluster | fraction of 100 t | 0.259353 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_10_high_landings | 10 cluster(s), high battery, allowance 500 kg, one deployer per cluster | landings at 100 t | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_low_clusters | 100 cluster(s), low battery, allowance 0 kg, one deployer per cluster | clusters | 100 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_100_low_elements | 100 cluster(s), low battery, allowance 0 kg, one deployer per cluster | elements | 3200 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_100_low_mass_kg | 100 cluster(s), low battery, allowance 0 kg, one deployer per cluster | margined mass | 75585.9248 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_low_fraction | 100 cluster(s), low battery, allowance 0 kg, one deployer per cluster | fraction of 100 t | 0.755859 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_low_landings | 100 cluster(s), low battery, allowance 0 kg, one deployer per cluster | landings at 100 t | 1 | count | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_high_clusters | 100 cluster(s), high battery, allowance 500 kg, one deployer per cluster | clusters | 100 | count | planning estimate | sim.delivery_relay | DEC-010 |
+| scale_100_high_elements | 100 cluster(s), high battery, allowance 500 kg, one deployer per cluster | elements | 3200 | count | calculated, planning estimate | sim.delivery_relay | DEC-010 |
+| scale_100_high_mass_kg | 100 cluster(s), high battery, allowance 500 kg, one deployer per cluster | margined mass | 259352.8421 | kg | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_high_fraction | 100 cluster(s), high battery, allowance 500 kg, one deployer per cluster | fraction of 100 t | 2.593528 | 1 | calculated | sim.delivery_relay | DEC-010 |
+| scale_100_high_landings | 100 cluster(s), high battery, allowance 500 kg, one deployer per cluster | landings at 100 t | 3 | count | calculated | sim.delivery_relay | DEC-010 |
+
+## Consistency checks
+
+Each check reads two module entry points. A failed check prevents this file from being written.
+
+| Check | Left source | Left value | Right source | Right value | Status |
+| --- | --- | --- | --- | --- | --- |
+| p32_count_delivery_vs_pathfinder | sim.delivery_relay.N_ELEMENTS | 32 | sim.pathfinder_ref.P32 | 32 | pass |
+| p32_count_parts_vs_dipole | sim.delivery_relay.N_CORE_X*N_CORE_Y+N_HALO | 32 | sim.dipole_regolith.p32_element_count | 32 | pass |
+| p32_count_geometry_vs_emissions | sim.beamformer_cal.geometry.n_total | 32 | sim.emissions_budget.layout_counts.n_total | 32 | pass |
+| p32_count_halo_vs_pathfinder | sim.halo_link.P32 | 32 | sim.pathfinder_ref.P32 | 32 | pass |
+| p32_count_beamformer_config_vs_dipole | sim.beamformer_cal.P32 | 32 | sim.dipole_regolith.P32 | 32 | pass |
+| core_count_delivery_vs_emissions | sim.delivery_relay.N_CORE_X*N_CORE_Y | 24 | sim.emissions_budget.layout_counts.n_core | 24 | pass |
+| core_count_halo_vs_geometry | sim.halo_link.p32_core_row.n_core | 24 | sim.beamformer_cal.geometry.n_core | 24 | pass |
+| halo_count_delivery_vs_geometry | sim.delivery_relay.N_HALO | 8 | sim.beamformer_cal.geometry.n_halo | 8 | pass |
+| spacing_pathfinder_vs_emissions | sim.pathfinder_ref.SPACING_M | 17 | sim.emissions_budget.SPACING_M | 17 | pass |
+| spacing_beamformer_vs_delivery | sim.beamformer_cal.SPACING_M | 17 | sim.delivery_relay.SPACING_M | 17 | pass |
+| spacing_extent_vs_pathfinder | sim.beamformer_cal.geometry.core_extent_x/(nx-1) | 17 | sim.pathfinder_ref.SPACING_M | 17 | pass |
+| spacing_emissions_distance_vs_pathfinder | sim.emissions_budget.distance.core_spacing | 17 | sim.pathfinder_ref.SPACING_M | 17 | pass |
+| grating_vs_pathfinder_c_over_spacing | sim.beamformer_cal.grating_onset_hz | 17634850.470588 | sim.pathfinder_ref.C_M_S/SPACING_M | 17634850.470588 | pass |
+| halo_radius_pathfinder_vs_delivery | sim.pathfinder_ref.P32.halo_radius_m | 500 | sim.delivery_relay.HALO_RADIUS_M | 500 | pass |
+| halo_radius_emissions_vs_geometry | sim.emissions_budget.distance.halo_radius | 500 | sim.beamformer_cal.geometry.halo_radius_m | 500 | pass |
+| halo_radius_halo_config_vs_delivery | sim.halo_link.P32.halo_radius_m | 500 | sim.delivery_relay.HALO_RADIUS_M | 500 | pass |
+| night_hours_night_power_vs_pathfinder | sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL | 354 | sim.pathfinder_ref.NIGHT_HOURS_EQUATORIAL | 354 | pass |
+| night_hours_halo_vs_delivery | sim.halo_link.NIGHT_HOURS_EQUATORIAL | 354 | sim.delivery_relay.NIGHT_HOURS_EQUATORIAL | 354 | pass |
+| night_hours_in_delivery_outage | sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL in sim.delivery_relay.OUTAGE_HOURS | 1 | required | 1 | pass |
+| night_hours_snapshot_default_vs_night_power | sim.halo_link.snapshot_volume_gb default hours | 354 | sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL | 354 | pass |
+| dump_pathfinder_vs_halo | sim.pathfinder_ref.DUMP_S | 60 | sim.halo_link.DUMP_S | 60 | pass |
+| dump_pathfinder_vs_beamformer | sim.pathfinder_ref.DUMP_S | 60 | sim.beamformer_cal.DUMP_S | 60 | pass |
+| dump_in_halo_drift_taus | sim.pathfinder_ref.DUMP_S in sim.halo_link.DRIFT_TAUS_S | 1 | required | 1 | pass |
+| correlator_pathfinder_vs_delivery | sim.pathfinder_ref.correlator_mbit_s(P32) | 7.936000 | sim.delivery_relay.correlator_rate_mbit_s | 7.936000 | pass |
+| correlator_beamformer_vs_pathfinder | sim.beamformer_cal.compute_summary.correlator_mbit_s | 7.936000 | sim.pathfinder_ref.correlator_mbit_s(P32) | 7.936000 | pass |
+| cmac_beamformer_vs_pathfinder_constants | sim.beamformer_cal.compute_summary.cmac_per_s | 89280000000 | sim.pathfinder_ref N_baselines*N_pol*RF_BAND_HZ | 89280000000 | pass |
+| power_low_pathfinder_vs_delivery | sim.pathfinder_ref.P32*W_LOW | 40 | sim.delivery_relay.BATTERY_LOW_W | 40 | pass |
+| power_high_pathfinder_vs_delivery | sim.pathfinder_ref.P32*W_HIGH | 350 | sim.delivery_relay.BATTERY_HIGH_W | 350 | pass |
+| power_low_halo_binding_vs_delivery | sim.halo_link.P32*W_LOW | 40 | sim.delivery_relay.BATTERY_LOW_W | 40 | pass |
+| power_high_halo_binding_vs_delivery | sim.halo_link.P32*W_HIGH | 350 | sim.delivery_relay.BATTERY_HIGH_W | 350 | pass |
+| core_power_low_halo_vs_pathfinder_core | sim.halo_link.p32_core_row.power_low_w | 30 | sim.pathfinder_ref.n_core*W_LOW | 30 | pass |
+| battery_mass_low_night_power_vs_pathfinder | sim.night_power_sizing.storage_mass_kg(low) | 133.082707 | sim.pathfinder_ref.li_ion_mass_kg(low) | 133.082707 | pass |
+| battery_mass_low_delivery_vs_pathfinder | sim.delivery_relay.battery_mass_kg(low) | 133.082707 | sim.pathfinder_ref.li_ion_mass_kg(low) | 133.082707 | pass |
+| battery_mass_high_night_power_vs_delivery | sim.night_power_sizing.storage_mass_kg(high) | 1164.473684 | sim.delivery_relay.battery_mass_kg(high) | 1164.473684 | pass |
+| baselines_geometry_vs_combinatorial | sim.beamformer_cal.geometry.n_total_baselines | 496 | N(N-1)/2 from sim.delivery_relay.N_ELEMENTS | 496 | pass |
+| core_baselines_geometry_vs_combinatorial | sim.beamformer_cal.geometry.n_core_baselines | 276 | n_core(n_core-1)/2 | 276 | pass |
+| redundancy_margin_vs_definition | sim.beamformer_cal.geometry.margin | 214 | n_core_baselines-(n_core+n_unique) | 214 | pass |
+| a_eff_pathfinder_vs_dipole | sim.pathfinder_ref.A_EFF_M2 | 30 | sim.dipole_regolith.A_EFF_M2 | 30 | pass |
+| voltage_halo_vs_pathfinder | sim.halo_link.raw_voltage_mbit_s | 720 | sim.pathfinder_ref.voltage_element_mbit_s | 720 | pass |
+| voltage_beamformer_vs_halo | sim.beamformer_cal.compute_summary.voltage_element_mbit_s | 720 | sim.halo_link.raw_voltage_mbit_s | 720 | pass |
+| reverse_n_core_vs_delivery | sim.halo_link.reverse_L0.n_core | 24 | sim.delivery_relay.N_CORE_X*N_CORE_Y | 24 | pass |
+| reverse_rate_vs_function | sim.halo_link.reverse_L0.broadcast_mbit_s | 17280 | sim.halo_link.reverse_broadcast_mbit_s(delivery n_core, raw) | 17280 | pass |
+| snapshot_duty_rate_vs_function | sim.halo_link.snapshot_L0.average_return_mbit_s | 7.200000 | sim.halo_link.average_return_mbit_s(raw, min duty) | 7.200000 | pass |
+| snapshot_noise_vs_function | sim.halo_link.snapshot_L0.noise_factor | 10 | sim.halo_link.noise_factor(min duty) | 10 | pass |
+| clock_drift_halo_vs_beamformer_row | sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ) | 10.800000 | sim.beamformer_cal.clock.end_phase_deg | 10.800000 | pass |
+| coherence_limit_halo_vs_beamformer | sim.halo_link.coherence_tau_limit_s | 63.983783 | sim.beamformer_cal.compute_summary.tau_limit_s | 63.983783 | pass |
+| clock_drift_beamformer_binding_vs_halo | sim.beamformer_cal.phase_drift_deg(dump, NU_TIMING_HZ, beamformer ALLAN_DEVIATION) | 10.800000 | sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ) | 10.800000 | pass |
+| volume_24h_delivery_vs_pathfinder | sim.delivery_relay.volume_24h_gb | 85.708800 | sim.pathfinder_ref.gb_per_24h(P32) | 85.708800 | pass |
+| volume_night_mixed_sources_vs_delivery | volume_gb(pathfinder rate, night_power hours) | 1264.204800 | sim.delivery_relay.night_volume_gb | 1264.204800 | pass |
+| baselines_pathfinder_row_vs_geometry | sim.pathfinder_ref.P32.n_baselines | 496 | sim.beamformer_cal.geometry.n_total_baselines | 496 | pass |
+| unique_core_pathfinder_vs_geometry | sim.pathfinder_ref.P32.n_unique_core | 38 | sim.beamformer_cal.geometry.n_unique_core | 38 | pass |
+| margin_pathfinder_vs_geometry | sim.pathfinder_ref.P32.redundancy_margin | 214 | sim.beamformer_cal.geometry.margin | 214 | pass |
+| power_low_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.power_total_low_w | 40 | sim.delivery_relay.BATTERY_LOW_W | 40 | pass |
+| power_high_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.power_total_high_w | 350 | sim.delivery_relay.BATTERY_HIGH_W | 350 | pass |
+| mass_low_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.mass_total_low_kg | 133.082707 | sim.delivery_relay.battery_mass_kg(low) | 133.082707 | pass |
+| mass_high_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.mass_total_high_kg | 1164.473684 | sim.delivery_relay.battery_mass_kg(high) | 1164.473684 | pass |
+| rate_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.rate_mbit_s | 7.936000 | sim.delivery_relay.correlator_rate_mbit_s | 7.936000 | pass |
+| gb24_pathfinder_row_vs_delivery | sim.pathfinder_ref.P32.gb_per_24h | 85.708800 | sim.delivery_relay.volume_24h_gb | 85.708800 | pass |
+| placeholder_rms_dipole_vs_pathfinder | sim.dipole_regolith.E1.ds_placeholder_mjy | 11.039700 | sim.pathfinder_ref.P32.ds_mjy | 11.039700 | pass |
+| dipole_30mhz_sky_area_equals_eta1 | sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz | 2.855578 | sim.dipole_regolith.a_del_eta1_lower_m2 at 30 MHz | 2.855578 | pass |
+| e1_baseline_rows_unflagged | E1 eps_r=3 rows flagged | 0 | required | 0 | pass |
+| dipole_noise_regime_single_transition | E1 sky-noise flag transitions | 1 | required | 1 | pass |
+| core_attenuation_far_field | core-spacing dipole rows flagged near field | 0 | required | 0 | pass |
+| halo_attenuation_far_field | halo-radius dipole rows flagged near field | 0 | required | 0 | pass |
+| neighbor_sum_matches_row_delta | max \|A_req(N=4)-A_req(N=1)-sum_factor_db\| | 0 | required | 0 | pass |
+| feedthrough_remainder_vs_row | sim.emissions_budget.remaining_enclosure_db(min N=4, max IL) | 1.755649 | budget row remain_db at that feedthrough | 1.755649 | pass |
+| cluster_mass_one_low_vs_mass_case | sim.delivery_relay.cluster_mass_kg(1, low, min allowance) | 755.859248 | sim.delivery_relay.mass_cases low | 755.859248 | pass |
+| cluster_mass_one_high_vs_mass_case | sim.delivery_relay.cluster_mass_kg(1, high, max allowance) | 2593.528421 | sim.delivery_relay.mass_cases high | 2593.528421 | pass |
+| scale_10_low_vs_cluster_mass | sim.delivery_relay.scale_rows 10 low | 7558.592481 | sim.delivery_relay.cluster_mass_kg | 7558.592481 | pass |
+| scale_10_high_vs_cluster_mass | sim.delivery_relay.scale_rows 10 high | 25935.284211 | sim.delivery_relay.cluster_mass_kg | 25935.284211 | pass |
+| scale_100_low_vs_cluster_mass | sim.delivery_relay.scale_rows 100 low | 75585.924812 | sim.delivery_relay.cluster_mass_kg | 75585.924812 | pass |
+| scale_100_high_vs_cluster_mass | sim.delivery_relay.scale_rows 100 high | 259352.842105 | sim.delivery_relay.cluster_mass_kg | 259352.842105 | pass |
+| traverse_hours_vs_function | sim.delivery_relay.timing baseline hours | 28.183685 | sim.delivery_relay.traverse_hours(baseline, first planning speed) | 28.183685 | pass |
+| placement_stops_vs_timing | sim.delivery_relay.timing.stop_hours | 32 | sim.delivery_relay.placement_stop_hours | 32 | pass |
+| burst_0.85_vs_function | sim.delivery_relay.burst_rows | 9.336471 | sim.delivery_relay.burst_mbit_s | 9.336471 | pass |
+| burst_0.05_vs_function | sim.delivery_relay.burst_rows | 158.720000 | sim.delivery_relay.burst_mbit_s | 158.720000 | pass |
+| ranking_has_five_sites | sim.adopted_ranking kept-site count is at least 5 | 1 | required | 1 | pass |
+| ranking_top_is_kept_order | sim.adopted_ranking rank 1 | 1 | required | 1 | pass |
+
+## 3. Decision-log index
+
+The record is `docs/decision-log.md`. Status text is copied from that log. DEC-003 supersedes the graded RF treatment and the min-max scoring in DEC-002. The v1 ranking remains reproducible and is not the adopted ranking.
+
+| Decision | Status | Adopted choice | Open issue |
+| --- | --- | --- | --- |
+| DEC-001 | Accepted | Modular, Earth-built, pathfinder-first architecture | None |
+| DEC-002 | Accepted | Thirteen-site far-side set and v1 metrics | None |
+| DEC-003 | Accepted (2026-12-29) | Fixed anchors and a pass/fail RF screen | None |
+| DEC-004 | Accepted (2026-12-29) | Solar photovoltaic plus lithium-ion for the wired core. Regenerative fuel cells remain an alternative. Radioisotope heater units are contingent. Fission is excluded. | None |
+| DEC-005 | Accepted (2026-12-29), decision point | P32. P16 and P64 stay computable. | [issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4) |
+| DEC-006 | Accepted (2026-12-29), decision point | Free-space optical snapshots and central correlation | [issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6) |
+| DEC-007 | Accepted (2026-12-29), decision point | Stricter of 15 mK and the per-element radiometer, against three RE102 levels | [issue #8](https://github.com/PixnBits/lunar-21cm-array/issues/8) |
+| DEC-008 | Accepted (2026-12-29), decision point | Analytic E1 comparison. The 30 m^2 placeholder stays in the P32 reference. | [issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10) |
+| DEC-009 | Accepted (2026-12-29), decision point | Redundant core calibration, sky-based absolute degeneracies, and a halo phase tie-in | [issue #11](https://github.com/PixnBits/lunar-21cm-array/issues/11) |
+| DEC-010 | Accepted (2026-12-30), decision point | One Starship-class landing, a utility rover, and a high-duty store-and-forward relay | [issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13) |
+
+The 15 mK limit is published. The 30 m^2 area is a planning estimate and a published placeholder. Both are applied as stated in DEC-007 and DEC-008.
+
+## 4. Reversible decision-point register
+
+All six issues were open when this brief was written. This package does not close them and does not add comments. Reopen a decision only when a trigger on its issue occurs. The models already compute the alternatives. Do not develop those alternatives in parallel unless a trigger fires.
+
+### Issue #4, DEC-005
+
+[Issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4) has no comments. P32 is the adopted layout. P16 and P64 remain the alternatives.
+
+P32 is the smallest compared layout with at least four elements on a core axis (planning estimate for the grids; the square-grid redundancy result of Liu et al. 2010 is published and is not claimed for the 6 by 4 core). Its correlator output is 7.936 Mbit/s (calculated), below the 10 Mbit/s FARSIDE reference (planning estimate, published; DEC-005). P64 correlator output is 32.256 Mbit/s (calculated; DEC-005, not a P32 ledger row). P32 full-array resolution at z = 51 is 0.629 deg (calculated). D2n/D2s is 2.579e5 for P16, 1.290e5 for P32, and 6.448e4 for P64 (calculated; the P16 and P64 ratios are DEC-005, and the P32 ratio is also in the ledger).
+
+Triggers on the issue favor P16 when mass or relay capacity binds below the P32 rate of 7.936 Mbit/s (calculated), or when a three-element core axis (planning estimate) is shown to be adequate. They favor P64 when mass and relay capacity cover 32.256 Mbit/s (calculated) and a resolution finer than 0.629 deg (calculated), or a larger core, is required. A requirement for Dark Ages power-spectrum detection favors none of the three.
+
+### Issue #6, DEC-006
+
+[Issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6) has one comment. The comment, dated in its text 2026-12-29, records an open gap: the halo-link study had not set a shielding or filtering requirement for the digitizer, processor, buffer, and link terminal, and it asked for an allowed in-band level applied to every link option. DEC-007 is that follow-up. The issue stays open.
+
+The adopted baseline is duty-cycled raw or channelized voltage snapshots returned over free-space optical, with correlation at the core. Alternatives, still stated on the issue:
+
+- (a) Continuous raw or reduced (2-bit, 10 MHz subband) voltages over free-space optical.
+- (b) Local correlation at the halo against the core (L4), which needs every core voltage stream at the halo, or against a core beam or shared reference (L5).
+- (c) An mm-wave or RF link above 25 GHz, subject to measured in-band leakage.
+- (d) A tethered fiber hybrid, analog or digital, carrying voltages, power, and a clock.
+
+L4 is not the baseline. The raw reverse broadcast is 17280.000 Mbit/s (calculated), larger than the halo raw aggregate return. The lowest capture duty in the model is 0.01 (planning estimate), which returns 7.200 Mbit/s per element and multiplies noise by 10 (calculated). Storage hardware capacity is not assessed. A clear line of sight is assumed and is not checked against site topography.
+
+### Issue #8, DEC-007
+
+[Issue #8](https://github.com/PixnBits/lunar-21cm-array/issues/8) has no comments. The adopted allowed temperature is the stricter of the published 15 mK limit and the per-element radiometer for 10 MHz and 1000 h (planning estimates for that bandwidth and integration). The ledger lists 15.000 mK at 5 MHz, 12.363 mK at 17 MHz, 3.778 mK at 27.315495 MHz, and 0.833 mK at 50 MHz (calculated). Alternatives on the issue:
+
+- (a) The fixed 15 mK limit only.
+- (b) The radiometer limit only.
+- (c) A limit stricter than 15 mK if a later science requirement sets one.
+- (d) Picket-fence clocking and flagging instead of attenuation, accepting loss of those bins. Alternative (d) receives no decibel credit.
+
+At 17 m, one emitter, the adopted attenuation for the dipole area runs from 69.735 dB to 107.182 dB (calculated). At 500 m the same rows run from 40.365 dB to 77.812 dB (calculated). Four incoherent neighbors add 6.021 dB (calculated). After the largest published 10 MHz feedthrough insertion loss, 74 dB, the minimum four-neighbor row still needs 1.756 dB (calculated). That remainder is unmet attenuation, not spare margin. No enclosure shielding effectiveness is assumed. No project hardware has been measured. Rows at 1 m inside the near-field boundary are reference couplings, not design values.
+
+### Issue #10, DEC-008
+
+[Issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10) has no comments. The comparison model is analytic. It is not a full-wave simulation and not a measurement. E1, a surface-laid 10 m tip-to-tip dipole with a high-impedance front end at eps_r = 3.00 (published), is the modeling baseline. The DEC-005 sensitivity keeps A_eff = 30 m^2 (planning estimate, published). Analytic areas are not substituted. Alternatives on the issue:
+
+- (a) Replace the placeholder now with the analytic A_eff(f).
+- (b) A surface-laid 5 m dipole.
+- (c) A 10 m dipole elevated about 1 m (planning estimate).
+- (d) A 50 ohm receiver with conjugate matching. A measured 50 ohm LNA noise temperature was not found in the sources reviewed.
+
+For the E1 baseline the sinusoidal-model resonance is 10.302804 MHz (calculated). At 30 MHz the sky-side matched area is 2.8556 m^2 and equals the high-impedance delivered area at a radiation efficiency of 1 (calculated). The high-impedance case is sky-noise dominated at 5, 10, and 17 MHz and receiver-noise dominated from 27.315495 MHz upward (calculated). There is one transition. At 27.315495 MHz the analytic P32 rms is 64.7924 mJy and the placeholder rms is 11.040 mJy at three decimal places (calculated). No E1 row is flagged unreliable.
+
+### Issue #11, DEC-009
+
+[Issue #11](https://github.com/PixnBits/lunar-21cm-array/issues/11) has no comments. Architecture (a) is adopted: redundant calibration of the 6 by 4 core (planning estimate), sky-based breaking of the three absolute phase degeneracies plus the amplitude degeneracy, and a halo tie-in that solves each of 8 halo gains from 24 core-halo visibilities (planning estimates for the layout; those counts are calculated in DEC-009). The core has 276 baselines, 38 unique groups, and a redundancy margin of 214 (calculated). The first grating condition is 17.634850 MHz (calculated). At 50 MHz (halo timing frequency; band edge, planning estimate, published) the core natural beam is 2.9368 by 4.4757 deg with a peak sidelobe of 0.0000 dB, and the full natural beam is 0.5674 by 0.5763 deg with a peak sidelobe of -0.2195 dB (calculated). The pathfinder resolution of 0.629 deg (calculated) is lambda over the maximum baseline at z = 51. It is not this synthesized FWHM.
+
+Counts below are per frequency and per polarization (calculated). A direction-dependent parameter count was not found in the sources reviewed.
+
+| Alternative | Real unknowns | Real degeneracies | Complex measurements |
+| --- | --- | --- | --- |
+| (a), adopted. Redundant core, sky absolutes, halo tie-in | 140 | 4 | 468 |
+| (b) Sky-based gains for all 32 elements | 64 | 1 | 496 |
+| (c) Core only, no halo phase tie-in | 124 | 4 | 276 |
+| (d) (a), with a tighter placement tolerance instead of a direction-dependent calibration | 140 | 4 | 468 |
+
+Noiseless placement phase RMS at 50 MHz is 0.702684 deg at 0.05 m, 2.009451 deg at 0.20 m, and 8.552867 deg at 1.00 m (calculated). The sigmas are planning estimates. The free-running halo clock drifts 10.8000 deg in a 60 s dump at 50 MHz (calculated). The coherence limit is 63.984 s (calculated). The correlator complex multiply-add rate is 8.928e10 per second (calculated from pathfinder parameters that are planning estimates). No compute hardware is selected.
+
+### Issue #13, DEC-010
+
+[Issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13) has no comments. The adopted package is Starship-class cargo for one cluster, a utility rover that deploys the core and carries the halo units to the 500 m ring (option (a); 500 m is a planning estimate), and a high-duty far-side relay with store-and-forward buffering. The carrier is optical or Ka-band, subject to ITU-R RA.479-5 and to DEC-007 at the relay terminal. Alternatives on the issue:
+
+- (b) A lander crane or arm. Treated as core only. A reach to 500 m was not found in the sources reviewed.
+- (c) A ballistic or hopper drop of the halo units. It cannot guarantee the 0.05 m to 0.20 m placement cases (planning estimates). Hopper landing accuracy was not found.
+- (d) Full ISRU deposition, deferred by DEC-001.
+- A single low polar orbiter, and an S-band relay, remain stated alternatives. Contact duty for a far-side equatorial site was not found. An S-band plan has to be read against the shielded-zone guidance before it can replace Ka-band or optical.
+
+Delivered mass is 755.8592 kg in the low-battery, zero-allowance case and 2593.5284 kg in the high-battery, 500 kg allowance case (calculated). The zero allowance is an exclusion, not a measured mass of zero. The 500 kg allowance is an unsourced planning estimate. Fractions of the published 100 t target are 0.007559 and 0.025935, and either case is one landing (calculated). The baseline rover traverse is 5073.063379 m (calculated). It is a straight-line budget, not a surveyed route. At 0.05 m/s (planning estimate) the motion is 28.1837 h (calculated). Stops are 32.0000 h (planning estimate, published: 1 h per element applied to 32 elements, calculated from the layout). The sum is 60.1837 h (calculated). DEC-010 compares that sum with the 354 h equatorial night (published). Relay volume is 85.7088 GB per 24 h and 1264.2048 GB per 354 h (calculated). The 24 h interval is the model's day window. GB is 1e9 bytes in `sim.delivery_relay`. The published FARSIDE Gateway duty of 0.85 gives a burst of 9.336471 Mbit/s (calculated). A planning-estimate duty of 0.05 gives 158.720000 Mbit/s (calculated). No delivered mass, traverse, or contact duty in the study is measured. Starship lunar cargo performance is not demonstrated in the sources reviewed.
+
+## 5. 2027 Earth-analog and bench test program
+
+The order is the work order. The year is the DEC-001 planning estimate. It is not a funded schedule. Cost and schedule for every package: not found / not yet costed. A package that uses a powered RF transmitter, a powered optical transmitter, a power rig, or moving or heating hardware does not start without Nick's explicit go.
+
+| Order | Work package | Go | Acceptance | Cost and schedule |
+| --- | --- | --- | --- | --- |
+| 1 | Full-wave electromagnetic simulation of a dipole on regolith | Not required. The package is computational and operates no transmitter, power rig, or moving or heating hardware. | DEC-008 reopens when a full-wave or layered-medium effective area, as a function of frequency, has been checked against a measurement. The numeric tolerance of that check is not yet defined. Until then the 30 m^2 placeholder stays (planning estimate, published) and analytic areas are not substituted. | not found / not yet costed |
+| 2 | Shielded-chamber emissions and filter measurements | Required. Powered RF. Nick's explicit go. | A measured emission, referred to the antenna, at or below the adopted allowed temperature in the ledger (calculated). That temperature is the stricter of the published 15 mK limit and the per-element radiometer. No enclosure shielding effectiveness is assumed (DEC-007). | not found / not yet costed |
+| 3 | Dipole on regolith simulant: impedance and beam | Required. Powered RF. Nick's explicit go. | DEC-008 names a measured impedance or beam as the trigger. The numeric tolerance is not yet defined. | not found / not yet costed |
+| 4 | On-sky small-cluster calibration and an optical-link demonstration, 30 to 50 MHz | Required. Powered RF and a powered optical transmitter. Nick's explicit go. | Not yet defined. The 30 to 50 MHz span is the upper part of the 5 to 50 MHz observing band (planning estimate, published) and sits in the receiver-noise-dominated region of the E1 baseline, which begins at 27.315495 MHz (calculated). DEC-006 states that storage capacity and the science duty cycle are not yet assessed. | not found / not yet costed |
+| 5 | Battery and thermal-cycle test over 354 h | Required. Power rigs and heating. Nick's explicit go. | Not yet defined. DEC-004 states that no pathfinder night-power budget is defined. The 354 h duration is the published equatorial night used for sizing. | not found / not yet costed |
+| 6 | Rover placement tolerance test | Required. Moving hardware. Nick's explicit go. | Not yet defined. The 0.05 m, 0.20 m, and 1.00 m cases are planning estimates in DEC-009, not a pass/fail statistic. DEC-010 states that a hopper cannot guarantee the 0.05 to 0.20 m cases and that no measured rover placement accuracy was found. | not found / not yet costed |
+
+## 6. Risk register and open gaps
+
+A trigger reopens the named decision. It does not by itself authorize hardware. The test column says which 2027 package produces the evidence. "Does not retire" means the package does not close the risk.
+
+| Risk | Why it is open | Re-evaluation trigger | 2027 test |
+| --- | --- | --- | --- |
+| Power-spectrum detection | D2n/D2s for P32 is 1.290e5 (calculated). Dark Ages power-spectrum detection is out of scope for P32. | A requirement for that detection. Issue #4 favors none of P16, P32, or P64. | Does not retire. |
+| Element area versus the placeholder | At 30 MHz the E1 sky-side area is 2.8556 m^2 (calculated). The placeholder is 30 m^2 (planning estimate, published). At 27.315495 MHz the analytic rms is 64.7924 mJy and the placeholder rms is 11.040 mJy (calculated). | A full-wave or layered-medium area checked against measurement (issue #10). | Packages 1 and 3. The tolerance is not yet defined, so they do not yet close the risk. |
+| Receiver noise above the crossover | The E1 baseline is receiver-noise dominated from 27.315495 MHz (calculated). A measured 50 ohm LNA temperature was not found. | A measured front-end noise and input impedance (issue #10). | Packages 3 and 4. The acceptance criterion is not yet defined. |
+| In-band self-interference | Core-spacing attenuation is 69.735 to 107.182 dB, and the 500 m range is 40.365 to 77.812 dB (calculated). Four neighbors leave 1.756 dB unmet after 74 dB (calculated, published insertion loss). No project hardware has been measured. | A measured emission that replaces the RE102 reference levels (issue #8). | Package 2, against the adopted allowed temperature. |
+| Halo snapshots and the reverse path | Duty 0.01 is a planning estimate. The return is 7.200 Mbit/s and the noise factor is 10 (calculated). The L4 reverse path is 17280.000 Mbit/s (calculated). Storage capacity and the science duty are not assessed. Line of sight is not checked against topography. | The triggers on issue #6, including a need for continuous coverage, blocked line of sight, or measured optical-terminal emissions or power. | Package 4. The acceptance criterion is not yet defined. |
+| Halo clock | Drift is 10.8000 deg in 60 s at 50 MHz (calculated). The coherence limit is 63.984 s (calculated). The published 1760 s DEX interval does not meet that limit. No clock has been measured. | A measured Allan deviation different from the 1e-11 model (published input; issue #11). | Not a separate package. Package 4 can host it. The criterion is not yet defined. |
+| Core grating lobe | Onset is 17.634850 MHz (calculated). At 50 MHz the core natural sidelobe is 0.0000 dB (calculated). Architectures (a) through (d) do not remove it. | A sidelobe requirement the calculated lobe does not meet (issue #11). | Does not retire. |
+| Placement | Phase RMS at 50 MHz is 0.702684 deg at 0.05 m and 8.552867 deg at 1.00 m (calculated; sigmas are planning estimates). No rover accuracy has been measured. | A measured placement, in particular beyond 0.20 m (planning estimate) or the published 0.1 m HERA high case (issue #11 and issue #13). | Package 6. The pass/fail statistic is not yet defined. |
+| Night power and halo power | No pathfinder night-power budget is defined (DEC-004). Specific mass is 3.327068 kg/W and the MMRTG crossover is 13.53 W (calculated). Halo power is undecided (DEC-005). | A measured per-element night power that moves battery mass across a later limit (issue #4 and issue #6). | Package 5. The criterion is not yet defined. |
+| Mass rollup and relay contact | The 0 kg and 500 kg allowances are planning estimates. Relay-terminal, core-wiring, solar, electronics, and thermal masses were not found and are outside the sum. Far-side equatorial contact duty was not found. Starship lunar cargo performance is not demonstrated. | A sourced mass, a measured cargo capacity, or a sourced contact duty (issue #13). | Does not retire. No package flies cargo or measures contact. |
+| Site selection at lander scale | The adopted screen ranks sites. It does not resolve lander-scale hazards (DEC-002). Magnetic flags are unscored, and not_identified does not establish a weak field (DEC-003). | A change of screen or anchors would be a new decision. No such trigger is open on issues #4, #6, #8, #10, #11, or #13. | Does not retire. |
+| Many clusters treated as one cluster copied | Mass and element count scale linearly in the delivery model. Inter-cluster baselines, sensitivity, calibration, and the correlator do not. | Any science requirement that needs those inter-cluster quantities. None is computed here. | Does not retire. |
+
+Programmatic gaps, stated once: the six issues remain open; costs and schedules are not found / not yet costed; hardware named in section 5 waits on Nick's explicit go.
+
+## 7. Scaling roadmap
+
+The Scaling table in section 2 is produced by `sim.phase1_summary` from `sim.delivery_relay.cluster_mass_kg`, `scale_rows`, `cargo_fraction`, and `landing_count`. Cluster counts of 1, 10, and 100 are the cases in that module. One is the P32 reference. Ten and one hundred are planning estimates (`SCALE_COUNTS`). Each row uses one deployer per cluster. The low case is the low battery and the minimum allowance. The high case is the high battery and the maximum allowance. The compact table below is read from that ledger. It is not a second calculation. The 100 t capacity is published.
+
+| Step | Clusters | Elements | Margined mass, low (kg) | Margined mass, high (kg) | Fraction of 100 t, low | Fraction of 100 t, high | Landings, low | Landings, high |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| P32 | 1 (planning estimate) | 32 (calculated, planning estimate) | 755.8592 (calculated) | 2593.5284 (calculated) | 0.007559 (calculated) | 0.025935 (calculated) | 1 (calculated) | 1 (calculated) |
+| Ten clusters | 10 (planning estimate) | 320 (calculated, planning estimate) | 7558.5925 (calculated) | 25935.2842 (calculated) | 0.075586 (calculated) | 0.259353 (calculated) | 1 (calculated) | 1 (calculated) |
+| One hundred clusters | 100 (planning estimate) | 3200 (calculated, planning estimate) | 75585.9248 (calculated) | 259352.8421 (calculated) | 0.755859 (calculated) | 2.593528 (calculated) | 1 (calculated) | 3 (calculated) |
+
+These masses are linear copies of one cluster. They are not a model of an array whose element count is the cluster count times the P32 element count in any sense except mass, landing count, and element headcount. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled, and no inter-cluster performance number is listed. Copying P32 does not reach the published power-spectrum concepts cited in section 1, and it does not change the P32 D2n/D2s in the ledger (calculated). FarView-scale Dark Ages cosmology remains a later program. The path from this roadmap to that program is a new instrument model, not a longer copy of the delivery rollup.
+
+## 8. Regeneration
+
+From the repository root:
+
+```bash
+python3 -m sim.phase1_summary
+```
+
+The command reads the simulation modules, runs the cross-module checks, and only then writes `results/phase1_summary_v1.csv` and `results/phase1_summary_v1.md`. A failed check exits nonzero and writes nothing. `--output-dir DIR` selects another directory and still writes only those two files. The command does not read the committed result files and does not use the network.
+
+## 9. Open items
+
+- Costs and schedules for the section 5 packages: not found / not yet costed.
+- Numeric acceptance tolerances for packages 1, 3, 4, 5, and 6: not yet defined.
+- Pathfinder night-power budget: not defined (DEC-004). Halo power: undecided (DEC-005).
+- On-element storage capacity and the science duty cycle: not assessed (DEC-006).
+- Far-side equatorial relay contact duty, relay-terminal mass, core-wiring mass, and solar, electronics, and thermal masses: not found in the sources reviewed (DEC-010).
+- Measured rover placement accuracy and hopper landing accuracy: not found (DEC-010).
+- Starship lunar cargo performance: not demonstrated in the sources reviewed (DEC-010).
+- Direction-dependent calibration parameter count, and a measured 50 ohm LNA noise temperature: not found (DEC-009, DEC-008).
+- Inter-cluster performance: not modeled.
+- Issues #4, #6, #8, #10, #11, and #13: open.

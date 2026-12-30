@@ -1,0 +1,206 @@
+record,quantity_id,section,item,quantity,value,unit,result_class,source_module,source_decision,check_status
+quantity,site_rank_1_id,Sites,rank 1,site_id,ISAEV,1,published,sim.adopted_ranking,DEC-003,
+quantity,site_rank_1_name,Sites,rank 1,published source name,Isaev,1,published,data/candidate_sources_v1.csv,DEC-002,
+quantity,site_rank_1_fom,Sites,rank 1 ISAEV,adopted FoM,0.814013,1,calculated,sim.adopted_ranking,DEC-003,
+quantity,site_rank_2_id,Sites,rank 2,site_id,MARE_MOSCOVIENSE,1,published,sim.adopted_ranking,DEC-003,
+quantity,site_rank_2_name,Sites,rank 2,published source name,Mare Muscoviense,1,published,data/candidate_sources_v1.csv,DEC-002,
+quantity,site_rank_2_fom,Sites,rank 2 MARE_MOSCOVIENSE,adopted FoM,0.808113,1,calculated,sim.adopted_ranking,DEC-003,
+quantity,site_rank_3_id,Sites,rank 3,site_id,TSIOLKOVSKY,1,published,sim.adopted_ranking,DEC-003,
+quantity,site_rank_3_name,Sites,rank 3,published source name,Tsiolkovsky,1,published,data/candidate_sources_v1.csv,DEC-002,
+quantity,site_rank_3_fom,Sites,rank 3 TSIOLKOVSKY,adopted FoM,0.802917,1,calculated,sim.adopted_ranking,DEC-003,
+quantity,site_rank_4_id,Sites,rank 4,site_id,THOMSON_MARE_INGENII,1,published,sim.adopted_ranking,DEC-003,
+quantity,site_rank_4_name,Sites,rank 4,published source name,Thomson/Mare Ingenii,1,published,data/candidate_sources_v1.csv,DEC-002,
+quantity,site_rank_4_fom,Sites,rank 4 THOMSON_MARE_INGENII,adopted FoM,0.773004,1,calculated,sim.adopted_ranking,DEC-003,
+quantity,site_rank_5_id,Sites,rank 5,site_id,LEIBNITZ,1,published,sim.adopted_ranking,DEC-003,
+quantity,site_rank_5_name,Sites,rank 5,published source name,Leibnitz,1,published,data/candidate_sources_v1.csv,DEC-002,
+quantity,site_rank_5_fom,Sites,rank 5 LEIBNITZ,adopted FoM,0.755688,1,calculated,sim.adopted_ranking,DEC-003,
+quantity,night_hours,Night power,equatorial lunar night used for sizing,duration,354,h,published,sim.night_power_sizing,DEC-004,
+quantity,li_ion_kg_per_w,Night power,"usable-basis Li-ion, 160 Wh/kg, usable fraction 0.70, discharge efficiency 0.95",specific mass,3.327068,kg/W,calculated,sim.night_power_sizing,DEC-004,
+quantity,mmrtg_crossover_w,Night power,one MMRTG mass equals usable-basis Li-ion mass,crossover power,13.53,W,calculated,sim.night_power_sizing,DEC-004,
+quantity,p32_n_core,Pathfinder,P32 wired core,element count,24,count,planning estimate,sim.pathfinder_ref,DEC-005,
+quantity,p32_n_halo,Pathfinder,P32 wireless halo,element count,8,count,planning estimate,sim.pathfinder_ref,DEC-005,
+quantity,p32_spacing_m,Pathfinder,P32 core grid,spacing,17,m,planning estimate,sim.pathfinder_ref,DEC-005,
+quantity,p32_halo_radius_m,Pathfinder,P32 halo ring,radius,500,m,planning estimate,sim.pathfinder_ref,DEC-005,
+quantity,p32_n_baselines,Pathfinder,P32 full array,unique unordered baselines,496,count,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_resolution_deg,Pathfinder,P32 full array at z=51,resolution lambda/b_max,0.629,deg,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_area_m2,Pathfinder,"P32 full array, 30 m^2 placeholder per element",collecting area,960,m^2,"calculated, planning estimate",sim.pathfinder_ref,DEC-005,
+quantity,p32_rms_mjy,Pathfinder,"P32 full array, placeholder A_eff and T_sys = T_sky",point-source rms,11.040,mJy,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_d2n_over_d2s,Pathfinder,"P32 core, z=51, k=0.1 Mpc^-1, 10 MHz, 1000 h",D2n/D2s,1.290e5,1,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_correlator_mbit_s,Pathfinder,P32 uncompressed correlator output,rate,7.936,Mbit/s,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_power_low_w,Pathfinder,"P32 total, low per-element envelope",night power,40,W,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_power_high_w,Pathfinder,"P32 total, high per-element envelope",night power,350,W,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_mass_low_kg,Pathfinder,"P32 total, usable-basis Li-ion, low power",battery mass,133.1,kg,calculated,sim.pathfinder_ref,DEC-005,
+quantity,p32_mass_high_kg,Pathfinder,"P32 total, usable-basis Li-ion, high power",battery mass,1164.5,kg,calculated,sim.pathfinder_ref,DEC-005,
+quantity,halo_raw_mbit_s,Halo link,"one halo element, L0",raw voltage rate,720.000,Mbit/s,calculated,sim.halo_link,DEC-006,
+quantity,halo_duty_low,Halo link,lowest snapshot capture duty,duty cycle,0.01,1,planning estimate,sim.halo_link,DEC-006,
+quantity,halo_duty_low_mbit_s,Halo link,L0 average return at the lowest capture duty,rate,7.200,Mbit/s,calculated,sim.halo_link,DEC-006,
+quantity,halo_duty_low_noise,Halo link,noise scale 1/sqrt(duty) at the lowest capture duty,factor,10.000000,1,calculated,sim.halo_link,DEC-006,
+quantity,halo_reverse_mbit_s,Halo link,"L0 core-to-halo broadcast, one transmission",rate,17280.000,Mbit/s,calculated,sim.halo_link,DEC-006,
+quantity,halo_drift_dump_deg,Halo link,first-order phase at the correlator dump and halo timing frequency,phase drift,10.8000,deg,calculated,sim.halo_link,DEC-006,
+quantity,emissions_t_adopted_5p000000,Emissions,"5.000000 MHz, binding criterion_1",adopted allowed temperature,15.000,mK,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_t_adopted_17p000000,Emissions,"17.000000 MHz, binding criterion_2",adopted allowed temperature,12.363,mK,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_t_adopted_27p315495,Emissions,"27.315495 MHz, binding criterion_2",adopted allowed temperature,3.778,mK,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_t_adopted_50p000000,Emissions,"50.000000 MHz, binding criterion_2",adopted allowed temperature,0.833,mK,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_core_db_min,Emissions,"17 m core spacing, N=1, dipole area, far field",minimum adopted attenuation,69.735,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_core_db_max,Emissions,"17 m core spacing, N=1, dipole area, far field",maximum adopted attenuation,107.182,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_halo_db_min,Emissions,"500 m halo radius, N=1, dipole area, far field",minimum adopted attenuation,40.365,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_halo_db_max,Emissions,"500 m halo radius, N=1, dipole area, far field",maximum adopted attenuation,77.812,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_neighbor_db,Emissions,four incoherent neighbors,sum factor,6.021,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,emissions_feedthrough_il_db,Emissions,"4700 nF feedthrough, 10 MHz",insertion loss,74.000,dB,published,sim.emissions_budget,DEC-007,
+quantity,emissions_feedthrough_remainder_db,Emissions,minimum core-spacing N=4 dipole row after that feedthrough,unmet attenuation,1.756,dB,calculated,sim.emissions_budget,DEC-007,
+quantity,dipole_eps_r,Dipole,E1 baseline regolith,relative permittivity,3.00,1,published,sim.dipole_regolith,DEC-008,
+quantity,dipole_f_res_mhz,Dipole,"E1, eps_r = 3, sinusoidal model",resonance,10.302804,MHz,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_area_30mhz_m2,Dipole,"E1, eps_r = 3, 30 MHz, sky-side matched area; equals high-Z delivered area at eta_rad = 1",area,2.8556,m^2,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_crossover_sky_mhz,Dipole,"E1, eps_r = 3, high-Z, last sky-noise-dominated study frequency",frequency,17.000000,MHz,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_crossover_rx_mhz,Dipole,"E1, eps_r = 3, high-Z, first receiver-noise-dominated study frequency",frequency,27.315495,MHz,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_ratio_sky,Dipole,T_A/T_rx_ref at the last sky-noise-dominated frequency,ratio,2.455e0,1,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_ratio_rx,Dipole,T_A/T_rx_ref at the first receiver-noise-dominated frequency,ratio,1.995e-1,1,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_rms_analytic_mjy,Dipole,"E1 high-Z, eps_r = 3, z=51, eta_rad = 1",P32 analytic rms,64.7924,mJy,calculated,sim.dipole_regolith,DEC-008,
+quantity,dipole_rms_placeholder_mjy,Dipole,"same geometry, DEC-005 30 m^2 placeholder, not substituted",P32 placeholder rms,11.040,mJy,calculated,sim.dipole_regolith,DEC-008,
+quantity,bf_core_baselines,Beamformer,6 by 4 core,baselines,276,count,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_groups,Beamformer,"core, b identified with -b",unique groups,38,count,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_margin,Beamformer,core redundancy margin,count,214,count,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_grating_mhz,Beamformer,first core grating condition c/spacing,frequency,17.634850,MHz,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_natural_fwhm_l_deg,Beamformer,"core array, natural weighting, timing frequency",FWHM l,2.9368,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_natural_fwhm_m_deg,Beamformer,"core array, natural weighting, timing frequency",FWHM m,4.4757,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_natural_sidelobe_db,Beamformer,"core array, natural weighting, timing frequency",peak sidelobe,0.0000,dB,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_uniform_fwhm_l_deg,Beamformer,"core array, uniform weighting, timing frequency",FWHM l,2.2061,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_uniform_fwhm_m_deg,Beamformer,"core array, uniform weighting, timing frequency",FWHM m,3.4827,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_core_uniform_sidelobe_db,Beamformer,"core array, uniform weighting, timing frequency",peak sidelobe,0.0000,dB,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_natural_fwhm_l_deg,Beamformer,"full array, natural weighting, timing frequency",FWHM l,0.5674,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_natural_fwhm_m_deg,Beamformer,"full array, natural weighting, timing frequency",FWHM m,0.5763,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_natural_sidelobe_db,Beamformer,"full array, natural weighting, timing frequency",peak sidelobe,-0.2195,dB,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_uniform_fwhm_l_deg,Beamformer,"full array, uniform weighting, timing frequency",FWHM l,0.3467,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_uniform_fwhm_m_deg,Beamformer,"full array, uniform weighting, timing frequency",FWHM m,0.3476,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_full_uniform_sidelobe_db,Beamformer,"full array, uniform weighting, timing frequency",peak sidelobe,-0.1797,dB,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_phase_rms_0p05_deg,Beamformer,"core placement sigma 0.05 m, no thermal noise, timing frequency",phase RMS,0.702684,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_phase_rms_0p20_deg,Beamformer,"core placement sigma 0.20 m, no thermal noise, timing frequency",phase RMS,2.009451,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_phase_rms_1p00_deg,Beamformer,"core placement sigma 1.00 m, no thermal noise, timing frequency",phase RMS,8.552867,deg,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_coherence_s,Beamformer,first-order halo clock coherence limit,time,63.984,s,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_cmac_per_s,Beamformer,"one frequency, correlator complex multiply-adds",rate,8.928e10,1/s,calculated,sim.beamformer_cal,DEC-009,
+quantity,del_mass_low_kg,Delivery,"low battery, minimum allowance, 20% margin",delivered mass,755.8592,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,del_mass_high_kg,Delivery,"high battery, maximum allowance, 20% margin",delivered mass,2593.5284,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,del_capacity_t,Delivery,Starship-class cargo target,capacity,100,t,published,sim.delivery_relay,DEC-010,
+quantity,del_fraction_low,Delivery,low-battery delivered mass over 100 t,cargo fraction,0.007559,1,calculated,sim.delivery_relay,DEC-010,
+quantity,del_fraction_high,Delivery,high-battery delivered mass over 100 t,cargo fraction,0.025935,1,calculated,sim.delivery_relay,DEC-010,
+quantity,del_landings_low,Delivery,low-battery case on the 100 t target,landings,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,del_landings_high,Delivery,high-battery case on the 100 t target,landings,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,del_traverse_m,Delivery,baseline rover traverse,distance,5073.063379,m,calculated,sim.delivery_relay,DEC-010,
+quantity,del_speed_m_s,Delivery,first planning traverse speed,speed,0.05,m/s,planning estimate,sim.delivery_relay,DEC-010,
+quantity,del_traverse_h,Delivery,"baseline traverse at that speed, motion only",duration,28.1837,h,calculated,sim.delivery_relay,DEC-010,
+quantity,del_stop_h,Delivery,"placement stops, 1 h per element applied to 32 elements",duration,32.0000,h,"planning estimate, published",sim.delivery_relay,DEC-010,
+quantity,del_total_h,Delivery,"motion plus stops, compared with the 354 h night",duration,60.1837,h,calculated,sim.delivery_relay,DEC-010,
+quantity,del_gb_24h,Delivery,"correlator output, 24 h",volume,85.7088,GB,calculated,sim.delivery_relay,DEC-010,
+quantity,del_gb_night,Delivery,correlator output over the equatorial night,volume,1264.2048,GB,calculated,sim.delivery_relay,DEC-010,
+quantity,del_burst_published_duty,Delivery,published FARSIDE: Lunar Gateway in view 85% of the time,duty cycle,0.85,1,published,sim.delivery_relay,DEC-010,
+quantity,del_burst_published_mbit_s,Delivery,published FARSIDE: Lunar Gateway in view 85% of the time,burst rate,9.336471,Mbit/s,calculated,sim.delivery_relay,DEC-010,
+quantity,del_burst_low_duty_duty,Delivery,"single low orbiter, planning estimate",duty cycle,0.05,1,planning estimate,sim.delivery_relay,DEC-010,
+quantity,del_burst_low_duty_mbit_s,Delivery,"single low orbiter, planning estimate",burst rate,158.720000,Mbit/s,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_low_clusters,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",clusters,1,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_1_low_elements,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",elements,32,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_1_low_mass_kg,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",margined mass,755.8592,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_low_fraction,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",fraction of 100 t,0.007559,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_low_landings,Scaling,"1 cluster(s), low battery, allowance 0 kg, one deployer per cluster",landings at 100 t,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_high_clusters,Scaling,"1 cluster(s), high battery, allowance 500 kg, one deployer per cluster",clusters,1,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_1_high_elements,Scaling,"1 cluster(s), high battery, allowance 500 kg, one deployer per cluster",elements,32,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_1_high_mass_kg,Scaling,"1 cluster(s), high battery, allowance 500 kg, one deployer per cluster",margined mass,2593.5284,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_high_fraction,Scaling,"1 cluster(s), high battery, allowance 500 kg, one deployer per cluster",fraction of 100 t,0.025935,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_1_high_landings,Scaling,"1 cluster(s), high battery, allowance 500 kg, one deployer per cluster",landings at 100 t,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_low_clusters,Scaling,"10 cluster(s), low battery, allowance 0 kg, one deployer per cluster",clusters,10,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_10_low_elements,Scaling,"10 cluster(s), low battery, allowance 0 kg, one deployer per cluster",elements,320,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_10_low_mass_kg,Scaling,"10 cluster(s), low battery, allowance 0 kg, one deployer per cluster",margined mass,7558.5925,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_low_fraction,Scaling,"10 cluster(s), low battery, allowance 0 kg, one deployer per cluster",fraction of 100 t,0.075586,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_low_landings,Scaling,"10 cluster(s), low battery, allowance 0 kg, one deployer per cluster",landings at 100 t,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_high_clusters,Scaling,"10 cluster(s), high battery, allowance 500 kg, one deployer per cluster",clusters,10,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_10_high_elements,Scaling,"10 cluster(s), high battery, allowance 500 kg, one deployer per cluster",elements,320,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_10_high_mass_kg,Scaling,"10 cluster(s), high battery, allowance 500 kg, one deployer per cluster",margined mass,25935.2842,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_high_fraction,Scaling,"10 cluster(s), high battery, allowance 500 kg, one deployer per cluster",fraction of 100 t,0.259353,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_10_high_landings,Scaling,"10 cluster(s), high battery, allowance 500 kg, one deployer per cluster",landings at 100 t,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_low_clusters,Scaling,"100 cluster(s), low battery, allowance 0 kg, one deployer per cluster",clusters,100,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_100_low_elements,Scaling,"100 cluster(s), low battery, allowance 0 kg, one deployer per cluster",elements,3200,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_100_low_mass_kg,Scaling,"100 cluster(s), low battery, allowance 0 kg, one deployer per cluster",margined mass,75585.9248,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_low_fraction,Scaling,"100 cluster(s), low battery, allowance 0 kg, one deployer per cluster",fraction of 100 t,0.755859,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_low_landings,Scaling,"100 cluster(s), low battery, allowance 0 kg, one deployer per cluster",landings at 100 t,1,count,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_high_clusters,Scaling,"100 cluster(s), high battery, allowance 500 kg, one deployer per cluster",clusters,100,count,planning estimate,sim.delivery_relay,DEC-010,
+quantity,scale_100_high_elements,Scaling,"100 cluster(s), high battery, allowance 500 kg, one deployer per cluster",elements,3200,count,"calculated, planning estimate",sim.delivery_relay,DEC-010,
+quantity,scale_100_high_mass_kg,Scaling,"100 cluster(s), high battery, allowance 500 kg, one deployer per cluster",margined mass,259352.8421,kg,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_high_fraction,Scaling,"100 cluster(s), high battery, allowance 500 kg, one deployer per cluster",fraction of 100 t,2.593528,1,calculated,sim.delivery_relay,DEC-010,
+quantity,scale_100_high_landings,Scaling,"100 cluster(s), high battery, allowance 500 kg, one deployer per cluster",landings at 100 t,3,count,calculated,sim.delivery_relay,DEC-010,
+check,p32_count_delivery_vs_pathfinder,Consistency,sim.delivery_relay.N_ELEMENTS,sim.pathfinder_ref.P32,32,1,calculated,32,,pass
+check,p32_count_parts_vs_dipole,Consistency,sim.delivery_relay.N_CORE_X*N_CORE_Y+N_HALO,sim.dipole_regolith.p32_element_count,32,1,calculated,32,,pass
+check,p32_count_geometry_vs_emissions,Consistency,sim.beamformer_cal.geometry.n_total,sim.emissions_budget.layout_counts.n_total,32,1,calculated,32,,pass
+check,p32_count_halo_vs_pathfinder,Consistency,sim.halo_link.P32,sim.pathfinder_ref.P32,32,1,calculated,32,,pass
+check,p32_count_beamformer_config_vs_dipole,Consistency,sim.beamformer_cal.P32,sim.dipole_regolith.P32,32,1,calculated,32,,pass
+check,core_count_delivery_vs_emissions,Consistency,sim.delivery_relay.N_CORE_X*N_CORE_Y,sim.emissions_budget.layout_counts.n_core,24,1,calculated,24,,pass
+check,core_count_halo_vs_geometry,Consistency,sim.halo_link.p32_core_row.n_core,sim.beamformer_cal.geometry.n_core,24,1,calculated,24,,pass
+check,halo_count_delivery_vs_geometry,Consistency,sim.delivery_relay.N_HALO,sim.beamformer_cal.geometry.n_halo,8,1,calculated,8,,pass
+check,spacing_pathfinder_vs_emissions,Consistency,sim.pathfinder_ref.SPACING_M,sim.emissions_budget.SPACING_M,17,1,calculated,17,,pass
+check,spacing_beamformer_vs_delivery,Consistency,sim.beamformer_cal.SPACING_M,sim.delivery_relay.SPACING_M,17,1,calculated,17,,pass
+check,spacing_extent_vs_pathfinder,Consistency,sim.beamformer_cal.geometry.core_extent_x/(nx-1),sim.pathfinder_ref.SPACING_M,17,1,calculated,17,,pass
+check,spacing_emissions_distance_vs_pathfinder,Consistency,sim.emissions_budget.distance.core_spacing,sim.pathfinder_ref.SPACING_M,17,1,calculated,17,,pass
+check,grating_vs_pathfinder_c_over_spacing,Consistency,sim.beamformer_cal.grating_onset_hz,sim.pathfinder_ref.C_M_S/SPACING_M,17634850.470588,1,calculated,17634850.470588,,pass
+check,halo_radius_pathfinder_vs_delivery,Consistency,sim.pathfinder_ref.P32.halo_radius_m,sim.delivery_relay.HALO_RADIUS_M,500,1,calculated,500,,pass
+check,halo_radius_emissions_vs_geometry,Consistency,sim.emissions_budget.distance.halo_radius,sim.beamformer_cal.geometry.halo_radius_m,500,1,calculated,500,,pass
+check,halo_radius_halo_config_vs_delivery,Consistency,sim.halo_link.P32.halo_radius_m,sim.delivery_relay.HALO_RADIUS_M,500,1,calculated,500,,pass
+check,night_hours_night_power_vs_pathfinder,Consistency,sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL,sim.pathfinder_ref.NIGHT_HOURS_EQUATORIAL,354,1,calculated,354,,pass
+check,night_hours_halo_vs_delivery,Consistency,sim.halo_link.NIGHT_HOURS_EQUATORIAL,sim.delivery_relay.NIGHT_HOURS_EQUATORIAL,354,1,calculated,354,,pass
+check,night_hours_in_delivery_outage,Consistency,sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL in sim.delivery_relay.OUTAGE_HOURS,required,1,1,calculated,1,,pass
+check,night_hours_snapshot_default_vs_night_power,Consistency,sim.halo_link.snapshot_volume_gb default hours,sim.night_power_sizing.NIGHT_HOURS_EQUATORIAL,354,1,calculated,354,,pass
+check,dump_pathfinder_vs_halo,Consistency,sim.pathfinder_ref.DUMP_S,sim.halo_link.DUMP_S,60,1,calculated,60,,pass
+check,dump_pathfinder_vs_beamformer,Consistency,sim.pathfinder_ref.DUMP_S,sim.beamformer_cal.DUMP_S,60,1,calculated,60,,pass
+check,dump_in_halo_drift_taus,Consistency,sim.pathfinder_ref.DUMP_S in sim.halo_link.DRIFT_TAUS_S,required,1,1,calculated,1,,pass
+check,correlator_pathfinder_vs_delivery,Consistency,sim.pathfinder_ref.correlator_mbit_s(P32),sim.delivery_relay.correlator_rate_mbit_s,7.936000,1,calculated,7.936000,,pass
+check,correlator_beamformer_vs_pathfinder,Consistency,sim.beamformer_cal.compute_summary.correlator_mbit_s,sim.pathfinder_ref.correlator_mbit_s(P32),7.936000,1,calculated,7.936000,,pass
+check,cmac_beamformer_vs_pathfinder_constants,Consistency,sim.beamformer_cal.compute_summary.cmac_per_s,sim.pathfinder_ref N_baselines*N_pol*RF_BAND_HZ,89280000000,1,calculated,89280000000,,pass
+check,power_low_pathfinder_vs_delivery,Consistency,sim.pathfinder_ref.P32*W_LOW,sim.delivery_relay.BATTERY_LOW_W,40,1,calculated,40,,pass
+check,power_high_pathfinder_vs_delivery,Consistency,sim.pathfinder_ref.P32*W_HIGH,sim.delivery_relay.BATTERY_HIGH_W,350,1,calculated,350,,pass
+check,power_low_halo_binding_vs_delivery,Consistency,sim.halo_link.P32*W_LOW,sim.delivery_relay.BATTERY_LOW_W,40,1,calculated,40,,pass
+check,power_high_halo_binding_vs_delivery,Consistency,sim.halo_link.P32*W_HIGH,sim.delivery_relay.BATTERY_HIGH_W,350,1,calculated,350,,pass
+check,core_power_low_halo_vs_pathfinder_core,Consistency,sim.halo_link.p32_core_row.power_low_w,sim.pathfinder_ref.n_core*W_LOW,30,1,calculated,30,,pass
+check,battery_mass_low_night_power_vs_pathfinder,Consistency,sim.night_power_sizing.storage_mass_kg(low),sim.pathfinder_ref.li_ion_mass_kg(low),133.082707,1,calculated,133.082707,,pass
+check,battery_mass_low_delivery_vs_pathfinder,Consistency,sim.delivery_relay.battery_mass_kg(low),sim.pathfinder_ref.li_ion_mass_kg(low),133.082707,1,calculated,133.082707,,pass
+check,battery_mass_high_night_power_vs_delivery,Consistency,sim.night_power_sizing.storage_mass_kg(high),sim.delivery_relay.battery_mass_kg(high),1164.473684,1,calculated,1164.473684,,pass
+check,baselines_geometry_vs_combinatorial,Consistency,sim.beamformer_cal.geometry.n_total_baselines,N(N-1)/2 from sim.delivery_relay.N_ELEMENTS,496,1,calculated,496,,pass
+check,core_baselines_geometry_vs_combinatorial,Consistency,sim.beamformer_cal.geometry.n_core_baselines,n_core(n_core-1)/2,276,1,calculated,276,,pass
+check,redundancy_margin_vs_definition,Consistency,sim.beamformer_cal.geometry.margin,n_core_baselines-(n_core+n_unique),214,1,calculated,214,,pass
+check,a_eff_pathfinder_vs_dipole,Consistency,sim.pathfinder_ref.A_EFF_M2,sim.dipole_regolith.A_EFF_M2,30,1,calculated,30,,pass
+check,voltage_halo_vs_pathfinder,Consistency,sim.halo_link.raw_voltage_mbit_s,sim.pathfinder_ref.voltage_element_mbit_s,720,1,calculated,720,,pass
+check,voltage_beamformer_vs_halo,Consistency,sim.beamformer_cal.compute_summary.voltage_element_mbit_s,sim.halo_link.raw_voltage_mbit_s,720,1,calculated,720,,pass
+check,reverse_n_core_vs_delivery,Consistency,sim.halo_link.reverse_L0.n_core,sim.delivery_relay.N_CORE_X*N_CORE_Y,24,1,calculated,24,,pass
+check,reverse_rate_vs_function,Consistency,sim.halo_link.reverse_L0.broadcast_mbit_s,"sim.halo_link.reverse_broadcast_mbit_s(delivery n_core, raw)",17280,1,calculated,17280,,pass
+check,snapshot_duty_rate_vs_function,Consistency,sim.halo_link.snapshot_L0.average_return_mbit_s,"sim.halo_link.average_return_mbit_s(raw, min duty)",7.200000,1,calculated,7.200000,,pass
+check,snapshot_noise_vs_function,Consistency,sim.halo_link.snapshot_L0.noise_factor,sim.halo_link.noise_factor(min duty),10,1,calculated,10,,pass
+check,clock_drift_halo_vs_beamformer_row,Consistency,"sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ)",sim.beamformer_cal.clock.end_phase_deg,10.800000,1,calculated,10.800000,,pass
+check,coherence_limit_halo_vs_beamformer,Consistency,sim.halo_link.coherence_tau_limit_s,sim.beamformer_cal.compute_summary.tau_limit_s,63.983783,1,calculated,63.983783,,pass
+check,clock_drift_beamformer_binding_vs_halo,Consistency,"sim.beamformer_cal.phase_drift_deg(dump, NU_TIMING_HZ, beamformer ALLAN_DEVIATION)","sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ)",10.800000,1,calculated,10.800000,,pass
+check,volume_24h_delivery_vs_pathfinder,Consistency,sim.delivery_relay.volume_24h_gb,sim.pathfinder_ref.gb_per_24h(P32),85.708800,1,calculated,85.708800,,pass
+check,volume_night_mixed_sources_vs_delivery,Consistency,"volume_gb(pathfinder rate, night_power hours)",sim.delivery_relay.night_volume_gb,1264.204800,1,calculated,1264.204800,,pass
+check,baselines_pathfinder_row_vs_geometry,Consistency,sim.pathfinder_ref.P32.n_baselines,sim.beamformer_cal.geometry.n_total_baselines,496,1,calculated,496,,pass
+check,unique_core_pathfinder_vs_geometry,Consistency,sim.pathfinder_ref.P32.n_unique_core,sim.beamformer_cal.geometry.n_unique_core,38,1,calculated,38,,pass
+check,margin_pathfinder_vs_geometry,Consistency,sim.pathfinder_ref.P32.redundancy_margin,sim.beamformer_cal.geometry.margin,214,1,calculated,214,,pass
+check,power_low_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.power_total_low_w,sim.delivery_relay.BATTERY_LOW_W,40,1,calculated,40,,pass
+check,power_high_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.power_total_high_w,sim.delivery_relay.BATTERY_HIGH_W,350,1,calculated,350,,pass
+check,mass_low_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.mass_total_low_kg,sim.delivery_relay.battery_mass_kg(low),133.082707,1,calculated,133.082707,,pass
+check,mass_high_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.mass_total_high_kg,sim.delivery_relay.battery_mass_kg(high),1164.473684,1,calculated,1164.473684,,pass
+check,rate_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.rate_mbit_s,sim.delivery_relay.correlator_rate_mbit_s,7.936000,1,calculated,7.936000,,pass
+check,gb24_pathfinder_row_vs_delivery,Consistency,sim.pathfinder_ref.P32.gb_per_24h,sim.delivery_relay.volume_24h_gb,85.708800,1,calculated,85.708800,,pass
+check,placeholder_rms_dipole_vs_pathfinder,Consistency,sim.dipole_regolith.E1.ds_placeholder_mjy,sim.pathfinder_ref.P32.ds_mjy,11.039700,1,calculated,11.039700,,pass
+check,dipole_30mhz_sky_area_equals_eta1,Consistency,sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz,sim.dipole_regolith.a_del_eta1_lower_m2 at 30 MHz,2.855578,1,calculated,2.855578,,pass
+check,e1_baseline_rows_unflagged,Consistency,E1 eps_r=3 rows flagged,required,0,1,calculated,0,,pass
+check,dipole_noise_regime_single_transition,Consistency,E1 sky-noise flag transitions,required,1,1,calculated,1,,pass
+check,core_attenuation_far_field,Consistency,core-spacing dipole rows flagged near field,required,0,1,calculated,0,,pass
+check,halo_attenuation_far_field,Consistency,halo-radius dipole rows flagged near field,required,0,1,calculated,0,,pass
+check,neighbor_sum_matches_row_delta,Consistency,max |A_req(N=4)-A_req(N=1)-sum_factor_db|,required,0,1,calculated,0,,pass
+check,feedthrough_remainder_vs_row,Consistency,"sim.emissions_budget.remaining_enclosure_db(min N=4, max IL)",budget row remain_db at that feedthrough,1.755649,1,calculated,1.755649,,pass
+check,cluster_mass_one_low_vs_mass_case,Consistency,"sim.delivery_relay.cluster_mass_kg(1, low, min allowance)",sim.delivery_relay.mass_cases low,755.859248,1,calculated,755.859248,,pass
+check,cluster_mass_one_high_vs_mass_case,Consistency,"sim.delivery_relay.cluster_mass_kg(1, high, max allowance)",sim.delivery_relay.mass_cases high,2593.528421,1,calculated,2593.528421,,pass
+check,scale_10_low_vs_cluster_mass,Consistency,sim.delivery_relay.scale_rows 10 low,sim.delivery_relay.cluster_mass_kg,7558.592481,1,calculated,7558.592481,,pass
+check,scale_10_high_vs_cluster_mass,Consistency,sim.delivery_relay.scale_rows 10 high,sim.delivery_relay.cluster_mass_kg,25935.284211,1,calculated,25935.284211,,pass
+check,scale_100_low_vs_cluster_mass,Consistency,sim.delivery_relay.scale_rows 100 low,sim.delivery_relay.cluster_mass_kg,75585.924812,1,calculated,75585.924812,,pass
+check,scale_100_high_vs_cluster_mass,Consistency,sim.delivery_relay.scale_rows 100 high,sim.delivery_relay.cluster_mass_kg,259352.842105,1,calculated,259352.842105,,pass
+check,traverse_hours_vs_function,Consistency,sim.delivery_relay.timing baseline hours,"sim.delivery_relay.traverse_hours(baseline, first planning speed)",28.183685,1,calculated,28.183685,,pass
+check,placement_stops_vs_timing,Consistency,sim.delivery_relay.timing.stop_hours,sim.delivery_relay.placement_stop_hours,32,1,calculated,32,,pass
+check,burst_0.85_vs_function,Consistency,sim.delivery_relay.burst_rows,sim.delivery_relay.burst_mbit_s,9.336471,1,calculated,9.336471,,pass
+check,burst_0.05_vs_function,Consistency,sim.delivery_relay.burst_rows,sim.delivery_relay.burst_mbit_s,158.720000,1,calculated,158.720000,,pass
+check,ranking_has_five_sites,Consistency,sim.adopted_ranking kept-site count is at least 5,required,1,1,calculated,1,,pass
+check,ranking_top_is_kept_order,Consistency,sim.adopted_ranking rank 1,required,1,1,calculated,1,,pass

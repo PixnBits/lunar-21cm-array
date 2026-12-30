@@ -2,6 +2,8 @@
 
 Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm array. The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). Architecture and program decisions are recorded in [`docs/decision-log.md`](docs/decision-log.md).
 
+The funding brief that gathers DEC-001 through DEC-010 is [`docs/phase1-program-v1.md`](docs/phase1-program-v1.md). Regenerate its ledger with `python3 -m sim.phase1_summary`.
+
 The adopted far-side site ranking is [`results/ranking_adopted.md`](results/ranking_adopted.md) (DEC-003, accepted). It keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
 
 The lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night-power-trade-v1.md) (DEC-004 accepted, 2026-12-29).
