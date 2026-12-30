@@ -356,7 +356,7 @@ def test_doc_embeds_generated_tables() -> None:
     for block in table_blocks(rows):
         assert block in doc
     assert "Date: 2026-12-29" in doc or "**Date:** 2026-12-29" in doc
-    assert "DEC-005 proposed" in doc
+    assert "DEC-005 Accepted (2026-12-29), decision point" in doc
 
 
 def _pinned_model_strings() -> tuple[str, ...]:
