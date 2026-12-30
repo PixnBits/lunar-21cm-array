@@ -77,7 +77,7 @@ quantity,bf_phase_rms_0p05_deg,Beamformer,"core placement sigma 0.05 m, no therm
 quantity,bf_phase_rms_0p20_deg,Beamformer,"core placement sigma 0.20 m, no thermal noise, timing frequency",phase RMS,2.009451,deg,calculated,sim.beamformer_cal,DEC-009,
 quantity,bf_phase_rms_1p00_deg,Beamformer,"core placement sigma 1.00 m, no thermal noise, timing frequency",phase RMS,8.552867,deg,calculated,sim.beamformer_cal,DEC-009,
 quantity,bf_coherence_s,Beamformer,first-order halo clock coherence limit,time,63.984,s,calculated,sim.beamformer_cal,DEC-009,
-quantity,bf_cmac_per_s,Beamformer,"one frequency, correlator complex multiply-adds",rate,8.928e10,1/s,calculated,sim.beamformer_cal,DEC-009,
+quantity,bf_cmac_per_s,Beamformer,full-band P32 correlator complex multiply-adds,rate,8.928e10,1/s,calculated,sim.beamformer_cal,DEC-009,
 quantity,del_mass_low_kg,Delivery,"low battery, minimum allowance, 20% margin",delivered mass,755.8592,kg,calculated,sim.delivery_relay,DEC-010,
 quantity,del_mass_high_kg,Delivery,"high battery, maximum allowance, 20% margin",delivered mass,2593.5284,kg,calculated,sim.delivery_relay,DEC-010,
 quantity,del_capacity_t,Delivery,Starship-class cargo target,capacity,100,t,published,sim.delivery_relay,DEC-010,

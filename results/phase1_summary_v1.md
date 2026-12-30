@@ -130,7 +130,7 @@ Core redundancy, grating onset, beams at the halo timing frequency, noiseless pl
 | bf_phase_rms_0p20_deg | core placement sigma 0.20 m, no thermal noise, timing frequency | phase RMS | 2.009451 | deg | calculated | sim.beamformer_cal | DEC-009 |
 | bf_phase_rms_1p00_deg | core placement sigma 1.00 m, no thermal noise, timing frequency | phase RMS | 8.552867 | deg | calculated | sim.beamformer_cal | DEC-009 |
 | bf_coherence_s | first-order halo clock coherence limit | time | 63.984 | s | calculated | sim.beamformer_cal | DEC-009 |
-| bf_cmac_per_s | one frequency, correlator complex multiply-adds | rate | 8.928e10 | 1/s | calculated | sim.beamformer_cal | DEC-009 |
+| bf_cmac_per_s | full-band P32 correlator complex multiply-adds | rate | 8.928e10 | 1/s | calculated | sim.beamformer_cal | DEC-009 |
 
 ## Delivery
 

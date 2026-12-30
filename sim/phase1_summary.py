@@ -761,7 +761,7 @@ def build_quantities() -> tuple[Quantity, ...]:
         token = _fixed(sigma, 2).replace(".", "p")
         rows.append(_qty(f"bf_phase_rms_{token}_deg", "Beamformer", f"core placement sigma {_fixed(sigma, 2)} m, no thermal noise, timing frequency", "phase RMS", _fixed(placed.rms_phase_deg, 6), "deg", "calculated", "sim.beamformer_cal", "DEC-009"))
     rows.append(_qty("bf_coherence_s", "Beamformer", "first-order halo clock coherence limit", "time", _fixed(compute.tau_limit_s, 3), "s", "calculated", "sim.beamformer_cal", "DEC-009"))
-    rows.append(_qty("bf_cmac_per_s", "Beamformer", "one frequency, correlator complex multiply-adds", "rate", _sci(compute.cmac_per_s), "1/s", "calculated", "sim.beamformer_cal", "DEC-009"))
+    rows.append(_qty("bf_cmac_per_s", "Beamformer", "full-band P32 correlator complex multiply-adds", "rate", _sci(compute.cmac_per_s), "1/s", "calculated", "sim.beamformer_cal", "DEC-009"))
 
     study = _delivery()
     low_allow = min(delivery_relay.ALLOWANCE_CASES_KG)
