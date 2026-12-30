@@ -12,6 +12,8 @@ The halo data-link trade is [`docs/halo-link-v1.md`](docs/halo-link-v1.md) (DEC-
 
 The element self-interference emissions and shielding budget is [`docs/emissions-budget-v1.md`](docs/emissions-budget-v1.md) (DEC-007 Accepted (2026-12-29), decision point). The allowed emission at each antenna is the stricter of 15 mK and the per-element radiometer, and the enclosure-plus-filter attenuation is computed against the MIL-STD-461G RE102 reference levels. The requirement applies to every element and every link option. Regenerate the tables with `python3 -m sim.emissions_budget`.
 
+The dipole-on-regolith comparison is [`docs/dipole-regolith-v1.md`](docs/dipole-regolith-v1.md) (DEC-008 Accepted (2026-12-29), decision point). It adopts an analytic model of a surface-laid 10 m tip-to-tip dipole with a high-impedance front end as the Phase-1 element comparison, and it keeps the constant 30 m^2 placeholder in the DEC-005 P32 reference. Analytic areas are not substituted for that placeholder. Regenerate the tables with `python3 -m sim.dipole_regolith`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
@@ -101,4 +103,4 @@ python3 -m sim.extract_sites --ranking-only
 
 ## Out of scope
 
-GDAL and rasterio; dipole-on-regolith RF modeling; beam-former implementation; hardware trades; web interfaces.
+GDAL and rasterio; beam-former implementation; hardware trades; web interfaces.
