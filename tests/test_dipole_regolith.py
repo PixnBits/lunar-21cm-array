@@ -364,7 +364,7 @@ def test_docs_and_decision_pin_the_baseline() -> None:
     for label in ("(a)", "(b)", "(c)", "(d)"):
         assert label in decision
         assert label in findings
-    assert "issue #TBD" in doc
+    assert "[issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10)" in doc
     assert "not found in the sources reviewed" in doc
     assert "Nick" in _section(doc, "## 8. 2027", "## 9. Open items")
     readme = README.read_text(encoding="utf-8")

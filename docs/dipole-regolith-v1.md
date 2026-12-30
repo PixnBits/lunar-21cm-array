@@ -1,7 +1,7 @@
 # Dipole on regolith, analytic element model, v1
 
 - **Date:** 2026-12-29
-- **Status:** DEC-008 Accepted (2026-12-29), decision point (issue #TBD)
+- **Status:** DEC-008 Accepted (2026-12-29), decision point ([issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10))
 - **Model:** `sim/dipole_regolith.py` (`python3 -m sim.dipole_regolith`)
 - **Layout:** P32, DEC-005. Element: crossed 10 m dipoles, one linear arm in this model. Emissions budget: DEC-007.
 
@@ -213,7 +213,7 @@ Any test that uses powered hardware or a transmitter requires Nick's explicit go
 - Crossed-dipole coupling and array mutual coupling are not computed. The pathfinder element is crossed (DEC-005).
 - Wire radius 0.5, 1, and 2 mm, the 1 m height, and the lossless series reactance −X_A are planning estimates.
 - Twelve sinusoidal-model rows are not design values. A 10 m free-space dipole at 30 MHz is the elevated case.
-- The full re-evaluation table for DEC-008 will be recorded in issue #TBD. The triggers are a full-wave or layered-medium A_eff(f); a measured impedance or beam on regolith simulant; a site-specific far-side permittivity and loss tangent at 5-50 MHz; a measured front-end noise and input impedance; a change of element length or height; and Rotermund-type evidence that surface-placement chromaticity is unacceptable for calibration.
+- The full re-evaluation table for DEC-008 will be recorded in [issue #10](https://github.com/PixnBits/lunar-21cm-array/issues/10). The triggers are a full-wave or layered-medium A_eff(f); a measured impedance or beam on regolith simulant; a site-specific far-side permittivity and loss tangent at 5-50 MHz; a measured front-end noise and input impedance; a change of element length or height; and Rotermund-type evidence that surface-placement chromaticity is unacceptable for calibration.
 
 ## 10. References
 
