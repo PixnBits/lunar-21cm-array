@@ -16,6 +16,8 @@ The dipole-on-regolith comparison is [`docs/dipole-regolith-v1.md`](docs/dipole-
 
 The P32 beamformer and redundant-calibration study is [`docs/beamformer-cal-v1.md`](docs/beamformer-cal-v1.md) (DEC-009 Accepted (2026-12-29), decision point). It adopts redundant calibration of the 24-element core, sky-based breaking of the absolute degeneracies, and a halo phase tie-in. The core has 276 baselines, 38 unique groups, and a redundancy margin of 214 (calculated). The first grating lobe of the 17 m grid enters the visible hemisphere at 17.634850 MHz (calculated). At 50 MHz the core natural beam is 2.9368 by 4.4757 deg with a 0.0000 dB grating lobe, and the full array is 0.5674 by 0.5763 deg with a peak sidelobe of -0.2195 dB (calculated). Regenerate the tables with `python3 -m sim.beamformer_cal`.
 
+The Starship cargo, surface placement, and far-side orbital relay trade is [`docs/delivery-relay-v1.md`](docs/delivery-relay-v1.md) (DEC-010 Accepted (2026-12-30), decision point). It adopts Starship-class cargo delivery of one P32 cluster, a utility rover that deploys the wired core and carries the 8 halo units to the 500 m ring, and a high-duty far-side relay with store-and-forward buffering. The low-battery, zero-allowance delivered mass is 755.8592 kg and the high-battery, 500 kg allowance mass is 2593.5284 kg (calculated). The baseline rover traverse budget is 5073.063379 m (calculated). Regenerate the tables with `python3 -m sim.delivery_relay`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
