@@ -1,6 +1,6 @@
 # Far-side site ranking refinement (v2)
 
-This note records the Unnamed Small Crater check, fixed scoring anchors, three RF options, and unscored magnetic flags. The code default stays min-max normalization with the DEC-001 weights until DEC-003 is accepted. FoM values are calculated and are not comparable across options. Tables are `results/outlier_check_v2.md` and `results/rf_options_v2.md`.
+This note records the Unnamed Small Crater check, fixed scoring anchors, three RF options, and unscored magnetic flags. DEC-003 adopted option (c). The ranking of record is `results/ranking_adopted.md`. `sim.site_fom` still defaults to min-max scoring so the v1 table stays reproducible. FoM values are calculated and are not comparable across options. Tables are `results/ranking_adopted.md`, `results/outlier_check_v2.md`, and `results/rf_options_v2.md`.
 
 The LCRT citation arXiv:2612.11828 is the NIAC Phase II report "Lunar Crater Radio Telescope (LCRT) on the Far-Side of the Moon" (Bandyopadhyay et al., dated 4 March 2023, posted 4 December 2026; a 350 m reflector in a 1.3 km crater, published), and the citation stands.
 
@@ -109,13 +109,14 @@ Flags are qualitative, basin-scale, and unscored. No field map was sampled at th
 
 The rows are in `data/magnetic_flags_v2.csv`.
 
-## Recommendation
+## Decision
 
-Use option (c). The reviewed sources treat shielding as a threshold. The 115 deg boundary is conservative for MHz frequencies, and the nearest candidate is 6.8 deg inside it. Grading the RF proxy counts latitude again through the access score. On this set, option (b) gives the same order. Revisit the choice if a −90 dB requirement, or a stricter one, is adopted, or if cislunar emitters are modeled. Option (c) sets the locked 0.40 RF weight to zero before renormalization. That changes how the DEC-001 weight is applied and needs a decision. Under (c) the access score, a planning estimate, carries one third of the weight (calculated), and the leading group depends on it. Until that decision is accepted, `sim.site_fom` keeps min-max scoring and the DEC-001 weights. The published outlier coordinate stays in the candidate file.
+DEC-003 adopted option (c). The reviewed sources treat shielding as a threshold. The 115 deg boundary is conservative for MHz frequencies, and the nearest candidate is 6.8 deg inside it. Grading the RF proxy counts latitude again through the access score. On this set, option (b) gives the same order. Revisit the choice if a −90 dB requirement, or a stricter one, is adopted, or if cislunar emitters are modeled. The RF weight is 0 and the other weights renormalize. Under (c) the access score, a planning estimate, carries one third of the weight (calculated), and the leading group depends on it. The adopted table is `results/ranking_adopted.md`. `sim.site_fom` keeps min-max scoring so the v1 ranking stays reproducible. The published outlier coordinate stays in the candidate file.
 
 ## Reproduction
 
 ```bash
+python3 -m sim.adopted_ranking
 python3 -m sim.outlier_check
 python3 -m sim.rf_options
 .venv/bin/pytest -q

@@ -196,7 +196,7 @@ def test_committed_rf_options_match_regeneration(tmp_path: Path) -> None:
     assert md_path.read_text(encoding="utf-8") == OPTIONS_MD.read_text(encoding="utf-8")
     text = md_path.read_text(encoding="utf-8")
     assert "Options (b) and (c) give the same order." in text
-    assert "Use option (c)." in text
+    assert "DEC-003 adopted option (c)." in text
     assert "FoM values are not comparable" in text
 
 
@@ -219,7 +219,7 @@ def test_ranking_note_quotes_the_committed_numbers() -> None:
         "8.3576",
         "0.901099",
         "1.000000",
-        "Use option (c).",
+        "DEC-003 adopted option (c).",
     ):
         assert token in note
 

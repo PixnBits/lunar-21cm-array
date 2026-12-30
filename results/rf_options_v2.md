@@ -153,7 +153,7 @@ None of the reviewed sources states a requirement beyond -80 dB or quantifies a 
 
 ## Recommendation
 
-Use option (c). The reviewed sources treat shielding as a threshold. The 115 deg boundary is conservative for MHz frequencies, and the nearest candidate is inside it. Grading the RF proxy counts latitude again through the access score. On this set, option (b) gives the same order as option (c). Revisit the choice if a -90 dB requirement, or a stricter one, is adopted, or if cislunar emitters are modeled. Option (c) sets the locked 0.40 RF weight to zero before renormalization. That changes how the DEC-001 weight is applied and needs a decision. Until that decision is accepted, `sim.site_fom` keeps min-max scoring and the DEC-001 weights.
+Use option (c). The reviewed sources treat shielding as a threshold. The 115 deg boundary is conservative for MHz frequencies, and the nearest candidate is inside it. Grading the RF proxy counts latitude again through the access score. On this set, option (b) gives the same order as option (c). Revisit the choice if a -90 dB requirement, or a stricter one, is adopted, or if cislunar emitters are modeled. Option (c) sets the locked 0.40 RF weight to zero before renormalization. DEC-003 adopted option (c). `sim.site_fom` keeps min-max scoring for reproducibility.
 
 ## Magnetic flags
 

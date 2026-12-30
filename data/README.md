@@ -12,7 +12,7 @@ The 13 FarView Table 2 sites selected for the v1 ranking. Coordinates are publis
 
 ## `candidate_sites_v1.csv`
 
-FoM input for those sites. `lat_deg` and `lon_deg` are the published coordinates. `mean_slope_deg`, `roughness_m`, and `rf_quiet_proxy` are calculated. `starship_access_score` is a planning estimate.
+FoM input for those sites. `lat_deg` and `lon_deg` are the published coordinates. `mean_slope_deg`, `roughness_m`, and `rf_quiet_proxy` are calculated. `starship_access_score` is a planning estimate. The adopted ranking reads this file.
 
 ## `footprint_check_v1.csv`
 
@@ -26,4 +26,4 @@ Elevation windows downloaded by `sim.extract_sites` are cached under `data/raw/`
 
 ## `magnetic_flags_v2.csv`
 
-Unscored qualitative flags for the same 13 sites. A flag is a published basin-scale description, not a field sampled on the footprint. The v2 note is [`docs/site-ranking-v2.md`](../docs/site-ranking-v2.md).
+Unscored qualitative flags for the same 13 sites. A flag is a published basin-scale description, not a field sampled on the footprint. The adopted ranking copies `magnetic_flag` and does not score it. `not_identified` does not establish a weak field. The v2 note is [`docs/site-ranking-v2.md`](../docs/site-ranking-v2.md).

@@ -520,8 +520,8 @@ def _recommendation(order_same: bool) -> list[str]:
         "Revisit the choice if a -90 dB requirement, or a stricter one, is adopted, or if "
         "cislunar emitters are modeled. "
         "Option (c) sets the locked 0.40 RF weight to zero before renormalization. "
-        "That changes how the DEC-001 weight is applied and needs a decision. "
-        "Until that decision is accepted, `sim.site_fom` keeps min-max scoring and the DEC-001 weights.",
+        "DEC-003 adopted option (c). "
+        "`sim.site_fom` keeps min-max scoring for reproducibility.",
         "",
     ]
 

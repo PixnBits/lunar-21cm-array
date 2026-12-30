@@ -1,6 +1,6 @@
 # Far-side candidate sites (v1)
 
-The v2 refinement (outlier check, fixed anchors, RF options, magnetic flags) is in [site-ranking-v2.md](site-ranking-v2.md).
+DEC-003 accepted option (c). The adopted ranking is [../results/ranking_adopted.md](../results/ranking_adopted.md). The v2 note is [site-ranking-v2.md](site-ranking-v2.md).
 
 This note records the sourced 13-site ranking for the Phase-1 site Figure of Merit. Coordinates are published. Slope, roughness, the RF proxy, and FoM are calculated. `starship_access_score` is a planning estimate. Scores are relative to this set.
 
