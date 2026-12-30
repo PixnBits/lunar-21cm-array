@@ -1,0 +1,359 @@
+record,item,case,quantity,value,unit,result_class
+input,battery_low,power_w=40,mass_kg,133.0827,kg,calculated
+input,battery_low_dec005,power_w=40,mass_kg,133.1,kg,calculated
+input,battery_high,power_w=350,mass_kg,1164.4737,kg,calculated
+input,battery_high_dec005,power_w=350,mass_kg,1164.5,kg,calculated
+input,antenna_unit,,mass_kg,1.9,kg,published
+input,antenna_p32,n=32,mass_kg,60.8000,kg,calculated
+input,fiber_specific,,mass_kg_per_km,4.0,kg/km,planning estimate
+input,fiber_length,n_halo=8;radius_m=500,length_km,4.000,km,calculated
+input,fiber_mass,n_halo=8;radius_m=500,mass_kg,16.0,kg,calculated
+input,rover_reference,,mass_kg,420.0,kg,published
+input,rover_alternative,,mass_kg,393.4,kg,published
+input,rover_arm_included,,mass_kg,43.5,kg,published
+input,margin_fraction,,fraction,0.20,1,planning estimate
+input,lunar_day,,hours,354,h,published
+excluded,relay_terminal,,mass_kg,not found in the sources reviewed,kg,published
+excluded,core_wiring,,mass_kg,not found in the sources reviewed,kg,published
+excluded,solar_power_electronics_thermal,,mass_kg,not found in the sources reviewed,kg,published
+excluded,optical_terminal,,mass_kg,not found in the sources reviewed,kg,published
+excluded,crane_reach,,reach_m,not found in the sources reviewed,m,published
+excluded,hopper_landing_accuracy,,accuracy_m,not found in the sources reviewed,m,published
+excluded,rover_placement_accuracy,,accuracy_m,not found in the sources reviewed,m,published
+excluded,farside_site_contact_duty,,duty,not found in the sources reviewed,1,published
+input,allowance,allowance_kg=0,mass_kg,0.0000,kg,planning estimate
+input,allowance,allowance_kg=500,mass_kg,500.0000,kg,planning estimate
+mass,subtotal,battery=low;allowance_kg=0,mass_kg,629.8827,kg,calculated
+mass,margin,battery=low;allowance_kg=0,mass_kg,125.9765,kg,calculated
+mass,total,battery=low;allowance_kg=0,mass_kg,755.8592,kg,calculated
+mass,subtotal,battery=low;allowance_kg=500,mass_kg,1129.8827,kg,calculated
+mass,margin,battery=low;allowance_kg=500,mass_kg,225.9765,kg,calculated
+mass,total,battery=low;allowance_kg=500,mass_kg,1355.8592,kg,calculated
+mass,subtotal,battery=high;allowance_kg=0,mass_kg,1661.2737,kg,calculated
+mass,margin,battery=high;allowance_kg=0,mass_kg,332.2547,kg,calculated
+mass,total,battery=high;allowance_kg=0,mass_kg,1993.5284,kg,calculated
+mass,subtotal,battery=high;allowance_kg=500,mass_kg,2161.2737,kg,calculated
+mass,margin,battery=high;allowance_kg=500,mass_kg,432.2547,kg,calculated
+mass,total,battery=high;allowance_kg=500,mass_kg,2593.5284,kg,calculated
+cargo,fraction,battery=low;allowance_kg=0;capacity_t=10,fraction,0.075586,1,calculated
+cargo,landings,battery=low;allowance_kg=0;capacity_t=10,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=0;capacity_t=10,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=low;allowance_kg=0;capacity_t=12,fraction,0.062988,1,calculated
+cargo,landings,battery=low;allowance_kg=0;capacity_t=12,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=0;capacity_t=12,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=low;allowance_kg=0;capacity_t=15,fraction,0.050391,1,calculated
+cargo,landings,battery=low;allowance_kg=0;capacity_t=15,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=0;capacity_t=15,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=low;allowance_kg=0;capacity_t=50,fraction,0.015117,1,calculated
+cargo,landings,battery=low;allowance_kg=0;capacity_t=50,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=0;capacity_t=50,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=low;allowance_kg=0;capacity_t=100,fraction,0.007559,1,calculated
+cargo,landings,battery=low;allowance_kg=0;capacity_t=100,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=0;capacity_t=100,label,"published SpaceX target, Users Guide Rev 1.0 Table 3 and the Moon page",text,published
+cargo,fraction,battery=low;allowance_kg=500;capacity_t=10,fraction,0.135586,1,calculated
+cargo,landings,battery=low;allowance_kg=500;capacity_t=10,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=500;capacity_t=10,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=low;allowance_kg=500;capacity_t=12,fraction,0.112988,1,calculated
+cargo,landings,battery=low;allowance_kg=500;capacity_t=12,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=500;capacity_t=12,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=low;allowance_kg=500;capacity_t=15,fraction,0.090391,1,calculated
+cargo,landings,battery=low;allowance_kg=500;capacity_t=15,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=500;capacity_t=15,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=low;allowance_kg=500;capacity_t=50,fraction,0.027117,1,calculated
+cargo,landings,battery=low;allowance_kg=500;capacity_t=50,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=500;capacity_t=50,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=low;allowance_kg=500;capacity_t=100,fraction,0.013559,1,calculated
+cargo,landings,battery=low;allowance_kg=500;capacity_t=100,count,1,count,calculated
+cargo,capacity_class,battery=low;allowance_kg=500;capacity_t=100,label,"published SpaceX target, Users Guide Rev 1.0 Table 3 and the Moon page",text,published
+cargo,fraction,battery=high;allowance_kg=0;capacity_t=10,fraction,0.199353,1,calculated
+cargo,landings,battery=high;allowance_kg=0;capacity_t=10,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=0;capacity_t=10,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=high;allowance_kg=0;capacity_t=12,fraction,0.166127,1,calculated
+cargo,landings,battery=high;allowance_kg=0;capacity_t=12,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=0;capacity_t=12,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=high;allowance_kg=0;capacity_t=15,fraction,0.132902,1,calculated
+cargo,landings,battery=high;allowance_kg=0;capacity_t=15,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=0;capacity_t=15,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=high;allowance_kg=0;capacity_t=50,fraction,0.039871,1,calculated
+cargo,landings,battery=high;allowance_kg=0;capacity_t=50,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=0;capacity_t=50,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=high;allowance_kg=0;capacity_t=100,fraction,0.019935,1,calculated
+cargo,landings,battery=high;allowance_kg=0;capacity_t=100,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=0;capacity_t=100,label,"published SpaceX target, Users Guide Rev 1.0 Table 3 and the Moon page",text,published
+cargo,fraction,battery=high;allowance_kg=500;capacity_t=10,fraction,0.259353,1,calculated
+cargo,landings,battery=high;allowance_kg=500;capacity_t=10,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=500;capacity_t=10,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=high;allowance_kg=500;capacity_t=12,fraction,0.216127,1,calculated
+cargo,landings,battery=high;allowance_kg=500;capacity_t=12,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=500;capacity_t=12,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=high;allowance_kg=500;capacity_t=15,fraction,0.172902,1,calculated
+cargo,landings,battery=high;allowance_kg=500;capacity_t=15,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=500;capacity_t=15,label,"published NASA preliminary design requirement, SpaceNews 2024-01-22",text,published
+cargo,fraction,battery=high;allowance_kg=500;capacity_t=50,fraction,0.051871,1,calculated
+cargo,landings,battery=high;allowance_kg=500;capacity_t=50,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=500;capacity_t=50,label,planning estimate case,text,planning estimate
+cargo,fraction,battery=high;allowance_kg=500;capacity_t=100,fraction,0.025935,1,calculated
+cargo,landings,battery=high;allowance_kg=500;capacity_t=100,count,1,count,calculated
+cargo,capacity_class,battery=high;allowance_kg=500;capacity_t=100,label,"published SpaceX target, Users Guide Rev 1.0 Table 3 and the Moon page",text,published
+scale,subtotal,n=10;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,6298.8271,kg,calculated
+scale,deployer,n=10;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,4200.0000,kg,calculated
+scale,margin,n=10;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,1259.7654,kg,calculated
+scale,total,n=10;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,7558.5925,kg,calculated
+scale,fraction_100t,n=10;battery=low;allowance_kg=0;deployer=per_cluster,fraction,0.075586,1,calculated
+scale,landings_100t,n=10;battery=low;allowance_kg=0;deployer=per_cluster,count,1,count,calculated
+scale,subtotal,n=10;battery=low;allowance_kg=0;deployer=shared,mass_kg,2518.8271,kg,calculated
+scale,deployer,n=10;battery=low;allowance_kg=0;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=10;battery=low;allowance_kg=0;deployer=shared,mass_kg,503.7654,kg,calculated
+scale,total,n=10;battery=low;allowance_kg=0;deployer=shared,mass_kg,3022.5925,kg,calculated
+scale,fraction_100t,n=10;battery=low;allowance_kg=0;deployer=shared,fraction,0.030226,1,calculated
+scale,landings_100t,n=10;battery=low;allowance_kg=0;deployer=shared,count,1,count,calculated
+scale,subtotal,n=10;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,11298.8271,kg,calculated
+scale,deployer,n=10;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,4200.0000,kg,calculated
+scale,margin,n=10;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,2259.7654,kg,calculated
+scale,total,n=10;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,13558.5925,kg,calculated
+scale,fraction_100t,n=10;battery=low;allowance_kg=500;deployer=per_cluster,fraction,0.135586,1,calculated
+scale,landings_100t,n=10;battery=low;allowance_kg=500;deployer=per_cluster,count,1,count,calculated
+scale,subtotal,n=10;battery=low;allowance_kg=500;deployer=shared,mass_kg,7518.8271,kg,calculated
+scale,deployer,n=10;battery=low;allowance_kg=500;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=10;battery=low;allowance_kg=500;deployer=shared,mass_kg,1503.7654,kg,calculated
+scale,total,n=10;battery=low;allowance_kg=500;deployer=shared,mass_kg,9022.5925,kg,calculated
+scale,fraction_100t,n=10;battery=low;allowance_kg=500;deployer=shared,fraction,0.090226,1,calculated
+scale,landings_100t,n=10;battery=low;allowance_kg=500;deployer=shared,count,1,count,calculated
+scale,subtotal,n=10;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,16612.7368,kg,calculated
+scale,deployer,n=10;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,4200.0000,kg,calculated
+scale,margin,n=10;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,3322.5474,kg,calculated
+scale,total,n=10;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,19935.2842,kg,calculated
+scale,fraction_100t,n=10;battery=high;allowance_kg=0;deployer=per_cluster,fraction,0.199353,1,calculated
+scale,landings_100t,n=10;battery=high;allowance_kg=0;deployer=per_cluster,count,1,count,calculated
+scale,subtotal,n=10;battery=high;allowance_kg=0;deployer=shared,mass_kg,12832.7368,kg,calculated
+scale,deployer,n=10;battery=high;allowance_kg=0;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=10;battery=high;allowance_kg=0;deployer=shared,mass_kg,2566.5474,kg,calculated
+scale,total,n=10;battery=high;allowance_kg=0;deployer=shared,mass_kg,15399.2842,kg,calculated
+scale,fraction_100t,n=10;battery=high;allowance_kg=0;deployer=shared,fraction,0.153993,1,calculated
+scale,landings_100t,n=10;battery=high;allowance_kg=0;deployer=shared,count,1,count,calculated
+scale,subtotal,n=10;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,21612.7368,kg,calculated
+scale,deployer,n=10;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,4200.0000,kg,calculated
+scale,margin,n=10;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,4322.5474,kg,calculated
+scale,total,n=10;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,25935.2842,kg,calculated
+scale,fraction_100t,n=10;battery=high;allowance_kg=500;deployer=per_cluster,fraction,0.259353,1,calculated
+scale,landings_100t,n=10;battery=high;allowance_kg=500;deployer=per_cluster,count,1,count,calculated
+scale,subtotal,n=10;battery=high;allowance_kg=500;deployer=shared,mass_kg,17832.7368,kg,calculated
+scale,deployer,n=10;battery=high;allowance_kg=500;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=10;battery=high;allowance_kg=500;deployer=shared,mass_kg,3566.5474,kg,calculated
+scale,total,n=10;battery=high;allowance_kg=500;deployer=shared,mass_kg,21399.2842,kg,calculated
+scale,fraction_100t,n=10;battery=high;allowance_kg=500;deployer=shared,fraction,0.213993,1,calculated
+scale,landings_100t,n=10;battery=high;allowance_kg=500;deployer=shared,count,1,count,calculated
+scale,subtotal,n=100;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,62988.2707,kg,calculated
+scale,deployer,n=100;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,42000.0000,kg,calculated
+scale,margin,n=100;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,12597.6541,kg,calculated
+scale,total,n=100;battery=low;allowance_kg=0;deployer=per_cluster,mass_kg,75585.9248,kg,calculated
+scale,fraction_100t,n=100;battery=low;allowance_kg=0;deployer=per_cluster,fraction,0.755859,1,calculated
+scale,landings_100t,n=100;battery=low;allowance_kg=0;deployer=per_cluster,count,1,count,calculated
+scale,subtotal,n=100;battery=low;allowance_kg=0;deployer=shared,mass_kg,21408.2707,kg,calculated
+scale,deployer,n=100;battery=low;allowance_kg=0;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=100;battery=low;allowance_kg=0;deployer=shared,mass_kg,4281.6541,kg,calculated
+scale,total,n=100;battery=low;allowance_kg=0;deployer=shared,mass_kg,25689.9248,kg,calculated
+scale,fraction_100t,n=100;battery=low;allowance_kg=0;deployer=shared,fraction,0.256899,1,calculated
+scale,landings_100t,n=100;battery=low;allowance_kg=0;deployer=shared,count,1,count,calculated
+scale,subtotal,n=100;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,112988.2707,kg,calculated
+scale,deployer,n=100;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,42000.0000,kg,calculated
+scale,margin,n=100;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,22597.6541,kg,calculated
+scale,total,n=100;battery=low;allowance_kg=500;deployer=per_cluster,mass_kg,135585.9248,kg,calculated
+scale,fraction_100t,n=100;battery=low;allowance_kg=500;deployer=per_cluster,fraction,1.355859,1,calculated
+scale,landings_100t,n=100;battery=low;allowance_kg=500;deployer=per_cluster,count,2,count,calculated
+scale,subtotal,n=100;battery=low;allowance_kg=500;deployer=shared,mass_kg,71408.2707,kg,calculated
+scale,deployer,n=100;battery=low;allowance_kg=500;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=100;battery=low;allowance_kg=500;deployer=shared,mass_kg,14281.6541,kg,calculated
+scale,total,n=100;battery=low;allowance_kg=500;deployer=shared,mass_kg,85689.9248,kg,calculated
+scale,fraction_100t,n=100;battery=low;allowance_kg=500;deployer=shared,fraction,0.856899,1,calculated
+scale,landings_100t,n=100;battery=low;allowance_kg=500;deployer=shared,count,1,count,calculated
+scale,subtotal,n=100;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,166127.3684,kg,calculated
+scale,deployer,n=100;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,42000.0000,kg,calculated
+scale,margin,n=100;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,33225.4737,kg,calculated
+scale,total,n=100;battery=high;allowance_kg=0;deployer=per_cluster,mass_kg,199352.8421,kg,calculated
+scale,fraction_100t,n=100;battery=high;allowance_kg=0;deployer=per_cluster,fraction,1.993528,1,calculated
+scale,landings_100t,n=100;battery=high;allowance_kg=0;deployer=per_cluster,count,2,count,calculated
+scale,subtotal,n=100;battery=high;allowance_kg=0;deployer=shared,mass_kg,124547.3684,kg,calculated
+scale,deployer,n=100;battery=high;allowance_kg=0;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=100;battery=high;allowance_kg=0;deployer=shared,mass_kg,24909.4737,kg,calculated
+scale,total,n=100;battery=high;allowance_kg=0;deployer=shared,mass_kg,149456.8421,kg,calculated
+scale,fraction_100t,n=100;battery=high;allowance_kg=0;deployer=shared,fraction,1.494568,1,calculated
+scale,landings_100t,n=100;battery=high;allowance_kg=0;deployer=shared,count,2,count,calculated
+scale,subtotal,n=100;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,216127.3684,kg,calculated
+scale,deployer,n=100;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,42000.0000,kg,calculated
+scale,margin,n=100;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,43225.4737,kg,calculated
+scale,total,n=100;battery=high;allowance_kg=500;deployer=per_cluster,mass_kg,259352.8421,kg,calculated
+scale,fraction_100t,n=100;battery=high;allowance_kg=500;deployer=per_cluster,fraction,2.593528,1,calculated
+scale,landings_100t,n=100;battery=high;allowance_kg=500;deployer=per_cluster,count,3,count,calculated
+scale,subtotal,n=100;battery=high;allowance_kg=500;deployer=shared,mass_kg,174547.3684,kg,calculated
+scale,deployer,n=100;battery=high;allowance_kg=500;deployer=shared,mass_kg,420.0000,kg,calculated
+scale,margin,n=100;battery=high;allowance_kg=500;deployer=shared,mass_kg,34909.4737,kg,calculated
+scale,total,n=100;battery=high;allowance_kg=500;deployer=shared,mass_kg,209456.8421,kg,calculated
+scale,fraction_100t,n=100;battery=high;allowance_kg=500;deployer=shared,fraction,2.094568,1,calculated
+scale,landings_100t,n=100;battery=high;allowance_kg=500;deployer=shared,count,3,count,calculated
+geometry,serpentine_m,,distance_m,391.000,m,calculated
+geometry,corner_m,,distance_m,49.563091,m,calculated
+geometry,core_round_trip_m,,distance_m,490.126182,m,calculated
+geometry,core_return_along_rows_m,,distance_m,881.126182,m,calculated
+geometry,chord_m,,distance_m,382.683432,m,calculated
+geometry,halo_open_m,,distance_m,3678.784027,m,calculated
+geometry,halo_closed_m,,distance_m,4061.467459,m,calculated
+geometry,halo_radial_m,,distance_m,8000.000,m,calculated
+geometry,transit_m,,distance_m,452.076585,m,calculated
+geometry,baseline_m,,distance_m,5073.063379,m,calculated
+geometry,transit_halo_index,,index,3,count,calculated
+speed,0.05,,speed_m_s,0.05000000,m/s,planning estimate
+speed,0.10,,speed_m_s,0.10000000,m/s,planning estimate
+speed,0.25,,speed_m_s,0.25000000,m/s,planning estimate
+speed,farside_5m_7min,,speed_m_s,0.01190476,m/s,calculated
+speed,farside_5m_3min,,speed_m_s,0.02777778,m/s,calculated
+speed,farside_5m_4min,,speed_m_s,0.02083333,m/s,calculated
+timing,placement_stops,n=32,hours,32.0000,h,calculated
+timing,traverse,path=serpentine;speed=0.05,hours,2.1722,h,calculated
+timing,lunar_fraction,path=serpentine;speed=0.05,fraction,0.006136,1,calculated
+timing,traverse,path=corner;speed=0.05,hours,0.2754,h,calculated
+timing,lunar_fraction,path=corner;speed=0.05,fraction,0.000778,1,calculated
+timing,traverse,path=core_round_trip;speed=0.05,hours,2.7229,h,calculated
+timing,lunar_fraction,path=core_round_trip;speed=0.05,fraction,0.007692,1,calculated
+timing,traverse,path=core_return_along_rows;speed=0.05,hours,4.8951,h,calculated
+timing,lunar_fraction,path=core_return_along_rows;speed=0.05,fraction,0.013828,1,calculated
+timing,traverse,path=transit;speed=0.05,hours,2.5115,h,calculated
+timing,lunar_fraction,path=transit;speed=0.05,fraction,0.007095,1,calculated
+timing,traverse,path=halo_open;speed=0.05,hours,20.4377,h,calculated
+timing,lunar_fraction,path=halo_open;speed=0.05,fraction,0.057734,1,calculated
+timing,traverse,path=halo_closed;speed=0.05,hours,22.5637,h,calculated
+timing,lunar_fraction,path=halo_closed;speed=0.05,fraction,0.063739,1,calculated
+timing,traverse,path=halo_radial;speed=0.05,hours,44.4444,h,calculated
+timing,lunar_fraction,path=halo_radial;speed=0.05,fraction,0.125549,1,calculated
+timing,traverse,path=baseline;speed=0.05,hours,28.1837,h,calculated
+timing,lunar_fraction,path=baseline;speed=0.05,fraction,0.079615,1,calculated
+timing,with_stops,path=baseline;speed=0.05,hours,60.1837,h,calculated
+timing,with_stops_lunar_fraction,path=baseline;speed=0.05,fraction,0.170010,1,calculated
+timing,traverse,path=serpentine;speed=0.10,hours,1.0861,h,calculated
+timing,lunar_fraction,path=serpentine;speed=0.10,fraction,0.003068,1,calculated
+timing,traverse,path=corner;speed=0.10,hours,0.1377,h,calculated
+timing,lunar_fraction,path=corner;speed=0.10,fraction,0.000389,1,calculated
+timing,traverse,path=core_round_trip;speed=0.10,hours,1.3615,h,calculated
+timing,lunar_fraction,path=core_round_trip;speed=0.10,fraction,0.003846,1,calculated
+timing,traverse,path=core_return_along_rows;speed=0.10,hours,2.4476,h,calculated
+timing,lunar_fraction,path=core_return_along_rows;speed=0.10,fraction,0.006914,1,calculated
+timing,traverse,path=transit;speed=0.10,hours,1.2558,h,calculated
+timing,lunar_fraction,path=transit;speed=0.10,fraction,0.003547,1,calculated
+timing,traverse,path=halo_open;speed=0.10,hours,10.2188,h,calculated
+timing,lunar_fraction,path=halo_open;speed=0.10,fraction,0.028867,1,calculated
+timing,traverse,path=halo_closed;speed=0.10,hours,11.2819,h,calculated
+timing,lunar_fraction,path=halo_closed;speed=0.10,fraction,0.031870,1,calculated
+timing,traverse,path=halo_radial;speed=0.10,hours,22.2222,h,calculated
+timing,lunar_fraction,path=halo_radial;speed=0.10,fraction,0.062775,1,calculated
+timing,traverse,path=baseline;speed=0.10,hours,14.0918,h,calculated
+timing,lunar_fraction,path=baseline;speed=0.10,fraction,0.039807,1,calculated
+timing,with_stops,path=baseline;speed=0.10,hours,46.0918,h,calculated
+timing,with_stops_lunar_fraction,path=baseline;speed=0.10,fraction,0.130203,1,calculated
+timing,traverse,path=serpentine;speed=0.25,hours,0.4344,h,calculated
+timing,lunar_fraction,path=serpentine;speed=0.25,fraction,0.001227,1,calculated
+timing,traverse,path=corner;speed=0.25,hours,0.0551,h,calculated
+timing,lunar_fraction,path=corner;speed=0.25,fraction,0.000156,1,calculated
+timing,traverse,path=core_round_trip;speed=0.25,hours,0.5446,h,calculated
+timing,lunar_fraction,path=core_round_trip;speed=0.25,fraction,0.001538,1,calculated
+timing,traverse,path=core_return_along_rows;speed=0.25,hours,0.9790,h,calculated
+timing,lunar_fraction,path=core_return_along_rows;speed=0.25,fraction,0.002766,1,calculated
+timing,traverse,path=transit;speed=0.25,hours,0.5023,h,calculated
+timing,lunar_fraction,path=transit;speed=0.25,fraction,0.001419,1,calculated
+timing,traverse,path=halo_open;speed=0.25,hours,4.0875,h,calculated
+timing,lunar_fraction,path=halo_open;speed=0.25,fraction,0.011547,1,calculated
+timing,traverse,path=halo_closed;speed=0.25,hours,4.5127,h,calculated
+timing,lunar_fraction,path=halo_closed;speed=0.25,fraction,0.012748,1,calculated
+timing,traverse,path=halo_radial;speed=0.25,hours,8.8889,h,calculated
+timing,lunar_fraction,path=halo_radial;speed=0.25,fraction,0.025110,1,calculated
+timing,traverse,path=baseline;speed=0.25,hours,5.6367,h,calculated
+timing,lunar_fraction,path=baseline;speed=0.25,fraction,0.015923,1,calculated
+timing,with_stops,path=baseline;speed=0.25,hours,37.6367,h,calculated
+timing,with_stops_lunar_fraction,path=baseline;speed=0.25,fraction,0.106318,1,calculated
+timing,traverse,path=serpentine;speed=farside_5m_7min,hours,9.1233,h,calculated
+timing,lunar_fraction,path=serpentine;speed=farside_5m_7min,fraction,0.025772,1,calculated
+timing,traverse,path=corner;speed=farside_5m_7min,hours,1.1565,h,calculated
+timing,lunar_fraction,path=corner;speed=farside_5m_7min,fraction,0.003267,1,calculated
+timing,traverse,path=core_round_trip;speed=farside_5m_7min,hours,11.4363,h,calculated
+timing,lunar_fraction,path=core_round_trip;speed=farside_5m_7min,fraction,0.032306,1,calculated
+timing,traverse,path=core_return_along_rows;speed=farside_5m_7min,hours,20.5596,h,calculated
+timing,lunar_fraction,path=core_return_along_rows;speed=farside_5m_7min,fraction,0.058078,1,calculated
+timing,traverse,path=transit;speed=farside_5m_7min,hours,10.5485,h,calculated
+timing,lunar_fraction,path=transit;speed=farside_5m_7min,fraction,0.029798,1,calculated
+timing,traverse,path=halo_open;speed=farside_5m_7min,hours,85.8383,h,calculated
+timing,lunar_fraction,path=halo_open;speed=farside_5m_7min,fraction,0.242481,1,calculated
+timing,traverse,path=halo_closed;speed=farside_5m_7min,hours,94.7676,h,calculated
+timing,lunar_fraction,path=halo_closed;speed=farside_5m_7min,fraction,0.267705,1,calculated
+timing,traverse,path=halo_radial;speed=farside_5m_7min,hours,186.6667,h,calculated
+timing,lunar_fraction,path=halo_radial;speed=farside_5m_7min,fraction,0.527307,1,calculated
+timing,traverse,path=baseline;speed=farside_5m_7min,hours,118.3715,h,calculated
+timing,lunar_fraction,path=baseline;speed=farside_5m_7min,fraction,0.334383,1,calculated
+timing,with_stops,path=baseline;speed=farside_5m_7min,hours,150.3715,h,calculated
+timing,with_stops_lunar_fraction,path=baseline;speed=farside_5m_7min,fraction,0.424778,1,calculated
+relay,correlator,n=32,rate_mbit_s,7.936,Mbit/s,calculated
+relay,volume_24h,,volume_gb,85.7088,GB,calculated
+relay,volume_night,hours=354,volume_gb,1264.2048,GB,calculated
+relay,night_days,,days,14.75,d,calculated
+relay,burst,duty=1.00,rate_mbit_s,7.936000,Mbit/s,calculated
+relay,multiplier,duty=1.00,factor,1.000000,1,calculated
+relay,ratio_8mbit_s,duty=1.00,ratio,0.992000,1,calculated
+relay,ratio_43mbit_s,duty=1.00,ratio,0.184558,1,calculated
+relay,duty_class,duty=1.00,label,continuous reference; burst equals the correlator rate,text,calculated
+relay,burst,duty=0.85,rate_mbit_s,9.336471,Mbit/s,calculated
+relay,multiplier,duty=0.85,factor,1.176471,1,calculated
+relay,ratio_8mbit_s,duty=0.85,ratio,1.167059,1,calculated
+relay,ratio_43mbit_s,duty=0.85,ratio,0.217127,1,calculated
+relay,duty_class,duty=0.85,label,published FARSIDE: Lunar Gateway in view 85% of the time,text,published
+relay,burst,duty=0.80,rate_mbit_s,9.920000,Mbit/s,calculated
+relay,multiplier,duty=0.80,factor,1.250000,1,calculated
+relay,ratio_8mbit_s,duty=0.80,ratio,1.240000,1,calculated
+relay,ratio_43mbit_s,duty=0.80,ratio,0.230698,1,calculated
+relay,duty_class,duty=0.80,label,"high-duty relay, planning estimate",text,planning estimate
+relay,burst,duty=0.15,rate_mbit_s,52.906667,Mbit/s,calculated
+relay,multiplier,duty=0.15,factor,6.666667,1,calculated
+relay,ratio_8mbit_s,duty=0.15,ratio,6.613333,1,calculated
+relay,ratio_43mbit_s,duty=0.15,ratio,1.230388,1,calculated
+relay,duty_class,duty=0.15,label,"single low orbiter, planning estimate",text,planning estimate
+relay,burst,duty=0.10,rate_mbit_s,79.360000,Mbit/s,calculated
+relay,multiplier,duty=0.10,factor,10.000000,1,calculated
+relay,ratio_8mbit_s,duty=0.10,ratio,9.920000,1,calculated
+relay,ratio_43mbit_s,duty=0.10,ratio,1.845581,1,calculated
+relay,duty_class,duty=0.10,label,"single low orbiter, planning estimate",text,planning estimate
+relay,burst,duty=0.05,rate_mbit_s,158.720000,Mbit/s,calculated
+relay,multiplier,duty=0.05,factor,20.000000,1,calculated
+relay,ratio_8mbit_s,duty=0.05,ratio,19.840000,1,calculated
+relay,ratio_43mbit_s,duty=0.05,ratio,3.691163,1,calculated
+relay,duty_class,duty=0.05,label,"single low orbiter, planning estimate",text,planning estimate
+relay,buffer,outage_h=2,volume_gb,7.1424,GB,calculated
+relay,buffer,outage_h=12,volume_gb,42.8544,GB,calculated
+relay,buffer,outage_h=24,volume_gb,85.7088,GB,calculated
+relay,buffer,outage_h=354,volume_gb,1264.2048,GB,calculated
+relay,gap,period_h=10;duty=1.00,hours,0.0000,h,calculated
+relay,gap_buffer,period_h=10;duty=1.00,volume_gb,0.0000,GB,calculated
+relay,gap,period_h=10;duty=0.85,hours,1.5000,h,calculated
+relay,gap_buffer,period_h=10;duty=0.85,volume_gb,5.3568,GB,calculated
+relay,gap,period_h=10;duty=0.80,hours,2.0000,h,calculated
+relay,gap_buffer,period_h=10;duty=0.80,volume_gb,7.1424,GB,calculated
+relay,gap,period_h=10;duty=0.15,hours,8.5000,h,calculated
+relay,gap_buffer,period_h=10;duty=0.15,volume_gb,30.3552,GB,calculated
+relay,gap,period_h=10;duty=0.10,hours,9.0000,h,calculated
+relay,gap_buffer,period_h=10;duty=0.10,volume_gb,32.1408,GB,calculated
+relay,gap,period_h=10;duty=0.05,hours,9.5000,h,calculated
+relay,gap_buffer,period_h=10;duty=0.05,volume_gb,33.9264,GB,calculated
+relay,gap,period_h=24;duty=1.00,hours,0.0000,h,calculated
+relay,gap_buffer,period_h=24;duty=1.00,volume_gb,0.0000,GB,calculated
+relay,gap,period_h=24;duty=0.85,hours,3.6000,h,calculated
+relay,gap_buffer,period_h=24;duty=0.85,volume_gb,12.8563,GB,calculated
+relay,gap,period_h=24;duty=0.80,hours,4.8000,h,calculated
+relay,gap_buffer,period_h=24;duty=0.80,volume_gb,17.1418,GB,calculated
+relay,gap,period_h=24;duty=0.15,hours,20.4000,h,calculated
+relay,gap_buffer,period_h=24;duty=0.15,volume_gb,72.8525,GB,calculated
+relay,gap,period_h=24;duty=0.10,hours,21.6000,h,calculated
+relay,gap_buffer,period_h=24;duty=0.10,volume_gb,77.1379,GB,calculated
+relay,gap,period_h=24;duty=0.05,hours,22.8000,h,calculated
+relay,gap_buffer,period_h=24;duty=0.05,volume_gb,81.4234,GB,calculated
+input,farside_link,,rate_mbit_s,8,Mbit/s,published
+input,dex_return,,rate_mbit_s,43,Mbit/s,published
+input,dex_location_horizontal,,accuracy_m,0.30,m,published
+input,dex_location_planarity,,accuracy_m,0.19,m,published
+input,dec009_sigma_low,,sigma_m,0.05,m,planning estimate
+input,dec009_sigma_high,,sigma_m,0.20,m,planning estimate
