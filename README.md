@@ -4,6 +4,8 @@ Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm arra
 
 The adopted far-side site ranking is [`results/ranking_adopted.md`](results/ranking_adopted.md) (DEC-003, accepted). It keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
 
+The draft lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night-power-trade-v1.md) (decision pending, DEC-004 proposed).
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.

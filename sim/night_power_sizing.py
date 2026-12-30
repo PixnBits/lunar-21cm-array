@@ -33,11 +33,21 @@ LI_ION_SOA_WH_PER_KG = 160.0
 # (Saliwanchik et al., arXiv:2407.07173).
 LUSEE_PACK_WH_PER_KG = 7160.0 / 50.0
 
-# Published minimum regenerative-fuel-cell system specific energy, BRACES-TP.
+# BRACES-TP states a minimum RFC system specific energy of 320 Wh/kg in
+# the 10 kW equatorial comparison. It is not a demonstrated system and
+# not the project target (KPP threshold 600 Wh/kg, goal 850 Wh/kg).
+# The review's system scale is 2-10 kW. Applying 320 Wh/kg linearly to
+# the 20-500 W illustrative loads is optimistic: balance-of-plant mass
+# does not scale linearly downward.
 RFC_MIN_WH_PER_KG = 320.0
 
-# Published unitized reversible fuel cell analysis, including round-trip
-# efficiency and parasitics, BRACES-TP.
+# BRACES-TP reports 814 Wh/kg to date, verified by Analysis, from a
+# lunar-equator URFC trade that includes round-trip efficiency and
+# parasitics. The footnote does not state that this value was computed
+# at exactly 10 kW. It is a kW-scale analysis result (the review's 2-10 kW
+# system scale and 10 kW comparison case). Applying 814 Wh/kg linearly to
+# the 20-500 W illustrative loads is optimistic: balance-of-plant mass
+# does not scale linearly downward.
 URFC_ANALYSIS_WH_PER_KG = 814.0
 
 # Published LuSEE-Night concept of operations keeps at least 30% state of
