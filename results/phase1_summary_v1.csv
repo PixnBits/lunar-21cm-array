@@ -57,6 +57,12 @@ quantity,dipole_ratio_sky,Dipole,T_A/T_rx_ref at the last sky-noise-dominated fr
 quantity,dipole_ratio_rx,Dipole,T_A/T_rx_ref at the first receiver-noise-dominated frequency,ratio,1.995e-1,1,calculated,sim.dipole_regolith,DEC-008,
 quantity,dipole_rms_analytic_mjy,Dipole,"E1 high-Z, eps_r = 3, z=51, eta_rad = 1",P32 analytic rms,64.7924,mJy,calculated,sim.dipole_regolith,DEC-008,
 quantity,dipole_rms_placeholder_mjy,Dipole,"same geometry, DEC-005 30 m^2 placeholder, not substituted",P32 placeholder rms,11.040,mJy,calculated,sim.dipole_regolith,DEC-008,
+quantity,fw_f_res_mhz,Package 1,"baseline regolith, eps_r = 3, tan d = 0.005/3, h = 0.05 m (planning estimate), N = 25",first reactance zero,13.179688,MHz,calculated,sim.dipole_em_fullwave,DEC-008,
+quantity,fw_area_30mhz_m2,Package 1,"baseline regolith, N = 25, 30 MHz (planning estimate)",sky-side effective area,9.3988,m^2,calculated,sim.dipole_em_fullwave,DEC-008,
+quantity,fw_rms_z51_n25_mjy,Package 1,"baseline regolith, N = 25, 27.315495 MHz (calculated), high-Z",P32 rms,33.2323,mJy,calculated,sim.dipole_em_fullwave,DEC-008,
+quantity,fw_two_rms_min_mjy,Package 1,"two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; minimum is two_d5_eps7.5 at 5 m (planning estimate)",P32 rms,23.6713,mJy,calculated,sim.dipole_em_fullwave,DEC-008,
+quantity,fw_two_rms_max_mjy,Package 1,"two-layer depths 3, 5, and 10 m (planning estimates) at bedrock eps_r = 7.5; maximum is two_d3_eps7.5 at 3 m (planning estimate)",P32 rms,54.9400,mJy,calculated,sim.dipole_em_fullwave,DEC-008,
+quantity,fw_rms_z51_n35_mjy,Package 1,"baseline regolith, N = 35, 27.315495 MHz (calculated), high-Z, compared with N = 25",P32 rms,33.6329,mJy,calculated,sim.dipole_em_fullwave,DEC-008,
 quantity,bf_core_baselines,Beamformer,6 by 4 core,baselines,276,count,calculated,sim.beamformer_cal,DEC-009,
 quantity,bf_core_groups,Beamformer,"core, b identified with -b",unique groups,38,count,calculated,sim.beamformer_cal,DEC-009,
 quantity,bf_margin,Beamformer,core redundancy margin,count,214,count,calculated,sim.beamformer_cal,DEC-009,
@@ -164,6 +170,19 @@ check,baselines_geometry_vs_combinatorial,Consistency,sim.beamformer_cal.geometr
 check,core_baselines_geometry_vs_combinatorial,Consistency,sim.beamformer_cal.geometry.n_core_baselines,n_core(n_core-1)/2,276,1,calculated,276,,pass
 check,redundancy_margin_vs_definition,Consistency,sim.beamformer_cal.geometry.margin,n_core_baselines-(n_core+n_unique),214,1,calculated,214,,pass
 check,a_eff_pathfinder_vs_dipole,Consistency,sim.pathfinder_ref.A_EFF_M2,sim.dipole_regolith.A_EFF_M2,30,1,calculated,30,,pass
+check,fw_length_vs_e1,Consistency,sim.dipole_em_fullwave.LENGTH_M,sim.dipole_regolith.E1.length_m,10,1,calculated,10,,pass
+check,fw_radius_vs_dipole,Consistency,sim.dipole_em_fullwave.RADIUS_M,sim.dipole_regolith.WIRE_RADIUS_M,0.001000,1,calculated,0.001000,,pass
+check,fw_eps_vs_dipole,Consistency,sim.dipole_em_fullwave.baseline_stack.eps_r,sim.dipole_regolith.EPS_FARSIDE,3,1,calculated,3,,pass
+check,fw_tand_vs_dipole,Consistency,sim.dipole_em_fullwave.baseline_stack.tan_d,sim.dipole_regolith.TAN_D_BASELINE,0.001667,1,calculated,0.001667,,pass
+check,fw_aeff_vs_pathfinder,Consistency,sim.dipole_em_fullwave.A_EFF_M2,sim.pathfinder_ref.A_EFF_M2,30,1,calculated,30,,pass
+check,fw_c_vs_pathfinder,Consistency,sim.dipole_em_fullwave.C_M_S,sim.pathfinder_ref.C_M_S,299792458,1,calculated,299792458,,pass
+check,fw_halfwave_vs_pathfinder_c,Consistency,sim.dipole_em_fullwave.halfwave_hz,sim.pathfinder_ref.C_M_S/(2 L),14989622.900000,1,calculated,14989622.900000,,pass
+check,fw_halfwave_vs_dipole_ideal,Consistency,sim.dipole_em_fullwave.halfwave_hz,"sim.dipole_regolith.ideal_halfwave_hz(E1, n_eff=1)",14989622.900000,1,calculated,14989622.900000,,pass
+check,fw_z51_hz_vs_pathfinder,Consistency,sim.dipole_em_fullwave.study_frequencies_hz z=51,sim.pathfinder_ref.observed_frequency_hz(Z_EVAL),27315495.226308,1,calculated,27315495.226308,,pass
+check,fw_element_count_vs_pathfinder,Consistency,sim.dipole_em_fullwave.p32_element_count,sim.pathfinder_ref.P32,32,1,calculated,32,,pass
+check,fw_tmoon_vs_dipole,Consistency,sim.dipole_em_fullwave.T_MOON_K,sim.dipole_regolith.T_MOON_K,100,1,calculated,100,,pass
+check,fw_receiver_r_vs_dipole,Consistency,sim.dipole_em_fullwave.receiver_impedance(z=51) real,sim.dipole_regolith.receiver_impedance(z=51) real,0.027713,1,calculated,0.027713,,pass
+check,fw_receiver_x_vs_dipole,Consistency,sim.dipole_em_fullwave.receiver_impedance(z=51) imag,sim.dipole_regolith.receiver_impedance(z=51) imag,-166.472690,1,calculated,-166.472690,,pass
 check,voltage_halo_vs_pathfinder,Consistency,sim.halo_link.raw_voltage_mbit_s,sim.pathfinder_ref.voltage_element_mbit_s,720,1,calculated,720,,pass
 check,voltage_beamformer_vs_halo,Consistency,sim.beamformer_cal.compute_summary.voltage_element_mbit_s,sim.halo_link.raw_voltage_mbit_s,720,1,calculated,720,,pass
 check,reverse_n_core_vs_delivery,Consistency,sim.halo_link.reverse_L0.n_core,sim.delivery_relay.N_CORE_X*N_CORE_Y,24,1,calculated,24,,pass
@@ -204,3 +223,11 @@ check,burst_0.85_vs_function,Consistency,sim.delivery_relay.burst_rows,sim.deliv
 check,burst_0.05_vs_function,Consistency,sim.delivery_relay.burst_rows,sim.delivery_relay.burst_mbit_s,158.720000,1,calculated,158.720000,,pass
 check,ranking_has_five_sites,Consistency,sim.adopted_ranking kept-site count is at least 5,required,1,1,calculated,1,,pass
 check,ranking_top_is_kept_order,Consistency,sim.adopted_ranking rank 1,required,1,1,calculated,1,,pass
+check,fw_e1_area_30_vs_dipole,Consistency,sim.dipole_em_fullwave.comparison_anchors area at 30 MHz,sim.dipole_regolith.a_match_sky_lower_m2 at 30 MHz,2.855578,1,calculated,2.855578,,pass
+check,fw_e1_rms_z51_vs_dipole,Consistency,sim.dipole_em_fullwave.comparison_anchors E1 rms at z=51,sim.dipole_regolith.ds_highz_eta1_lower_mjy at z=51,64.792379,1,calculated,64.792379,,pass
+check,fw_placeholder_rms_vs_pathfinder,Consistency,sim.dipole_em_fullwave.comparison_anchors placeholder rms,sim.pathfinder_ref.P32.ds_mjy,11.039700,1,calculated,11.039700,,pass
+check,fw_z51_15_passive,Consistency,sim.dipole_em_fullwave.baseline_point N=15 R>0 and 0<f_sky<1,required,1,1,calculated,1,,pass
+check,fw_z51_25_passive,Consistency,sim.dipole_em_fullwave.baseline_point N=25 R>0 and 0<f_sky<1,required,1,1,calculated,1,,pass
+check,fw_z51_35_passive,Consistency,sim.dipole_em_fullwave.baseline_point N=35 R>0 and 0<f_sky<1,required,1,1,calculated,1,,pass
+check,fw_two_layer_frequency_vs_pathfinder,Consistency,sim.dipole_em_fullwave.two_layer_rms_span frequency,sim.pathfinder_ref.observed_frequency_hz(Z_EVAL),27315495.226308,1,calculated,27315495.226308,,pass
+check,fw_two_layer_frequency_pair,Consistency,sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency,sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency,27315495.226308,1,calculated,27315495.226308,,pass

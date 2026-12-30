@@ -1035,6 +1035,20 @@ def radiate(
 
 
 _DIRECT_CACHE: dict[tuple[float, int, float, float], tuple[complex, ...]] = {}
+_DRIVE_CACHE: dict[tuple[object, ...], "Drive"] = {}
+_HELPER_CACHE: dict[tuple[object, ...], object] = {}
+
+
+def clear_solver_cache() -> None:
+    """Drop cached drives and rollup helpers. Matrix rows stay keyed by their inputs."""
+    _DRIVE_CACHE.clear()
+    _HELPER_CACHE.clear()
+
+
+def _helper_once(key: tuple[object, ...], factory):
+    if key not in _HELPER_CACHE:
+        _HELPER_CACHE[key] = factory()
+    return _HELPER_CACHE[key]
 
 
 def cached_direct(frequency_hz: float, n_seg: int, length_m: float, radius: float) -> list[complex]:
@@ -1069,6 +1083,20 @@ def solve_drive(
 ) -> Drive:
     """Delta-gap rooftop MoM. V = 1 V, shared by the two bases at the center gap."""
     n_seg = _require_odd_segments(n_seg)
+    cache_key = (
+        frequency_hz,
+        _stack_key(stack),
+        stack.label,
+        n_seg,
+        length_m,
+        radius,
+        n_per_cycle,
+        with_pattern,
+        kernel,
+    )
+    cached = _DRIVE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     direct = cached_direct(frequency_hz, n_seg, length_m, radius)
     reflected = reflected_toeplitz(
         frequency_hz,
@@ -1102,7 +1130,9 @@ def solve_drive(
             0.0,
             0.0,
         )
-    return Drive(frequency_hz, n_seg, z_in, currents, nodes, pattern, stack)
+    drive = Drive(frequency_hz, n_seg, z_in, currents, nodes, pattern, stack)
+    _DRIVE_CACHE[cache_key] = drive
+    return drive
 
 
 def halfwave_hz(length_m: float = LENGTH_M) -> float:
@@ -1274,6 +1304,18 @@ NA = "na"
 RESONANCE_DIGITS = 6
 
 
+def bedrock_depth_stacks() -> tuple[Stack, ...]:
+    """Regolith layers of 3, 5, and 10 m on bedrock eps_r = 7.5.
+
+    These are the same stacks as the depth series in the study. The 5 m rows
+    at bedrock eps_r = 7.0 and 8.0 are a separate permittivity span.
+    """
+    return tuple(
+        two_layer(depth, EPS_BEDROCK, f"two_d{int(depth)}_eps7.5")
+        for depth in LAYER_DEPTHS_M
+    )
+
+
 def study_stacks() -> tuple[Stack, ...]:
     """Free space, half-space sweeps, then regolith over bedrock. Baseline is half_eps3.00."""
     base = TAN_D_BASELINE
@@ -1289,11 +1331,15 @@ def study_stacks() -> tuple[Stack, ...]:
         half_space(EPS_FARSIDE, base, 0.01, "half_h0.01"),
         half_space(EPS_FARSIDE, base, 0.10, "half_h0.10"),
     ]
-    for depth in LAYER_DEPTHS_M:
-        stacks.append(two_layer(depth, EPS_BEDROCK, f"two_d{int(depth)}_eps7.5"))
+    stacks.extend(bedrock_depth_stacks())
     stacks.append(two_layer(5.0, 7.0, "two_d5_eps7.0"))
     stacks.append(two_layer(5.0, 8.0, "two_d5_eps8.0"))
     return tuple(stacks)
+
+
+def convergence_frequencies_hz() -> tuple[float, ...]:
+    """z = 51 and 30 MHz. Both are study frequencies."""
+    return (observed_frequency_hz(Z_EVAL), 30.0e6)
 
 
 def baseline_stack() -> Stack:
@@ -1435,8 +1481,131 @@ def _stack_fields(stack: Stack) -> dict[str, object]:
     )
 
 
+@dataclass(frozen=True)
+class SkyPoint:
+    """One baseline-regolith drive reduced to the rollup quantities."""
+
+    frequency_hz: float
+    n_seg: int
+    z_in: complex
+    f_sky: float
+    a_eff_sky_m2: float
+    ds_fullwave_mjy: float
+    sky_dominated: str
+
+
+@dataclass(frozen=True)
+class LayerRms:
+    """P32 high-Z rms for one regolith-over-bedrock stack."""
+
+    case: str
+    depth_m: float
+    frequency_hz: float
+    rms_mjy: float
+
+
+def _driven_record(
+    drive: Drive,
+    record: str,
+    found: float | None = None,
+    z_res: complex | None = None,
+) -> Record:
+    gain, a_sky, a_peak, antenna, referred, divider, flag, sensitivity = _metrics(drive)
+    area_e1, ds_e1, ds_placeholder = _e1_anchors(drive.frequency_hz)
+    return _blank_record(
+        record=record,
+        **_stack_fields(drive.stack),
+        n_seg=drive.n_seg,
+        frequency_hz=drive.frequency_hz,
+        r_ohm=drive.z_in.real,
+        x_ohm=drive.z_in.imag,
+        f_res_hz=found,
+        r_res_ohm=None if z_res is None else z_res.real,
+        x_res_ohm=None if z_res is None else z_res.imag,
+        f_sky=drive.pattern.f_sky,
+        g_zenith=gain,
+        a_eff_sky_m2=a_sky,
+        a_eff_peak_m2=a_peak,
+        t_a_k=antenna,
+        t_rx_ref_k=referred,
+        divider=divider,
+        sky_dominated=flag,
+        ds_fullwave_mjy=sensitivity,
+        ds_e1_mjy=ds_e1,
+        a_e1_m2=area_e1,
+        ds_placeholder_mjy=ds_placeholder,
+        symmetry=drive.pattern.symmetry,
+        power_ratio=drive.pattern.power_ratio,
+        zenith_factor=drive.pattern.zenith_factor,
+    )
+
+
+def comparison_anchors(frequency_hz: float) -> tuple[float, float, float]:
+    """Analytic E1 sky-side area, E1 high-Z rms, and the DEC-005 placeholder rms."""
+    frequency = float(frequency_hz)
+
+    def load() -> tuple[float, float, float]:
+        return _e1_anchors(frequency)
+
+    return _helper_once(("anchors", frequency), load)
+
+
+def baseline_point(frequency_hz: float, n_seg: int = N_BASELINE) -> SkyPoint:
+    """Cached baseline-regolith drive. Does not run the study sweep."""
+    frequency = float(frequency_hz)
+    segments = _require_odd_segments(n_seg)
+
+    def load() -> SkyPoint:
+        drive = solve_drive(frequency, baseline_stack(), n_seg=segments, with_pattern=True)
+        _gain, area, _peak, _antenna, _referred, _divider, flag, sensitivity = _metrics(drive)
+        return SkyPoint(
+            drive.frequency_hz,
+            drive.n_seg,
+            drive.z_in,
+            drive.pattern.f_sky,
+            area,
+            sensitivity,
+            flag,
+        )
+
+    return _helper_once(("baseline_point", frequency, segments), load)
+
+
+def baseline_resonance(n_seg: int = N_BASELINE) -> tuple[float, complex]:
+    """Cached first reactance zero on the baseline regolith. N = 25 uses six bisections."""
+    segments = _require_odd_segments(n_seg)
+
+    def load() -> tuple[float, complex]:
+        return first_resonance(baseline_stack(), n_seg=segments, steps=BISECT_STEPS)
+
+    return _helper_once(("baseline_resonance", segments, BISECT_STEPS), load)
+
+
+def two_layer_depth_rms(frequency_hz: float | None = None) -> tuple[LayerRms, ...]:
+    """P32 high-Z rms at 3, 5, and 10 m over bedrock eps_r = 7.5."""
+    frequency = observed_frequency_hz(Z_EVAL) if frequency_hz is None else float(frequency_hz)
+
+    def load() -> tuple[LayerRms, ...]:
+        rows: list[LayerRms] = []
+        for stack in bedrock_depth_stacks():
+            drive = solve_drive(frequency, stack, n_seg=N_BASELINE, with_pattern=True)
+            sensitivity = _metrics(drive)[7]
+            rows.append(LayerRms(stack.label, stack.depth_m, frequency, sensitivity))
+        return tuple(rows)
+
+    return _helper_once(("two_layer_depth_rms", frequency), load)
+
+
+def two_layer_rms_span(frequency_hz: float | None = None) -> tuple[LayerRms, LayerRms]:
+    """Minimum and maximum of the 3, 5, and 10 m bedrock-eps_r = 7.5 series."""
+    rows = two_layer_depth_rms(frequency_hz)
+    low = min(rows, key=lambda item: item.rms_mjy)
+    high = max(rows, key=lambda item: item.rms_mjy)
+    return low, high
+
+
 def evaluate_study() -> tuple[Record, ...]:
-    """Validation rows, then one spectrum row per case and study frequency."""
+    """Validation rows, the study spectra, then the baseline-regolith mesh table."""
     records: list[Record] = []
     freq_half = halfwave_hz()
     for n_seg in N_MESH:
@@ -1504,36 +1673,7 @@ def evaluate_study() -> tuple[Record, ...]:
     frequencies = study_frequencies_hz()
 
     def append_spectrum(drive: Drive, found: float, z_res: complex) -> None:
-        gain, a_sky, a_peak, antenna, referred, divider, flag, sensitivity = _metrics(drive)
-        area_e1, ds_e1, ds_placeholder = _e1_anchors(drive.frequency_hz)
-        records.append(
-            _blank_record(
-                record="spectrum",
-                **_stack_fields(drive.stack),
-                n_seg=N_BASELINE,
-                frequency_hz=drive.frequency_hz,
-                r_ohm=drive.z_in.real,
-                x_ohm=drive.z_in.imag,
-                f_res_hz=found,
-                r_res_ohm=z_res.real,
-                x_res_ohm=z_res.imag,
-                f_sky=drive.pattern.f_sky,
-                g_zenith=gain,
-                a_eff_sky_m2=a_sky,
-                a_eff_peak_m2=a_peak,
-                t_a_k=antenna,
-                t_rx_ref_k=referred,
-                divider=divider,
-                sky_dominated=flag,
-                ds_fullwave_mjy=sensitivity,
-                ds_e1_mjy=ds_e1,
-                a_e1_m2=area_e1,
-                ds_placeholder_mjy=ds_placeholder,
-                symmetry=drive.pattern.symmetry,
-                power_ratio=drive.pattern.power_ratio,
-                zenith_factor=drive.pattern.zenith_factor,
-            )
-        )
+        records.append(_driven_record(drive, "spectrum", found, z_res))
 
     for stack in study_stacks():
         if stack.label in {"free", "half_eps3.00"}:
@@ -1561,6 +1701,12 @@ def evaluate_study() -> tuple[Record, ...]:
             )
         for drive in drives:
             append_spectrum(drive, found, z_res)
+    # N = 25 hits the production drives cached above. N = 15 and N = 35 are extra.
+    baseline = baseline_stack()
+    for freq in convergence_frequencies_hz():
+        for n_seg in N_MESH:
+            drive = solve_drive(freq, baseline, n_seg=n_seg, with_pattern=True)
+            records.append(_driven_record(drive, "convergence"))
     return tuple(records)
 
 
@@ -1750,6 +1896,38 @@ def render_markdown(rows: Sequence[Record]) -> str:
                     _fmt_opt(row.power_ratio, 6),
                 ]
                 for row in validation
+            ],
+        ),
+        "",
+        "## Baseline regolith mesh",
+        "",
+        (
+            "Baseline regolith, eps_r = "
+            f"{format_fixed(EPS_FARSIDE, 1)}, tan d = 0.005/3, h = "
+            f"{format_fixed(HEIGHT_BASELINE_M, 2)} m. "
+            "N = 25 repeats the production spectrum at that frequency. "
+            "Input impedance near the antiresonance shifts with mesh and cannot be stated as converged. "
+            "Sky-side effective area and P32 high-Z rms move only modestly. "
+            "A measured Z_in near this antiresonance is not a comparison against a converged calculation. "
+            "A physical measurement check of the full-wave or layered-medium sky-side effective area "
+            "A_eff(f) (Package 3, impedance and beam measurement on regolith simulant) is required "
+            "before reopening DEC-008 or replacing the 30 m^2 placeholder. "
+            "The numerical tolerance remains undefined."
+        ),
+        "",
+        _table(
+            ["MHz", "N", "R", "X", "f_sky", "A_eff_sky", "dS_fw"],
+            [
+                [
+                    _fmt_mhz(row.frequency_hz),
+                    str(row.n_seg),
+                    format_fixed(row.r_ohm, 4),
+                    format_fixed(row.x_ohm, 4),
+                    _fmt_opt(row.f_sky, 6),
+                    _fmt_opt(row.a_eff_sky_m2, 4),
+                    _fmt_opt(row.ds_fullwave_mjy, 4),
+                ]
+                for row in _select(rows, "convergence")
             ],
         ),
         "",

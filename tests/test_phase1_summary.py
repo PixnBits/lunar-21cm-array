@@ -312,3 +312,79 @@ def test_program_document_embeds_the_ledger_and_indexes_decisions() -> None:
     assert "python3 -m sim.phase1_summary" in readme
     assert "GDAL and rasterio; hardware trades; web interfaces." in readme
     assert "dipole-on-regolith RF modeling" not in readme
+
+
+_FW_CHECKS = {
+    "fw_length_vs_e1",
+    "fw_radius_vs_dipole",
+    "fw_eps_vs_dipole",
+    "fw_tand_vs_dipole",
+    "fw_aeff_vs_pathfinder",
+    "fw_c_vs_pathfinder",
+    "fw_halfwave_vs_pathfinder_c",
+    "fw_halfwave_vs_dipole_ideal",
+    "fw_z51_hz_vs_pathfinder",
+    "fw_element_count_vs_pathfinder",
+    "fw_tmoon_vs_dipole",
+    "fw_receiver_r_vs_dipole",
+    "fw_receiver_x_vs_dipole",
+    "fw_e1_area_30_vs_dipole",
+    "fw_e1_rms_z51_vs_dipole",
+    "fw_placeholder_rms_vs_pathfinder",
+    "fw_z51_15_passive",
+    "fw_z51_25_passive",
+    "fw_z51_35_passive",
+    "fw_two_layer_frequency_vs_pathfinder",
+    "fw_two_layer_frequency_pair",
+}
+
+_REQUIREMENT = (
+    "A physical measurement check of the full-wave or layered-medium sky-side "
+    "effective area A_eff(f) (Package 3, impedance and beam measurement on regolith "
+    "simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder."
+)
+
+
+def _fullwave_row(rows: list[dict[str, str]], **wanted: str) -> dict[str, str]:
+    matches = [row for row in rows if all(row.get(key) == value for key, value in wanted.items())]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def test_package1_quantities_match_the_fullwave_ledger() -> None:
+    qty = _quantities()
+    rows = _read_csv(RESULTS / "dipole_em_fullwave_v1.csv")
+    at_z = _fullwave_row(rows, record="spectrum", case="half_eps3.00", n_seg="25", frequency_mhz="27.315495")
+    at_30 = _fullwave_row(rows, record="spectrum", case="half_eps3.00", n_seg="25", frequency_mhz="30.000000")
+    fine = _fullwave_row(rows, record="convergence", case="half_eps3.00", n_seg="35", frequency_mhz="27.315495")
+    two_min = _fullwave_row(rows, record="spectrum", case="two_d5_eps7.5", n_seg="25", frequency_mhz="27.315495")
+    two_max = _fullwave_row(rows, record="spectrum", case="two_d3_eps7.5", n_seg="25", frequency_mhz="27.315495")
+    assert qty["fw_f_res_mhz"]["value"] == at_z["f_res_mhz"]
+    assert qty["fw_f_res_mhz"]["section"] == "Package 1"
+    assert qty["fw_f_res_mhz"]["result_class"] == "calculated"
+    assert qty["fw_f_res_mhz"]["source_module"] == "sim.dipole_em_fullwave"
+    assert qty["fw_area_30mhz_m2"]["value"] == at_30["a_eff_sky_m2"]
+    assert qty["fw_rms_z51_n25_mjy"]["value"] == at_z["ds_fullwave_mjy"]
+    assert qty["fw_rms_z51_n35_mjy"]["value"] == fine["ds_fullwave_mjy"]
+    assert qty["fw_two_rms_min_mjy"]["value"] == two_min["ds_fullwave_mjy"]
+    assert "two_d5_eps7.5" in qty["fw_two_rms_min_mjy"]["item"]
+    assert "3, 5, and 10 m" in qty["fw_two_rms_min_mjy"]["item"]
+    assert qty["fw_two_rms_max_mjy"]["value"] == two_max["ds_fullwave_mjy"]
+    assert "two_d3_eps7.5" in qty["fw_two_rms_max_mjy"]["item"]
+    assert float(qty["fw_rms_z51_n35_mjy"]["value"]) - float(qty["fw_rms_z51_n25_mjy"]["value"]) == pytest.approx(0.4006, abs=5e-5)
+
+
+def test_package1_checks_pass_and_the_brief_keeps_dec008_open() -> None:
+    checks = {row["quantity_id"]: row for row in _checks()}
+    assert _FW_CHECKS <= set(checks)
+    for name in _FW_CHECKS:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+    document = DOC.read_text(encoding="utf-8")
+    assert "Computational Package 1 is complete" in document
+    assert "Packages 2-6 remain gated on Nick's explicit hardware go" in document
+    assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
+    assert "The DEC-005 30 m^2 placeholder is unchanged" in document
+    assert document.count(_REQUIREMENT) >= 2
+    assert "cannot be stated as converged" in document

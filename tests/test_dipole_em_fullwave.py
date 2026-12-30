@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import cmath
 import subprocess
 import sys
@@ -251,3 +252,110 @@ def test_cli_regenerates_results_byte_for_byte(tmp_path: Path) -> None:
     assert rejected.returncode == 1
     assert rejected.stderr.startswith("error:")
     assert rejected.stdout == ""
+
+
+_REQUIREMENT = (
+    "A physical measurement check of the full-wave or layered-medium sky-side "
+    "effective area A_eff(f) (Package 3, impedance and beam measurement on regolith "
+    "simulant) is required before reopening DEC-008 or replacing the 30 m^2 placeholder."
+)
+
+
+def _csv_rows() -> list[dict[str, str]]:
+    with RESULTS_CSV.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _table_blocks(text: str) -> list[str]:
+    blocks: list[str] = []
+    current: list[str] = []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("|"):
+            current.append(line)
+        elif current:
+            blocks.append("".join(current))
+            current = []
+    if current:
+        blocks.append("".join(current))
+    return blocks
+
+
+def test_regolith_mesh_convergence_rows() -> None:
+    rows = _csv_rows()
+    convergence = [row for row in rows if row["record"] == "convergence"]
+    assert [(row["frequency_mhz"], row["n_seg"]) for row in convergence] == [
+        ("27.315495", "15"),
+        ("27.315495", "25"),
+        ("27.315495", "35"),
+        ("30.000000", "15"),
+        ("30.000000", "25"),
+        ("30.000000", "35"),
+    ]
+    reference = {
+        "15": (2949.25, 1331.29, 10.6997, 32.4554),
+        "25": (3512.89, 12.48, 10.7309, 33.2323),
+        "35": (3383.98, -634.20, 10.7394, 33.6329),
+    }
+    at_z = {row["n_seg"]: row for row in convergence if row["frequency_mhz"] == "27.315495"}
+    at_30 = {row["n_seg"]: row for row in convergence if row["frequency_mhz"] == "30.000000"}
+    for mesh, (resistance, reactance, area, rms) in reference.items():
+        row = at_z[mesh]
+        assert float(row["r_ohm"]) == pytest.approx(resistance, abs=0.01)
+        assert float(row["x_ohm"]) == pytest.approx(reactance, abs=0.01)
+        assert float(row["a_eff_sky_m2"]) == pytest.approx(area, abs=5e-5)
+        assert float(row["ds_fullwave_mjy"]) == pytest.approx(rms, abs=5e-5)
+    spectrum = {
+        row["frequency_mhz"]: row
+        for row in rows
+        if row["record"] == "spectrum" and row["case"] == "half_eps3.00" and row["n_seg"] == "25"
+    }
+    for row in convergence:
+        assert row["case"] == "half_eps3.00"
+        assert row["eps_r"] == "3.00"
+        assert row["tan_d"] == "0.001667"
+        assert row["height_m"] == "0.05"
+        assert row["result_class"] == "calculated"
+        assert float(row["r_ohm"]) > 0.0
+        assert 0.0 < float(row["f_sky"]) < 1.0
+        if row["n_seg"] != "25":
+            continue
+        baseline = spectrum[row["frequency_mhz"]]
+        for key in ("r_ohm", "x_ohm", "f_sky", "a_eff_sky_m2", "ds_fullwave_mjy", "sky_dominated"):
+            assert row[key] == baseline[key]
+
+    def value(table: dict[str, dict[str, str]], mesh: str, key: str) -> float:
+        return float(table[mesh][key])
+
+    assert value(at_z, "15", "x_ohm") > 1000.0
+    assert value(at_z, "35", "x_ohm") < -500.0
+    assert abs(value(at_z, "35", "x_ohm") - value(at_z, "15", "x_ohm")) > 1000.0
+    areas = [value(at_z, mesh, "a_eff_sky_m2") for mesh in ("15", "25", "35")]
+    rms = [value(at_z, mesh, "ds_fullwave_mjy") for mesh in ("15", "25", "35")]
+    assert max(areas) - min(areas) < 0.05
+    assert (max(areas) - min(areas)) / areas[1] < 0.01
+    assert max(rms) - min(rms) < 1.5
+    assert (max(rms) - min(rms)) / rms[1] < 0.05
+    assert abs(rms[2] - rms[1]) == pytest.approx(0.4006, abs=5e-5)
+    resistances = [value(at_30, mesh, "r_ohm") for mesh in ("15", "25", "35")]
+    areas_30 = [value(at_30, mesh, "a_eff_sky_m2") for mesh in ("15", "25", "35")]
+    rms_30 = [value(at_30, mesh, "ds_fullwave_mjy") for mesh in ("15", "25", "35")]
+    assert max(resistances) - min(resistances) > 1000.0
+    assert max(areas_30) - min(areas_30) < 0.05
+    assert max(rms_30) - min(rms_30) < 2.0
+
+    validation = [row for row in rows if row["record"] == "validation"]
+    assert [row["n_seg"] for row in validation] == ["15", "25", "35"]
+    assert [row["r_ohm"] for row in validation] == ["78.2652", "78.6482", "78.8438"]
+    assert [row["x_ohm"] for row in validation] == ["42.9107", "44.1799", "44.5698"]
+
+    generated = RESULTS_MD.read_text(encoding="utf-8")
+    document = DOC.read_text(encoding="utf-8")
+    mesh_tables = [block for block in _table_blocks(generated) if block.startswith("| MHz | N |")]
+    assert len(mesh_tables) == 1
+    assert mesh_tables[0] in document
+    assert "| 15 | 78.2652 | 42.9107 |" in generated
+    assert document.count(_REQUIREMENT) >= 2
+    assert document.count("The numerical tolerance remains undefined.") >= 2
+    assert "cannot be stated as converged" in document
+    assert "are not edited here" not in document
+    assert "not edited here" not in document
