@@ -24,6 +24,8 @@ The Starship cargo, surface placement, and far-side orbital relay trade is [`doc
 
 The far-side relay contact-duty study is [`docs/relay-orbit-v1.md`](docs/relay-orbit-v1.md). It calculates contact duty, blackout, store-and-forward buffer, and burst rate for an Earth-Moon L2 halo, elliptical frozen orbits, and low polar orbiters at the three DEC-003 sites and an equatorial far-side reference. It supports DEC-010 and does not change that decision. Issue #13 remains open. Regenerate the tables with `python3 -m sim.relay_orbit`.
 
+The inter-cluster 21 cm power-spectrum scaling study is [`docs/intercluster-scaling-v1.md`](docs/intercluster-scaling-v1.md). It scales the core-only power-spectrum noise of one P32 cluster as an incoherent spectral average, a coherent visibility stack, or one compact coherent core. One cluster at 1000 h on the DEC-005 placeholder remains D2n/D2s = 1.290e5 (calculated). The study does not change DEC-005, DEC-008, or DEC-010, and it leaves issues #4, #10, and #13 open. Regenerate the tables with `python3 -m sim.intercluster_scaling`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
