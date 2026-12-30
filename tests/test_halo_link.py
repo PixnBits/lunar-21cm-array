@@ -488,7 +488,7 @@ def test_doc_embeds_generated_tables() -> None:
         assert block in doc
     assert "not found in the sources reviewed" in doc
     assert "not quantified" in doc
-    assert "issue: TBD" in doc
+    assert "[issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6)" in doc
     assert "Nick" in _section(doc, "## 6. 2027", "## 7. Open")
 
 
@@ -545,7 +545,7 @@ def test_findings_and_dec006_pin_model_numbers() -> None:
     for token in _key_figures():
         assert token in findings
         assert token in decision
-    assert "issue: TBD" in decision
+    assert "[issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6)" in decision
     assert "reversible" in decision.lower() or "Reversible" in decision
     assert "sim/halo_link.py" in decision
     for label in ("(a)", "(b)", "(c)", "(d)"):

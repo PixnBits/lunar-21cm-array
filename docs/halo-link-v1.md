@@ -1,7 +1,7 @@
 # Halo data link, v1
 
 - **Date:** 2026-12-29
-- **Status:** DEC-006 Accepted (2026-12-29), decision point (issue: TBD)
+- **Status:** DEC-006 Accepted (2026-12-29), decision point ([issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6))
 - **Model:** `sim/halo_link.py` (`python3 -m sim.halo_link`)
 - **Baseline:** P32, DEC-005. Halo power was left open there. DEC-004 covers the wired core.
 
@@ -286,7 +286,7 @@ Line of sight is a dependency of the free-space return. A clear line of sight on
 
 Under central correlation, halo-halo baselines can be formed at the core when the returned snapshots contain the voltages. Under the L4 alternative they are dropped unless the halo elements exchange data. Reprocessing uses the returned voltages. The 60 s drift of 10.8000 deg lies inside the 11.5171 deg jitter; the 1760 s drift of 316.8000 deg lies outside it, so the timing condition is a distributed reference or calibration inside 63.984 s. That timing limit does not, by itself, select the architecture. Terminal emissions in 5-50 MHz are unmeasured.
 
-The calculated reverse path is larger than the halo return at the same reduction, which is why L4 is not the baseline. The 10 MHz reverse broadcast of 3840.000 Mbit/s is the case that falls below the full-band halo L0 aggregate, and it is not a full-band L4 feed. The snapshot baseline depends on the duty-cycle assumption above. Re-evaluation triggers belong in the decision-point issue (issue: TBD).
+The calculated reverse path is larger than the halo return at the same reduction, which is why L4 is not the baseline. The 10 MHz reverse broadcast of 3840.000 Mbit/s is the case that falls below the full-band halo L0 aggregate, and it is not a full-band L4 feed. The snapshot baseline depends on the duty-cycle assumption above. Re-evaluation triggers belong in the decision-point issue ([issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6)).
 
 ## 6. 2027 ground program tests
 
@@ -316,7 +316,7 @@ Any test that operates an optical or RF transmitter, or powered link hardware, r
 - Visibility dumps of 60 s versus the duration of the transients in objective 5: not assessed.
 - Deployment hardware is excluded from the 16.0 kg fiber mass.
 - Supported data rate, in Mbit/s, of each link option: not found in the sources reviewed.
-- Re-evaluation triggers: decision-point issue (issue: TBD).
+- Re-evaluation triggers: decision-point issue ([issue #6](https://github.com/PixnBits/lunar-21cm-array/issues/6)).
 
 ## 8. References
 
