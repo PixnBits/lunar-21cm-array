@@ -170,6 +170,64 @@ One P32 cluster. The 354 h night is the sizing duration and the deployment-time 
 | del_burst_low_duty_duty | single low orbiter, planning estimate | duty cycle | 0.05 | 1 | planning estimate | sim.delivery_relay | DEC-010 |
 | del_burst_low_duty_mbit_s | single low orbiter, planning estimate | burst rate | 158.720000 | Mbit/s | calculated | sim.delivery_relay | DEC-010 |
 
+## Relay orbit
+
+Geometric site contact at the 10 deg elevation mask (planning estimate) for Isaev, Mare Moscoviense, and Tsiolkovsky, the top three DEC-003 sites. The published catalog spelling of the second site is Mare Muscoviense. Duty is site contact duty (calculated). The peak buffer is the running-balance store-and-forward depth (calculated). The gap buffer is the correlator volume over the longest blackout (calculated). Northern and southern L2 halo contact uses the planning-estimate amplitudes in sim.relay_orbit. The comparison cases are a 12 h ELFO with southern apoapsis and one 100 km polar spacecraft. The ELFO period, apoapsis hemisphere, and polar altitude are planning estimates. Some ELFO and polar cases have a lower joint Earth/site duty (calculated). At Isaev the 100 km polar joint duty is 0.000000 (calculated). At Mare Moscoviense the 12 h southern-apoapsis ELFO site duty is 0.054302 and the joint duty is 0.035671 (calculated). The Moon is a sphere. Crater-rim terrain masking, RF link margin, and measured contact are outside this calculation. DEC-010 is unchanged. Issue #13 remains open.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| relay_mask_deg | baseline elevation mask | elevation mask | 10 | deg | planning estimate | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_n_duty | Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate) | site contact duty | 1.000000 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_n_blackout_h | Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate) | maximum blackout | 0.000000 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_n_peak_gb | Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 0.0000 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_n_burst_mbit_s | Isaev, L2 halo, northern, 10 deg elevation mask (planning estimate) | downlink burst rate | 7.936000 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_s_duty | Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate) | site contact duty | 1.000000 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_s_blackout_h | Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate) | maximum blackout | 0.000000 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_s_peak_gb | Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 0.0000 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_halo_s_burst_mbit_s | Isaev, L2 halo, southern, 10 deg elevation mask (planning estimate) | downlink burst rate | 7.936000 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_elfo12s_duty | Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | site contact duty | 0.378072 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_elfo12s_blackout_h | Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | maximum blackout | 145.567077 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_elfo12s_peak_gb | Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 704.2714 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_elfo12s_burst_mbit_s | Isaev, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | downlink burst rate | 20.990712 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_polar100_duty | Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | site contact duty | 0.006590 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_polar100_blackout_h | Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | maximum blackout | 287.590056 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_polar100_peak_gb | Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 1027.0416 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_polar100_burst_mbit_s | Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | downlink burst rate | 1204.337980 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_n_duty | Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate) | site contact duty | 1.000000 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_n_blackout_h | Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate) | maximum blackout | 0.000000 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_n_peak_gb | Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 0.0000 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_n_burst_mbit_s | Mare Moscoviense, L2 halo, northern, 10 deg elevation mask (planning estimate) | downlink burst rate | 7.936000 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_s_duty | Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate) | site contact duty | 1.000000 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_s_blackout_h | Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate) | maximum blackout | 0.000000 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_s_peak_gb | Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 0.0000 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_halo_s_burst_mbit_s | Mare Moscoviense, L2 halo, southern, 10 deg elevation mask (planning estimate) | downlink burst rate | 7.936000 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_elfo12s_duty | Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | site contact duty | 0.054302 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_elfo12s_blackout_h | Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | maximum blackout | 165.438981 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_elfo12s_peak_gb | Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 593.8880 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_elfo12s_burst_mbit_s | Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | downlink burst rate | 146.145082 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_polar100_duty | Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | site contact duty | 0.007089 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_polar100_blackout_h | Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | maximum blackout | 284.082385 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_polar100_peak_gb | Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 1014.5150 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_polar100_burst_mbit_s | Mare Moscoviense, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | downlink burst rate | 1119.504305 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_n_duty | Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate) | site contact duty | 0.825242 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_n_blackout_h | Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate) | maximum blackout | 66.465686 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_n_peak_gb | Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 237.3623 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_n_burst_mbit_s | Tsiolkovsky, L2 halo, northern, 10 deg elevation mask (planning estimate) | downlink burst rate | 9.616577 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_s_duty | Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate) | site contact duty | 0.856893 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_s_blackout_h | Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate) | maximum blackout | 46.919072 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_s_peak_gb | Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 181.9768 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_halo_s_burst_mbit_s | Tsiolkovsky, L2 halo, southern, 10 deg elevation mask (planning estimate) | downlink burst rate | 9.261367 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_elfo12s_duty | Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | site contact duty | 0.404155 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_elfo12s_blackout_h | Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | maximum blackout | 141.511687 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_elfo12s_peak_gb | Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 676.9605 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_elfo12s_burst_mbit_s | Tsiolkovsky, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | downlink burst rate | 19.636035 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_polar100_duty | Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | site contact duty | 0.006784 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_polar100_blackout_h | Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | maximum blackout | 285.684599 | h | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_polar100_peak_gb | Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | peak running-balance buffer | 1022.5824 | GB | calculated | sim.relay_orbit | DEC-010 |
+| relay_tsiolkovsky_polar100_burst_mbit_s | Tsiolkovsky, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | downlink burst rate | 1169.866305 | Mbit/s | calculated | sim.relay_orbit | DEC-010 |
+| relay_isaev_polar100_joint_duty | Isaev, Polar 100 km, 1 sat, 10 deg elevation mask (planning estimate) | joint Earth/site duty | 0.000000 | 1 | calculated | sim.relay_orbit | DEC-010 |
+| relay_mare_moscoviense_elfo12s_joint_duty | Mare Moscoviense, ELFO 12 h, apoapsis south, 10 deg elevation mask (planning estimate) | joint Earth/site duty | 0.035671 | 1 | calculated | sim.relay_orbit | DEC-010 |
+
 ## Scaling
 
 Linear replication of one cluster. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled, and no inter-cluster performance number is listed.
@@ -270,6 +328,10 @@ Each check reads two module entry points. A failed check prevents this file from
 | reverse_rate_vs_function | sim.halo_link.reverse_L0.broadcast_mbit_s | 17280 | sim.halo_link.reverse_broadcast_mbit_s(delivery n_core, raw) | 17280 | pass |
 | snapshot_duty_rate_vs_function | sim.halo_link.snapshot_L0.average_return_mbit_s | 7.200000 | sim.halo_link.average_return_mbit_s(raw, min duty) | 7.200000 | pass |
 | snapshot_noise_vs_function | sim.halo_link.snapshot_L0.noise_factor | 10 | sim.halo_link.noise_factor(min duty) | 10 | pass |
+| relay_gb_bytes_vs_delivery | sim.relay_orbit.GB_BYTES | 1000000000 | sim.delivery_relay.GB_BYTES | 1000000000 | pass |
+| relay_gb_bytes_vs_volume_formula | sim.relay_orbit.GB_BYTES | 1000000000 | 1e6*3600/8/sim.delivery_relay.volume_gb(1 Mbit/s, 1 h) | 1000000000 | pass |
+| relay_night_hours_vs_delivery | sim.relay_orbit.NIGHT_HOURS_EQUATORIAL | 354 | sim.delivery_relay.NIGHT_HOURS_EQUATORIAL | 354 | pass |
+| relay_baseline_mask_deg | sim.relay_orbit.BASELINE_MASK_DEG | 10 | 10 deg planning-estimate elevation mask | 10 | pass |
 | clock_drift_halo_vs_beamformer_row | sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ) | 10.800000 | sim.beamformer_cal.clock.end_phase_deg | 10.800000 | pass |
 | coherence_limit_halo_vs_beamformer | sim.halo_link.coherence_tau_limit_s | 63.983783 | sim.beamformer_cal.compute_summary.tau_limit_s | 63.983783 | pass |
 | clock_drift_beamformer_binding_vs_halo | sim.beamformer_cal.phase_drift_deg(dump, NU_TIMING_HZ, beamformer ALLAN_DEVIATION) | 10.800000 | sim.halo_link.phase_drift_deg(dump, NU_TIMING_HZ) | 10.800000 | pass |
@@ -312,3 +374,21 @@ Each check reads two module entry points. A failed check prevents this file from
 | fw_z51_35_passive | sim.dipole_em_fullwave.baseline_point N=35 R>0 and 0<f_sky<1 | 1 | required | 1 | pass |
 | fw_two_layer_frequency_vs_pathfinder | sim.dipole_em_fullwave.two_layer_rms_span frequency | 27315495.226308 | sim.pathfinder_ref.observed_frequency_hz(Z_EVAL) | 27315495.226308 | pass |
 | fw_two_layer_frequency_pair | sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency | 27315495.226308 | sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency | 27315495.226308 | pass |
+| relay_rate_vs_delivery | sim.relay_orbit.study.rate_mbit_s | 7.936000 | sim.delivery_relay.correlator_rate_mbit_s | 7.936000 | pass |
+| relay_coverage_has_positive_duty | sim.relay_orbit.coverage rows with duty > 0 exist | 1 | required | 1 | pass |
+| relay_burst_identity_vs_delivery | sim.relay_orbit.coverage rows with burst = rate/duty | 144 | sim.relay_orbit.coverage row count | 144 | pass |
+| relay_gap_buffer_vs_volume_gb | sim.relay_orbit.coverage rows with gap buffer = volume_gb(rate, blackout_h) | 144 | sim.relay_orbit.coverage row count | 144 | pass |
+| relay_burst_tsiolkovsky_north_vs_delivery | sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_north mask 10 burst_mbit_s | 9.616577 | sim.delivery_relay.burst_mbit_s(P32 rate, site duty) | 9.616577 | pass |
+| relay_gap_tsiolkovsky_south_vs_volume | sim.relay_orbit.coverage TSIOLKOVSKY l2_halo_south mask 10 buffer_gap_gb | 167.557388 | sim.delivery_relay.volume_gb(P32 rate, blackout_h) | 167.557388 | pass |
+| relay_adopted_site_count | sim.relay_orbit non-reference site count | 3 | DEC-003 top-three count | 3 | pass |
+| relay_top3_ids_vs_ranking | sim.relay_orbit non-reference site_ids | ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY | sim.adopted_ranking top three site_ids | ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY | pass |
+| relay_top3_ids_are_dec003 | sim.adopted_ranking top three site_ids | ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY | DEC-003 Isaev, Mare Moscoviense, Tsiolkovsky | ISAEV,MARE_MOSCOVIENSE,TSIOLKOVSKY | pass |
+| relay_lat_isaev_vs_ranking | sim.relay_orbit.sites ISAEV lat_deg | -17.500000 | sim.adopted_ranking ISAEV lat_deg | -17.500000 | pass |
+| relay_lon_isaev_vs_ranking | sim.relay_orbit.sites ISAEV lon_deg | 147.900000 | sim.adopted_ranking ISAEV lon_deg | 147.900000 | pass |
+| relay_lat_mare_moscoviense_vs_ranking | sim.relay_orbit.sites MARE_MOSCOVIENSE lat_deg | 27.700000 | sim.adopted_ranking MARE_MOSCOVIENSE lat_deg | 27.700000 | pass |
+| relay_lon_mare_moscoviense_vs_ranking | sim.relay_orbit.sites MARE_MOSCOVIENSE lon_deg | 151.600000 | sim.adopted_ranking MARE_MOSCOVIENSE lon_deg | 151.600000 | pass |
+| relay_lat_tsiolkovsky_vs_ranking | sim.relay_orbit.sites TSIOLKOVSKY lat_deg | -22.300000 | sim.adopted_ranking TSIOLKOVSKY lat_deg | -22.300000 | pass |
+| relay_lon_tsiolkovsky_vs_ranking | sim.relay_orbit.sites TSIOLKOVSKY lon_deg | 128.800000 | sim.adopted_ranking TSIOLKOVSKY lon_deg | 128.800000 | pass |
+| relay_sanity_count | sim.relay_orbit.sanity count | 7 | expected geometry sanity count | 7 | pass |
+| relay_sanity_names | sim.relay_orbit.sanity names | kepler_residual,horizon_gamma,l2_axis_elevation,l2_axis_earth_block,spherical_cap,mask_monotonicity,constellation_monotonicity | expected geometry sanity names | kepler_residual,horizon_gamma,l2_axis_elevation,l2_axis_earth_block,spherical_cap,mask_monotonicity,constellation_monotonicity | pass |
+| relay_sanity_passed | sim.relay_orbit.sanity passed count | 7 | sim.relay_orbit.sanity count | 7 | pass |

@@ -17,6 +17,11 @@ from sim.phase1_summary import (
     CSV_NAME,
     MD_NAME,
     _ALLOWED_CLASSES,
+    _RELAY_JOINT_CASES,
+    _RELAY_LEDGER_ORBITS,
+    _RELAY_SANITY_NAMES,
+    _RELAY_TOP_IDS,
+    _burst_matches,
     clear_cache,
     main,
 )
@@ -388,3 +393,179 @@ def test_package1_checks_pass_and_the_brief_keeps_dec008_open() -> None:
     assert "The DEC-005 30 m^2 placeholder is unchanged" in document
     assert document.count(_REQUIREMENT) >= 2
     assert "cannot be stated as converged" in document
+
+
+_RELAY_METRICS = (
+    ("duty", "duty"),
+    ("blackout_h", "blackout_h"),
+    ("peak_gb", "buffer_peak_gb"),
+    ("burst_mbit_s", "burst_mbit_s"),
+)
+
+
+def _relay_quantity_ids() -> list[str]:
+    ids = ["relay_mask_deg"]
+    for site_id in _RELAY_TOP_IDS:
+        token = site_id.lower()
+        for _orbit_id, orbit_token in _RELAY_LEDGER_ORBITS:
+            for metric, _column in _RELAY_METRICS:
+                ids.append(f"relay_{token}_{orbit_token}_{metric}")
+    for site_id, _orbit_id, orbit_token in _RELAY_JOINT_CASES:
+        ids.append(f"relay_{site_id.lower()}_{orbit_token}_joint_duty")
+    return ids
+
+
+def _relay_check_names() -> set[str]:
+    names = {
+        "relay_gb_bytes_vs_delivery",
+        "relay_gb_bytes_vs_volume_formula",
+        "relay_night_hours_vs_delivery",
+        "relay_baseline_mask_deg",
+        "relay_rate_vs_delivery",
+        "relay_coverage_has_positive_duty",
+        "relay_burst_identity_vs_delivery",
+        "relay_gap_buffer_vs_volume_gb",
+        "relay_burst_tsiolkovsky_north_vs_delivery",
+        "relay_gap_tsiolkovsky_south_vs_volume",
+        "relay_adopted_site_count",
+        "relay_top3_ids_vs_ranking",
+        "relay_top3_ids_are_dec003",
+        "relay_sanity_count",
+        "relay_sanity_names",
+        "relay_sanity_passed",
+    }
+    for site_id in _RELAY_TOP_IDS:
+        token = site_id.lower()
+        names.add(f"relay_lat_{token}_vs_ranking")
+        names.add(f"relay_lon_{token}_vs_ranking")
+    return names
+
+
+def _relay_coverage_value(rows: list[dict[str, str]], site_id: str, orbit_id: str, quantity: str) -> str:
+    case = f"orbit={orbit_id};mask_deg=10"
+    matches = [
+        row
+        for row in rows
+        if row["record"] == "coverage"
+        and row["item"] == site_id
+        and row["case"] == case
+        and row["quantity"] == quantity
+    ]
+    assert len(matches) == 1
+    return matches[0]["value"]
+
+
+def test_relay_quantities_match_the_relay_ledger() -> None:
+    qty = _quantities()
+    relay_rows = _read_csv(RESULTS / "relay_orbit_v1.csv")
+    expected = _relay_quantity_ids()
+    assert [row["quantity_id"] for row in qty.values() if row["quantity_id"].startswith("relay_")] == expected
+    mask = qty["relay_mask_deg"]
+    assert mask["section"] == "Relay orbit"
+    assert mask["value"] == "10"
+    assert mask["result_class"] == "planning estimate"
+    assert mask["source_module"] == "sim.relay_orbit"
+    assert mask["source_decision"] == "DEC-010"
+    peak_differs = False
+    for site_id in _RELAY_TOP_IDS:
+        token = site_id.lower()
+        for orbit_id, orbit_token in _RELAY_LEDGER_ORBITS:
+            for metric, column in _RELAY_METRICS:
+                row = qty[f"relay_{token}_{orbit_token}_{metric}"]
+                assert row["section"] == "Relay orbit"
+                assert row["result_class"] == "calculated"
+                assert row["source_module"] == "sim.relay_orbit"
+                assert row["source_decision"] == "DEC-010"
+                assert row["value"] == _relay_coverage_value(relay_rows, site_id, orbit_id, column)
+                if metric == "peak_gb":
+                    gap = _relay_coverage_value(relay_rows, site_id, orbit_id, "buffer_gap_gb")
+                    assert row["quantity"] == "peak running-balance buffer"
+                    if row["value"] != gap:
+                        peak_differs = True
+    assert peak_differs
+    for site_id, orbit_id, orbit_token in _RELAY_JOINT_CASES:
+        row = qty[f"relay_{site_id.lower()}_{orbit_token}_joint_duty"]
+        assert row["quantity"] == "joint Earth/site duty"
+        assert row["result_class"] == "calculated"
+        assert row["value"] == _relay_coverage_value(relay_rows, site_id, orbit_id, "joint_duty")
+    assert "Mare Moscoviense" in qty["relay_mare_moscoviense_halo_n_duty"]["item"]
+    source = MODULE.read_text(encoding="utf-8")
+    assert source.count("relay_orbit.evaluate_study") == 1
+    assert "relay_orbit_v1" not in source
+
+
+def test_relay_checks_pass_and_name_distinct_sources() -> None:
+    checks = {row["quantity_id"]: row for row in _checks()}
+    expected = _relay_check_names()
+    assert expected <= set(checks)
+    assert len(_RELAY_SANITY_NAMES) == 7
+    names = checks["relay_sanity_names"]
+    assert names["value"] == ",".join(_RELAY_SANITY_NAMES)
+    assert names["source_module"] == ",".join(_RELAY_SANITY_NAMES)
+    assert checks["relay_sanity_passed"]["value"] == "7"
+    assert checks["relay_burst_identity_vs_delivery"]["value"] == checks["relay_burst_identity_vs_delivery"]["source_module"]
+    assert int(checks["relay_burst_identity_vs_delivery"]["value"]) > 1
+    assert checks["relay_rate_vs_delivery"]["value"] == "7.936000"
+    assert checks["relay_night_hours_vs_delivery"]["value"] == "354"
+    assert checks["relay_gb_bytes_vs_delivery"]["value"] == "1000000000"
+    assert checks["relay_top3_ids_are_dec003"]["value"] == ",".join(_RELAY_TOP_IDS)
+    for name in expected:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+
+
+def test_relay_burst_match_handles_zero_duty() -> None:
+    rate = delivery_relay.correlator_rate_mbit_s()
+    assert _burst_matches(rate, 0.0, None)
+    assert not _burst_matches(rate, 0.0, 1.0)
+    assert not _burst_matches(rate, 1.5, None)
+    expected = delivery_relay.burst_mbit_s(rate, 0.5)
+    assert _burst_matches(rate, 0.5, expected)
+    assert not _burst_matches(rate, 0.5, None)
+    assert not _burst_matches(rate, 0.5, expected + 1.0)
+    with pytest.raises(ValueError):
+        delivery_relay.burst_mbit_s(rate, 0.0)
+
+
+def test_relay_gb_bytes_mismatch_aborts_without_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(delivery_relay, "GB_BYTES", 1.0e6)
+    out = tmp_path / "blocked"
+    out.mkdir()
+    sentinel = out / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    clear_cache()
+    try:
+        code = main(["--output-dir", str(out)])
+    finally:
+        clear_cache()
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "relay_gb_bytes_vs_delivery" in captured.err
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+    assert list(out.iterdir()) == [sentinel]
+
+
+def test_program_embeds_summary_and_keeps_relay_decision_open() -> None:
+    document = DOC.read_text(encoding="utf-8")
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    assert ledger in document
+    assert "Contact duty for a far-side equatorial site was not found" not in document
+    assert "Far-side equatorial contact duty was not found" not in document
+    assert "relay-orbit-v1.md" in document
+    assert "PR #19" in document
+    assert "No published contact duty" in document or "No published far-side" in document
+    assert "measured contact remain open" in document
+    assert "RF link margin" in document
+    assert "crater-rim" in document.lower() or "Crater-rim" in document
+    assert "DEC-010 is unchanged" in document
+    assert "Issue #13 remains open" in document
+    assert "Issues #4, #6, #8, #10, #11, and #13: open." in document
+    assert "One Starship-class landing, a utility rover, and a high-duty store-and-forward relay" in document
+    assert "The DEC-005 30 m^2 placeholder is unchanged" in document
+    assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
+    assert "peak running-balance buffer" in ledger
+    assert "joint Earth/site duty" in ledger
