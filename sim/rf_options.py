@@ -456,7 +456,7 @@ def _literature(min_theta: float, max_lat: float, max_dlon: float) -> list[str]:
         "20 m is Le Conte's 200 m-scale figure (published). 3 and 12 m are planning estimates. "
         "The tight pair is 2.5 deg and 3 m. The loose pair is 10 deg and 12 m. Both pairs are planning estimates. "
         "The access worst-anchor is the access score at absolute latitude 60 deg "
-        "(FARSIDE section 4.2, published). Setting the access weight to 0 is a diagnostic. "
+        "(FARSIDE section 4.3 (The Lunar Environment), published). Setting the access weight to 0 is a diagnostic. "
         "Saturation angles of 130, 140, and 150 deg are planning estimates with no literature basis.",
         "",
         "Bassett et al. 2020 (arXiv:2003.03468) report RFI about 10 dB above the galaxy and a galaxy "
@@ -480,7 +480,7 @@ def _literature(min_theta: float, max_lat: float, max_dlon: float) -> list[str]:
         "to suppress Earth RFI by -80 dB (published, science traceability matrix). "
         "That requirement is theta 115 deg. It equals FarView's requirement of at least 25 deg from the limb "
         "(published criteria; 90 + 25 = 180 - 65, calculated). "
-        "Section 4.2 separately limits absolute latitude and longitude offset from the anti-Earth meridian "
+        "Section 4.3 (The Lunar Environment) separately limits absolute latitude and longitude offset from the anti-Earth meridian "
         "to 60 deg (published). "
         f"All 13 candidates pass both limits (calculated): the largest absolute latitude is {max_lat:.1f} deg "
         f"and the largest longitude offset from 180 deg is {max_dlon:.1f} deg. "
