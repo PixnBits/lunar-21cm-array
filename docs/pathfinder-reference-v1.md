@@ -1,7 +1,7 @@
 # Pathfinder reference design, v1
 
 - **Date:** 2026-12-29
-- **Status:** DEC-005 proposed
+- **Status:** DEC-005 Accepted (2026-12-29), decision point ([issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4))
 - **Model:** `sim/pathfinder_ref.py` (`python3 -m sim.pathfinder_ref`)
 
 ## 1. Objectives

@@ -6,7 +6,7 @@ The adopted far-side site ranking is [`results/ranking_adopted.md`](results/rank
 
 The lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night-power-trade-v1.md) (DEC-004 accepted, 2026-12-29).
 
-The pathfinder reference design is [`docs/pathfinder-reference-v1.md`](docs/pathfinder-reference-v1.md) (DEC-005, proposed, 2026-12-29). It compares 16-, 32-, and 64-element layouts and proposes P32, a 24-element wired core on a 6 by 4 grid at 17 m plus 8 wireless halo elements (planning estimates), as the Phase-1 reference. Dark Ages power-spectrum detection is out of scope. Regenerate the tables with `python3 -m sim.pathfinder_ref`.
+The pathfinder reference design is [`docs/pathfinder-reference-v1.md`](docs/pathfinder-reference-v1.md) (DEC-005 Accepted (2026-12-29), decision point). It compares 16-, 32-, and 64-element layouts and adopts P32, a 24-element wired core on a 6 by 4 grid at 17 m plus 8 wireless halo elements (planning estimates), as the Phase-1 reference. P16 and P64 remain computable alternatives, recorded in [issue #4](https://github.com/PixnBits/lunar-21cm-array/issues/4). Dark Ages power-spectrum detection is out of scope. Regenerate the tables with `python3 -m sim.pathfinder_ref`.
 
 ## Adopted ranking (DEC-003)
 
