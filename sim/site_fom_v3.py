@@ -1,23 +1,31 @@
 """Proposed site FoM v3 (DEC-012). Not an accepted ranking.
 
 The accepted ranking remains DEC-003 (`sim.adopted_ranking`). This module
-replaces the latitude-only access proxy with a terrain score on a 100 m
-disk of SLDEM2015 at 512 px/deg, and it reports a magnetic sample from the
-public JAXA/PDS grid MA_GDOP_001. Latitude is not an input to the new
-access score. The latitude proxy stays computable and reproduces DEC-003.
+replaces the latitude-only access proxy with a terrain score on a 500 m
+disk of SLDEM2015 at 512 px/deg. The headline disk is the best 500 m patch
+on a lattice inside a 5 km search. The disk centred on the published
+coordinate is kept for comparison. A magnetic sample from the public
+JAXA/PDS grid MA_GDOP_001 is reported and is not scored at the baseline.
+
+Removing the latitude proxy is a change in its own right. The proxy stays
+computable and reproduces DEC-003. A blend that keeps the proxy beside the
+terrain score is in the sensitivity table.
 
 The default command reads the derived tables and does not use the network.
 `--rebuild` reads `data/raw/` and range-fetches any missing SLDEM2015
 windows. It refuses to invent an elevation or a field value.
 
 Threshold labels:
-- Disk radius 100 m: assumption. Not a published Starship ellipse.
-- Slope limit 15 deg: planning estimate (Le Conte et al. 2023,
-  arXiv:2307.11616, rover incline). Not a Starship landing specification.
+- Disk radius 500 m: assumption. Not a published Starship ellipse.
+- Search radius 5 km and lattice spacing 500 m: assumptions. The search
+  plus the disk stays inside the existing 7 km array-site window.
+- Headline slope limit 5 deg: assumption. 10 deg is an assumption used
+  only in the sweep. 15 deg is a planning estimate (Le Conte et al. 2023,
+  arXiv:2307.11616, rover incline), not a Starship landing specification.
 - Roughness limit 20 m: planning estimate (same paper, low roughness
-  below 20 m on a 200 m scale). The disk diameter is 200 m. The pixels
-  are about 59 m, so the scale is not the same.
+  below 20 m on a 200 m scale). The scored disk diameter is 1000 m.
 - Equal weight on the three access components: assumption.
+- Blend 0.5 latitude proxy + 0.5 terrain access: assumption.
 - Magnetic anchor: grid-maximum total intensity, calculated, not a
   hazard threshold. Baseline magnetic weight is 0.
 """
@@ -117,10 +125,17 @@ CHANGE4_LABEL_SHA256 = (
 )
 
 # Access definition. See the module docstring for the labels.
-ELLIPSE_RADIUS_M = 100.0  # assumption
-DIAGNOSTIC_RADIUS_M = 500.0  # calculated comparison only; not in the FoM
-SLOPE_LIMIT_DEG = 15.0  # planning estimate; not a Starship specification
+DISK_RADIUS_M = 500.0  # assumption; scored disk
+SEARCH_RADIUS_M = 5000.0  # assumption
+LATTICE_SPACING_M = 500.0  # assumption
+COVER_RADIUS_M = SEARCH_RADIUS_M + DISK_RADIUS_M  # calculated
+HEADLINE_SLOPE_LIMIT_DEG = 5.0  # assumption; the discriminating component
+SLOPE_LIMITS_DEG: tuple[float, ...] = (5.0, 10.0, 15.0)
+# 5 deg and 10 deg are assumptions. 15 deg is the Le Conte planning estimate.
+LE_CONTE_SLOPE_LIMIT_DEG = 15.0
 ROUGHNESS_LIMIT_M = 20.0  # planning estimate
+BLEND_LATITUDE_WEIGHT = 0.5  # assumption
+BLEND_TERRAIN_WEIGHT = 0.5  # assumption
 MIN_DISK_PIXELS = 3
 RETRIEVAL_DATE = "2026-12-31"
 
@@ -129,23 +144,43 @@ RETRIEVAL_DATE = "2026-12-31"
 _ACCESS_KNOTS: tuple[float, ...] = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5)
 _MAG_KNOTS: tuple[float, ...] = (0.0, 0.05, 0.1, 0.15, 0.2)
 
+def _patch_field_names(prefix: str, *, with_scores: bool) -> tuple[str, ...]:
+    names = (
+        f"{prefix}_offset_m",
+        f"{prefix}_bearing_deg",
+        f"{prefix}_east_m",
+        f"{prefix}_north_m",
+        f"{prefix}_pixel_count",
+        f"{prefix}_mean_slope_deg",
+        f"{prefix}_roughness_m",
+        f"{prefix}_frac_le_5",
+        f"{prefix}_frac_le_10",
+        f"{prefix}_frac_le_15",
+        f"{prefix}_access_5",
+        f"{prefix}_access_10",
+        f"{prefix}_access_15",
+    )
+    if with_scores:
+        names = names + (
+            f"{prefix}_slope_score",
+            f"{prefix}_frac_score",
+            f"{prefix}_rough_score",
+        )
+    return names
+
+
 ACCESS_COLUMNS: tuple[str, ...] = (
     "site_id",
-    "ellipse_radius_m",
-    "ellipse_pixel_count",
-    "ellipse_mean_slope_deg",
-    "ellipse_frac_le_limit",
-    "ellipse_roughness_m",
-    "ellipse_slope_score",
-    "ellipse_frac_score",
-    "ellipse_rough_score",
-    "terrain_access_score",
-    "diag500_pixel_count",
-    "diag500_mean_slope_deg",
-    "diag500_frac_le_limit",
-    "diag500_roughness_m",
+    "disk_radius_m",
+    "search_radius_m",
+    "lattice_spacing_m",
     "slope_baseline_ns_m",
     "slope_baseline_ew_m",
+    *_patch_field_names("centred", with_scores=True),
+    *_patch_field_names("best5", with_scores=True),
+    *_patch_field_names("best10", with_scores=False),
+    *_patch_field_names("best15", with_scores=False),
+    "terrain_access_score",
     "tile_id",
     "row_start",
     "row_end",
@@ -172,23 +207,38 @@ RESULT_COLUMNS: tuple[str, ...] = (
     "old_rank",
     "old_fom",
     "delta_rank",
+    "centred_rank",
+    "centred_fom",
+    "centred_delta_rank",
+    "blend_rank",
+    "blend_fom",
     "lat_deg",
     "lon_deg",
     "theta_deg",
     "mean_slope_deg",
     "roughness_m",
     "starship_access_score",
-    "ellipse_pixel_count",
-    "ellipse_mean_slope_deg",
-    "ellipse_frac_le_limit",
-    "ellipse_roughness_m",
     "terrain_access_score",
+    "centred_access_score",
+    "blend_access_score",
+    "best_offset_m",
+    "best_bearing_deg",
+    "best_east_m",
+    "best_north_m",
+    "centred_frac_le_5",
+    "centred_frac_le_10",
+    "centred_frac_le_15",
+    "best_frac_le_5",
+    "best_frac_le_10",
+    "best_frac_le_15",
     "magnetic_flag",
     "b_nt",
     "magnetic_score",
 )
 
 SENSITIVITY_COLUMNS: tuple[str, ...] = (
+    "access_kind",
+    "slope_limit_deg",
     "access_weight",
     "magnetic_weight",
     "slope_weight",
@@ -257,12 +307,46 @@ class TileGeometry:
 class DiskMetrics:
     pixel_count: int
     mean_slope_deg: float
-    frac_le_limit: float
     roughness_m: float
+    frac_le_5: float
+    frac_le_10: float
+    frac_le_15: float
+    frac_le_limit: float
     slope_score: float
     frac_score: float
     rough_score: float
     access_score: float
+
+
+@dataclass(frozen=True)
+class PatchScore:
+    """One 500 m disk. Access values are rounded to 6 decimals."""
+
+    offset_m: float
+    bearing_deg: float
+    east_m: float
+    north_m: float
+    pixel_count: int
+    mean_slope_deg: float
+    roughness_m: float
+    frac_le_5: float
+    frac_le_10: float
+    frac_le_15: float
+    access_5: float
+    access_10: float
+    access_15: float
+    slope_score_5: float
+    frac_score_5: float
+    rough_score_5: float
+
+    def access_at(self, slope_limit_deg: float) -> float:
+        if math.isclose(slope_limit_deg, 5.0, abs_tol=1e-9):
+            return self.access_5
+        if math.isclose(slope_limit_deg, 10.0, abs_tol=1e-9):
+            return self.access_10
+        if math.isclose(slope_limit_deg, 15.0, abs_tol=1e-9):
+            return self.access_15
+        raise SiteFomV3Error(f"no stored access at {slope_limit_deg} deg")
 
 
 @dataclass(frozen=True)
@@ -287,10 +371,10 @@ class SiteRecord:
     site: Site
     theta_deg: float
     kept: bool
-    ellipse_pixel_count: int
-    ellipse_mean_slope_deg: float
-    ellipse_frac_le_limit: float
-    ellipse_roughness_m: float
+    centred: PatchScore
+    best5: PatchScore
+    best10: PatchScore
+    best15: PatchScore
     terrain_access_score: float
     magnetic_flag: str
     b_nt: float
@@ -298,6 +382,13 @@ class SiteRecord:
     nearest_lat_deg: float
     nearest_lon_deg: float
     b_sigma_nt: float
+
+    def blend_access_score(self) -> float:
+        """0.5 * latitude proxy + 0.5 * best-patch terrain access (assumption)."""
+        return (
+            BLEND_LATITUDE_WEIGHT * self.site.starship_access_score
+            + BLEND_TERRAIN_WEIGHT * self.terrain_access_score
+        )
 
 
 @dataclass(frozen=True)
@@ -323,8 +414,11 @@ class Stability:
 @dataclass(frozen=True)
 class ScenarioResult:
     weights: ScenarioWeights
+    access_kind: str
+    slope_limit_deg: float | None
     spearman_vs_baseline: float
     order: tuple[str, ...]
+    is_baseline: bool
 
 
 @dataclass(frozen=True)
@@ -332,10 +426,19 @@ class Study:
     records: tuple[SiteRecord, ...]
     baseline: tuple[Ranked, ...]
     latitude_proxy: tuple[Ranked, ...]
+    centred: tuple[Ranked, ...]
+    blend: tuple[Ranked, ...]
+    best10: tuple[Ranked, ...]
+    best15: tuple[Ranked, ...]
     scenarios: tuple[ScenarioResult, ...]
     stability: tuple[Stability, ...]
     f_max_nt: float
     spearman_vs_latitude: float
+    spearman_best_vs_centred: float
+    spearman_blend_vs_latitude: float
+    spearman_blend_vs_best: float
+    spearman_best10_vs_best: float
+    spearman_best15_vs_best: float
     pearson_access_vs_latitude: float
     pearson_access_vs_slope: float
     pearson_slope_vs_roughness: float
@@ -499,26 +602,40 @@ def sensitivity_grid() -> tuple[ScenarioWeights, ...]:
     return tuple(grid)
 
 
-def component_scores(mean_slope_deg: float, frac_le_limit: float, roughness_m: float) -> tuple[float, float, float, float]:
+def component_scores(
+    mean_slope_deg: float,
+    frac_le_limit: float,
+    roughness_m: float,
+    slope_limit_deg: float = HEADLINE_SLOPE_LIMIT_DEG,
+) -> tuple[float, float, float, float]:
     """Return slope score, fraction score, roughness score, and their mean.
 
     The three components have equal weight (assumption). The returned access
-    score is the mean of the three full-precision components.
+    score is the mean of the three full-precision components. The default
+    slope limit is the headline assumption. Pass 15 for the Le Conte planning
+    estimate.
     """
+    if slope_limit_deg <= 0.0:
+        raise SiteFomV3Error("slope limit must be positive")
     if not 0.0 <= frac_le_limit <= 1.0:
         raise SiteFomV3Error("fraction of slopes under the limit must be in [0, 1]")
     if mean_slope_deg < 0.0 or roughness_m < 0.0:
         raise SiteFomV3Error("mean slope and roughness must be >= 0")
-    slope_score = clamp01((SLOPE_LIMIT_DEG - mean_slope_deg) / SLOPE_LIMIT_DEG)
+    slope_score = clamp01((slope_limit_deg - mean_slope_deg) / slope_limit_deg)
     rough_score = clamp01((ROUGHNESS_LIMIT_M - roughness_m) / ROUGHNESS_LIMIT_M)
     access = (slope_score + frac_le_limit + rough_score) / 3.0
     return slope_score, frac_le_limit, rough_score, access
 
 
-def rounded_access(mean_slope_deg: float, frac_le_limit: float, roughness_m: float) -> tuple[float, float, float, float]:
+def rounded_access(
+    mean_slope_deg: float,
+    frac_le_limit: float,
+    roughness_m: float,
+    slope_limit_deg: float = HEADLINE_SLOPE_LIMIT_DEG,
+) -> tuple[float, float, float, float]:
     """Round each component to 6 decimals, then round their mean to 6 decimals."""
     slope_score, frac_score, rough_score, _full = component_scores(
-        mean_slope_deg, frac_le_limit, roughness_m
+        mean_slope_deg, frac_le_limit, roughness_m, slope_limit_deg
     )
     slope_r = _round_float(slope_score, 6)
     frac_r = _round_float(frac_score, 6)
@@ -631,6 +748,7 @@ def disk_metrics(
     lon0_deg: float,
     radius_m: float,
     elev_m: Mapping[tuple[int, int], float],
+    slope_limit_deg: float = HEADLINE_SLOPE_LIMIT_DEG,
 ) -> DiskMetrics:
     pixels = pixels_in_disk(geo, lat0_deg, lon0_deg, radius_m)
     slopes: list[float] = []
@@ -641,20 +759,136 @@ def disk_metrics(
             raise SiteFomV3Error(f"elevation at row {row} col {col} was not loaded")
         slopes.append(slope_deg_at(row, col, elev_m, lat, radius_m=geo.radius_m, ppd=geo.ppd))
         samples.append((east, north, elev_m[(row, col)]))
-    mean_slope = sum(slopes) / len(slopes)
-    frac = sum(1.0 for slope in slopes if slope <= SLOPE_LIMIT_DEG) / len(slopes)
+    count = len(slopes)
+    mean_slope = sum(slopes) / count
+    frac5 = sum(1.0 for slope in slopes if slope <= 5.0) / count
+    frac10 = sum(1.0 for slope in slopes if slope <= 10.0) / count
+    frac15 = sum(1.0 for slope in slopes if slope <= LE_CONTE_SLOPE_LIMIT_DEG) / count
+    frac = sum(1.0 for slope in slopes if slope <= slope_limit_deg) / count
     roughness = plane_rms_m(samples)
-    slope_score, frac_score, rough_score, access = component_scores(mean_slope, frac, roughness)
+    slope_score, frac_score, rough_score, access = component_scores(
+        mean_slope, frac, roughness, slope_limit_deg
+    )
     return DiskMetrics(
-        pixel_count=len(pixels),
+        pixel_count=count,
         mean_slope_deg=mean_slope,
-        frac_le_limit=frac,
         roughness_m=roughness,
+        frac_le_5=frac5,
+        frac_le_10=frac10,
+        frac_le_15=frac15,
+        frac_le_limit=frac,
         slope_score=slope_score,
         frac_score=frac_score,
         rough_score=rough_score,
         access_score=access,
     )
+
+
+def bearing_deg(east_m: float, north_m: float) -> float:
+    """Degrees clockwise from north. The published coordinate has bearing 0."""
+    if east_m == 0.0 and north_m == 0.0:
+        return 0.0
+    return math.degrees(math.atan2(east_m, north_m)) % 360.0
+
+
+def lattice_offsets(search_radius_m: float, spacing_m: float) -> tuple[tuple[float, float], ...]:
+    """Square lattice in local east, north. The origin is first.
+
+    A center is kept when its offset is at most the search radius. Order is
+    the tie break: smaller offset, then smaller bearing, then smaller east,
+    then smaller north.
+    """
+    if spacing_m <= 0.0 or search_radius_m < 0.0:
+        raise SiteFomV3Error("lattice spacing must be positive and the search radius must be >= 0")
+    steps = int(math.floor(search_radius_m / spacing_m + 1e-9))
+    limit_sq = search_radius_m * search_radius_m
+    found: list[tuple[float, float]] = []
+    for east_i in range(-steps, steps + 1):
+        for north_i in range(-steps, steps + 1):
+            east = east_i * spacing_m
+            north = north_i * spacing_m
+            if east * east + north * north <= limit_sq + 1e-6:
+                found.append((east, north))
+    found.sort(key=lambda en: (math.hypot(en[0], en[1]), bearing_deg(en[0], en[1]), en[0], en[1]))
+    if not found or found[0] != (0.0, 0.0):
+        raise SiteFomV3Error("the published coordinate is not on the patch lattice")
+    return tuple(found)
+
+
+def offset_latlon(
+    lat0_deg: float,
+    lon0_deg: float,
+    east_m: float,
+    north_m: float,
+    radius_m: float,
+) -> tuple[float, float]:
+    """Inverse of local_en_m for an offset measured at lat0."""
+    cos_lat = math.cos(math.radians(lat0_deg))
+    if cos_lat <= 1e-12:
+        raise SiteFomV3Error("patch offset is undefined at the pole")
+    lat = lat0_deg + math.degrees(north_m / radius_m)
+    lon = lon0_deg + math.degrees(east_m / (radius_m * cos_lat))
+    return lat, lon
+
+
+def patch_score_from_metrics(east_m: float, north_m: float, metrics: DiskMetrics) -> PatchScore:
+    access5 = rounded_access(metrics.mean_slope_deg, metrics.frac_le_5, metrics.roughness_m, 5.0)
+    access10 = rounded_access(metrics.mean_slope_deg, metrics.frac_le_10, metrics.roughness_m, 10.0)
+    access15 = rounded_access(
+        metrics.mean_slope_deg, metrics.frac_le_15, metrics.roughness_m, LE_CONTE_SLOPE_LIMIT_DEG
+    )
+    return PatchScore(
+        offset_m=math.hypot(east_m, north_m),
+        bearing_deg=bearing_deg(east_m, north_m),
+        east_m=east_m,
+        north_m=north_m,
+        pixel_count=metrics.pixel_count,
+        mean_slope_deg=metrics.mean_slope_deg,
+        roughness_m=metrics.roughness_m,
+        frac_le_5=metrics.frac_le_5,
+        frac_le_10=metrics.frac_le_10,
+        frac_le_15=metrics.frac_le_15,
+        access_5=access5[3],
+        access_10=access10[3],
+        access_15=access15[3],
+        slope_score_5=access5[0],
+        frac_score_5=access5[1],
+        rough_score_5=access5[2],
+    )
+
+
+def search_patches(
+    geo: TileGeometry,
+    lat0_deg: float,
+    lon0_deg: float,
+    elev_m: Mapping[tuple[int, int], float],
+    *,
+    disk_radius_m: float = DISK_RADIUS_M,
+    search_radius_m: float = SEARCH_RADIUS_M,
+    spacing_m: float = LATTICE_SPACING_M,
+) -> dict[float, PatchScore]:
+    """Best disk at each slope limit. The published coordinate is a candidate.
+
+    Ties break by the lattice order in lattice_offsets. The slope limit
+    changes which patch wins. Fractions at 5, 10, and 15 deg are stored on
+    every returned patch.
+    """
+    patches: list[PatchScore] = []
+    for east, north in lattice_offsets(search_radius_m, spacing_m):
+        lat, lon = offset_latlon(lat0_deg, lon0_deg, east, north, geo.radius_m)
+        metrics = disk_metrics(geo, lat, lon, disk_radius_m, elev_m, HEADLINE_SLOPE_LIMIT_DEG)
+        patches.append(patch_score_from_metrics(east, north, metrics))
+    winners: dict[float, PatchScore] = {}
+    for limit in SLOPE_LIMITS_DEG:
+        winner = patches[0]
+        best_access = winner.access_at(limit)
+        for patch in patches[1:]:
+            access = patch.access_at(limit)
+            if access > best_access:
+                winner = patch
+                best_access = access
+        winners[limit] = winner
+    return winners
 
 
 def window_bounds(
@@ -726,6 +960,18 @@ def rank_records(
             access = rec.terrain_access_score
         elif access_attr == "latitude":
             access = rec.site.starship_access_score
+        elif access_attr == "centred":
+            access = rec.centred.access_5
+        elif access_attr == "centred10":
+            access = rec.centred.access_10
+        elif access_attr == "centred15":
+            access = rec.centred.access_15
+        elif access_attr == "best10":
+            access = rec.best10.access_10
+        elif access_attr == "best15":
+            access = rec.best15.access_15
+        elif access_attr == "blend":
+            access = rec.blend_access_score()
         else:
             raise SiteFomV3Error(f"unknown access kind {access_attr}")
         fom = fom_value(
@@ -757,6 +1003,38 @@ def spearman_ranks(left: Sequence[Ranked], right: Sequence[Ranked]) -> float:
     return pearson_correlation(xs, ys)
 
 
+def _patch_from_row(row: Mapping[str, str], prefix: str, *, with_scores: bool) -> PatchScore:
+    def num(name: str) -> float:
+        return float(row[f"{prefix}_{name}"])
+
+    if with_scores:
+        slope_score = num("slope_score")
+        frac_score = num("frac_score")
+        rough_score = num("rough_score")
+    else:
+        slope_score = float("nan")
+        frac_score = float("nan")
+        rough_score = float("nan")
+    return PatchScore(
+        offset_m=num("offset_m"),
+        bearing_deg=num("bearing_deg"),
+        east_m=num("east_m"),
+        north_m=num("north_m"),
+        pixel_count=int(row[f"{prefix}_pixel_count"]),
+        mean_slope_deg=num("mean_slope_deg"),
+        roughness_m=num("roughness_m"),
+        frac_le_5=num("frac_le_5"),
+        frac_le_10=num("frac_le_10"),
+        frac_le_15=num("frac_le_15"),
+        access_5=num("access_5"),
+        access_10=num("access_10"),
+        access_15=num("access_15"),
+        slope_score_5=slope_score,
+        frac_score_5=frac_score,
+        rough_score_5=rough_score,
+    )
+
+
 def _records_from_rows(
     sites: Sequence[Site],
     access_rows: Mapping[str, Mapping[str, str]],
@@ -780,10 +1058,10 @@ def _records_from_rows(
                 site=site,
                 theta_deg=theta,
                 kept=screen_keeps(theta),
-                ellipse_pixel_count=int(access["ellipse_pixel_count"]),
-                ellipse_mean_slope_deg=float(access["ellipse_mean_slope_deg"]),
-                ellipse_frac_le_limit=float(access["ellipse_frac_le_limit"]),
-                ellipse_roughness_m=float(access["ellipse_roughness_m"]),
+                centred=_patch_from_row(access, "centred", with_scores=True),
+                best5=_patch_from_row(access, "best5", with_scores=True),
+                best10=_patch_from_row(access, "best10", with_scores=False),
+                best15=_patch_from_row(access, "best15", with_scores=False),
                 terrain_access_score=float(access["terrain_access_score"]),
                 magnetic_flag=flags[site.site_id]["magnetic_flag"],
                 b_nt=float(mag["b_nt"]),
@@ -796,25 +1074,78 @@ def _records_from_rows(
     return tuple(records)
 
 
+def _scenario(
+    records: Sequence[SiteRecord],
+    weights: ScenarioWeights,
+    baseline: Sequence[Ranked],
+    *,
+    access_attr: str,
+    access_kind: str,
+    slope_limit_deg: float | None,
+    is_baseline: bool,
+    f_max_nt: float,
+) -> ScenarioResult:
+    order = rank_records(records, weights, access_attr=access_attr, f_max_nt=f_max_nt)
+    return ScenarioResult(
+        weights=weights,
+        access_kind=access_kind,
+        slope_limit_deg=slope_limit_deg,
+        spearman_vs_baseline=spearman_ranks(order, baseline),
+        order=tuple(item.site_id for item in order),
+        is_baseline=is_baseline,
+    )
+
+
 def build_study(records: Sequence[SiteRecord], *, f_max_nt: float = MAG_F_MAX_NT) -> Study:
     if abs(f_max_nt - MAG_F_MAX_NT) > 1e-9:
         raise SiteFomV3Error(f"magnetic anchor is {f_max_nt}; expected {MAG_F_MAX_NT}")
     base = baseline_weight_values()
     baseline = rank_records(records, base, access_attr="terrain", f_max_nt=f_max_nt)
     latitude = rank_records(records, base, access_attr="latitude", f_max_nt=f_max_nt)
+    centred = rank_records(records, base, access_attr="centred", f_max_nt=f_max_nt)
+    blend = rank_records(records, base, access_attr="blend", f_max_nt=f_max_nt)
+    best10 = rank_records(records, base, access_attr="best10", f_max_nt=f_max_nt)
+    best15 = rank_records(records, base, access_attr="best15", f_max_nt=f_max_nt)
     scenarios: list[ScenarioResult] = []
     rank_hits: dict[str, list[int]] = {item.site_id: [] for item in baseline}
     for weights in sensitivity_grid():
-        order = rank_records(records, weights, access_attr="terrain", f_max_nt=f_max_nt)
+        scenario = _scenario(
+            records,
+            weights,
+            baseline,
+            access_attr="terrain",
+            access_kind="terrain",
+            slope_limit_deg=HEADLINE_SLOPE_LIMIT_DEG,
+            is_baseline=weights.is_baseline,
+            f_max_nt=f_max_nt,
+        )
+        scenarios.append(scenario)
+        for index, site_id in enumerate(scenario.order, start=1):
+            rank_hits[site_id].append(index)
+    # The weight grid above is the stability sample. The rows below are the
+    # threshold sweep, the centred comparison, the latitude-retained blend,
+    # and the latitude-only decomposition. They do not enter rank1_count.
+    for access_attr, kind, limit in (
+        ("best10", "terrain", 10.0),
+        ("best15", "terrain", LE_CONTE_SLOPE_LIMIT_DEG),
+        ("centred", "centred", HEADLINE_SLOPE_LIMIT_DEG),
+        ("centred10", "centred", 10.0),
+        ("centred15", "centred", LE_CONTE_SLOPE_LIMIT_DEG),
+        ("blend", "blend", HEADLINE_SLOPE_LIMIT_DEG),
+        ("latitude", "latitude", None),
+    ):
         scenarios.append(
-            ScenarioResult(
-                weights=weights,
-                spearman_vs_baseline=spearman_ranks(order, baseline),
-                order=tuple(item.site_id for item in order),
+            _scenario(
+                records,
+                base,
+                baseline,
+                access_attr=access_attr,
+                access_kind=kind,
+                slope_limit_deg=limit,
+                is_baseline=False,
+                f_max_nt=f_max_nt,
             )
         )
-        for item in order:
-            rank_hits[item.site_id].append(item.rank)
     base_rank = {item.site_id: item for item in baseline}
     lat_rank = {item.site_id: item for item in latitude}
     stability: list[Stability] = []
@@ -850,10 +1181,19 @@ def build_study(records: Sequence[SiteRecord], *, f_max_nt: float = MAG_F_MAX_NT
         records=tuple(records),
         baseline=baseline,
         latitude_proxy=latitude,
+        centred=centred,
+        blend=blend,
+        best10=best10,
+        best15=best15,
         scenarios=tuple(scenarios),
         stability=tuple(stability),
         f_max_nt=f_max_nt,
         spearman_vs_latitude=spearman_ranks(baseline, latitude),
+        spearman_best_vs_centred=spearman_ranks(baseline, centred),
+        spearman_blend_vs_latitude=spearman_ranks(blend, latitude),
+        spearman_blend_vs_best=spearman_ranks(blend, baseline),
+        spearman_best10_vs_best=spearman_ranks(best10, baseline),
+        spearman_best15_vs_best=spearman_ranks(best15, baseline),
         pearson_access_vs_latitude=pearson_lat,
         pearson_access_vs_slope=pearson_slope,
         pearson_slope_vs_roughness=pearson_sr,
@@ -887,10 +1227,14 @@ def _md_table(columns: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
 def result_rows(study: Study) -> list[dict[str, str]]:
     by_id = {rec.site.site_id: rec for rec in study.records}
     old = {item.site_id: item for item in study.latitude_proxy}
+    centred = {item.site_id: item for item in study.centred}
+    blend = {item.site_id: item for item in study.blend}
     rows: list[dict[str, str]] = []
     for item in study.baseline:
         rec = by_id[item.site_id]
         previous = old[item.site_id]
+        centred_item = centred[item.site_id]
+        blend_item = blend[item.site_id]
         mag = _round_float(magnetic_score(rec.b_nt, study.f_max_nt), 6)
         rows.append(
             {
@@ -900,17 +1244,30 @@ def result_rows(study: Study) -> list[dict[str, str]]:
                 "old_rank": str(previous.rank),
                 "old_fom": _fmt(previous.fom, 6),
                 "delta_rank": str(item.rank - previous.rank),
+                "centred_rank": str(centred_item.rank),
+                "centred_fom": _fmt(centred_item.fom, 6),
+                "centred_delta_rank": str(centred_item.rank - previous.rank),
+                "blend_rank": str(blend_item.rank),
+                "blend_fom": _fmt(blend_item.fom, 6),
                 "lat_deg": _fmt_g(rec.site.lat_deg),
                 "lon_deg": _fmt_g(rec.site.lon_deg),
                 "theta_deg": _fmt(rec.theta_deg, 6),
                 "mean_slope_deg": _fmt(rec.site.mean_slope_deg, 4),
                 "roughness_m": _fmt(rec.site.roughness_m, 4),
                 "starship_access_score": _fmt(rec.site.starship_access_score, 4),
-                "ellipse_pixel_count": str(rec.ellipse_pixel_count),
-                "ellipse_mean_slope_deg": _fmt(rec.ellipse_mean_slope_deg, 6),
-                "ellipse_frac_le_limit": _fmt(rec.ellipse_frac_le_limit, 6),
-                "ellipse_roughness_m": _fmt(rec.ellipse_roughness_m, 6),
                 "terrain_access_score": _fmt(rec.terrain_access_score, 6),
+                "centred_access_score": _fmt(rec.centred.access_5, 6),
+                "blend_access_score": _fmt(rec.blend_access_score(), 6),
+                "best_offset_m": _fmt(rec.best5.offset_m, 2),
+                "best_bearing_deg": _fmt(rec.best5.bearing_deg, 2),
+                "best_east_m": _fmt(rec.best5.east_m, 2),
+                "best_north_m": _fmt(rec.best5.north_m, 2),
+                "centred_frac_le_5": _fmt(rec.centred.frac_le_5, 6),
+                "centred_frac_le_10": _fmt(rec.centred.frac_le_10, 6),
+                "centred_frac_le_15": _fmt(rec.centred.frac_le_15, 6),
+                "best_frac_le_5": _fmt(rec.best5.frac_le_5, 6),
+                "best_frac_le_10": _fmt(rec.best5.frac_le_10, 6),
+                "best_frac_le_15": _fmt(rec.best5.frac_le_15, 6),
                 "magnetic_flag": rec.magnetic_flag,
                 "b_nt": _fmt(rec.b_nt, 4),
                 "magnetic_score": _fmt(mag, 6),
@@ -924,13 +1281,16 @@ def sensitivity_rows(study: Study) -> list[dict[str, str]]:
     for scenario in study.scenarios:
         weights = scenario.weights
         order = scenario.order
+        limit = "" if scenario.slope_limit_deg is None else _fmt(scenario.slope_limit_deg, 1)
         rows.append(
             {
+                "access_kind": scenario.access_kind,
+                "slope_limit_deg": limit,
                 "access_weight": _fmt(weights.access, 6),
                 "magnetic_weight": _fmt(weights.magnetic, 6),
                 "slope_weight": _fmt(weights.slope, 6),
                 "roughness_weight": _fmt(weights.roughness, 6),
-                "is_baseline": "1" if weights.is_baseline else "0",
+                "is_baseline": "1" if scenario.is_baseline else "0",
                 "spearman_vs_baseline": _fmt(scenario.spearman_vs_baseline, 6),
                 "rank1": order[0],
                 "rank2": order[1],
@@ -964,10 +1324,49 @@ def _weights_sentence(weights: ScenarioWeights) -> str:
     )
 
 
+def population_spread(values: Sequence[float]) -> tuple[float, float, float, float]:
+    """Return min, max, range, and population standard deviation."""
+    count = len(values)
+    if count == 0:
+        raise SiteFomV3Error("a spread needs at least one value")
+    low = min(values)
+    high = max(values)
+    mean = sum(values) / count
+    variance = sum((value - mean) ** 2 for value in values) / count
+    return low, high, high - low, math.sqrt(variance)
+
+
+def _spread_clause(label: str, values: Sequence[float]) -> str:
+    low, high, span, std = population_spread(values)
+    return (
+        f"{label} is {low:.6f} to {high:.6f}, range {span:.6f}, "
+        f"population standard deviation {std:.6f} (N={len(values)}, calculated)"
+    )
+
+
+def _rank_change_text(reference: Sequence[Ranked], other: Sequence[Ranked]) -> str:
+    ref = {item.site_id: item.rank for item in reference}
+    changes: list[str] = []
+    for item in other:
+        delta = item.rank - ref[item.site_id]
+        if delta:
+            changes.append(f"{item.site_id} {delta:+d}")
+    return ", ".join(changes) if changes else "none"
+
+
+def _frac_clause(label: str, values: Sequence[float]) -> str:
+    if values and all(abs(value - 1.0) <= 1e-9 for value in values):
+        return f"{label} is 1 at every site (calculated)"
+    low = min(values)
+    high = max(values)
+    return f"{label} is {low:.6f} to {high:.6f} (calculated)"
+
+
 def render_results_md(study: Study) -> str:
     weights = baseline_weight_values()
     screened = [rec.site.site_id for rec in study.records if not rec.kept]
     screened_text = "none" if not screened else ", ".join(screened)
+    kept = [rec for rec in study.records if rec.kept]
     preamble = (
         "# Proposed site ranking (v3, DEC-012)\n"
         "\n"
@@ -975,28 +1374,42 @@ def render_results_md(study: Study) -> str:
         "A site is kept when theta + 1e-6 deg >= 115 (calculated). "
         "Slope and roughness are the 7 km SLDEM2015 values in "
         "`data/candidate_sites_v1.csv` (calculated). "
-        "The access score is the 100 m terrain score (assumption for the radius; "
-        "planning estimates for the 15 deg and 20 m limits). "
-        "Latitude is not in that score. "
+        "The headline access score is the best 500 m patch inside a 5 km search "
+        "(both radii are assumptions; the slope limit is 5 deg, also an assumption). "
+        "`centred_fom` uses the 500 m disk on the published coordinate and the same weights. "
+        "`old_fom` keeps the latitude proxy and changes nothing else. "
+        "Removing that proxy is a separate change from introducing terrain. "
         f"Weights are {_weights_sentence(weights)} (calculated). "
         "The magnetic sample is reported and has weight 0 in this table. "
         f"Screened out: {screened_text}.\n"
         "\n"
-        "`new_fom` and `old_fom` are calculated. `old_fom` uses the latitude proxy "
-        "and the same weights. `delta_rank` is new rank minus old rank (calculated). "
+        "`new_fom`, `centred_fom`, `blend_fom`, and `old_fom` are calculated. "
+        "`delta_rank` is the best-patch rank minus the latitude-proxy rank. "
+        "`centred_delta_rank` is the centred rank minus the latitude-proxy rank. "
+        "`blend_fom` uses access = 0.5 * latitude proxy + 0.5 * best-patch terrain access "
+        "(the 0.5 split is an assumption). "
         "`b_nt` is the bilinear total intensity at 30 km (calculated from the JAXA grid). "
         "`magnetic_score` is clamp((24.42 - b_nt) / 24.42, 0, 1) (calculated) and is not "
         "in `new_fom`.\n"
+        "\n"
+        f"{_spread_clause('Best-patch terrain access', [rec.terrain_access_score for rec in kept])}. "
+        f"{_spread_clause('Centred terrain access', [rec.centred.access_5 for rec in kept])}.\n"
         "\n"
     )
     table = _md_table(RESULT_COLUMNS, [[row[col] for col in RESULT_COLUMNS] for row in result_rows(study)])
     tail = (
         "\n\n"
-        f"Spearman correlation of this ranking with the latitude-proxy ranking is "
+        f"Spearman correlation of the best-patch ranking with the latitude-proxy ranking is "
         f"{study.spearman_vs_latitude:.6f} (calculated). "
-        f"Pearson correlation of the terrain access score with the latitude proxy is "
+        f"Spearman correlation of the best-patch ranking with the centred ranking is "
+        f"{study.spearman_best_vs_centred:.6f} (calculated). "
+        f"Spearman correlation of the blend ranking with the latitude-proxy ranking is "
+        f"{study.spearman_blend_vs_latitude:.6f} (calculated). "
+        f"Spearman correlation of the blend ranking with the best-patch ranking is "
+        f"{study.spearman_blend_vs_best:.6f} (calculated). "
+        f"Pearson correlation of the best-patch terrain access score with the latitude proxy is "
         f"{study.pearson_access_vs_latitude:.6f} (calculated). "
-        f"Pearson correlation of the terrain access score with the 7 km mean slope is "
+        f"Pearson correlation of that access score with the 7 km mean slope is "
         f"{study.pearson_access_vs_slope:.6f} (calculated).\n"
     )
     return preamble + table + tail
@@ -1011,16 +1424,14 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
     b_max = max(b_values)
     cyclotron_max = _cyclotron_hz(MAG_F_MAX_NT)
     cyclotron_site = _cyclotron_hz(b_max)
-    rank_lines = ", ".join(
-        f"{item.site_id} {item.fom:.6f}" for item in study.baseline
-    )
-    movers = []
+    by_id = {rec.site.site_id: rec for rec in study.records}
+    rank_lines = ", ".join(f"{item.site_id} {item.fom:.6f}" for item in study.baseline)
     old = {item.site_id: item for item in study.latitude_proxy}
-    for item in study.baseline:
-        delta = item.rank - old[item.site_id].rank
-        if delta != 0:
-            movers.append(f"{item.site_id} {delta:+d}")
-    mover_text = ", ".join(movers) if movers else "none"
+    centred_map = {item.site_id: item for item in study.centred}
+    best10_map = {item.site_id: item for item in study.best10}
+    best15_map = {item.site_id: item for item in study.best15}
+    blend_map = {item.site_id: item for item in study.blend}
+    mover_text = _rank_change_text(study.latitude_proxy, study.baseline)
     rank1 = [item for item in study.stability if item.rank1_count]
     rank1_text = ", ".join(
         f"{item.site_id} {item.rank1_count}/{item.scenario_count}" for item in rank1
@@ -1032,24 +1443,70 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         else ""
     )
     kept = [rec for rec in study.records if rec.kept]
-    disk_slopes = [rec.ellipse_mean_slope_deg for rec in kept]
-    accesses = [rec.terrain_access_score for rec in kept]
-    fracs = [rec.ellipse_frac_le_limit for rec in kept]
     steep = max(kept, key=lambda rec: rec.site.mean_slope_deg)
-    spearman_values = [item.spearman_vs_baseline for item in study.scenarios]
-    frac_clause = (
-        "Every in-disk slope is at or below 15 deg, so the fraction component is 1 at every site (calculated). "
-        if fracs and all(abs(value - 1.0) <= 1e-9 for value in fracs)
-        else "The fraction component is the share of in-disk slopes at or below 15 deg (calculated). "
-    )
-    access_note = (
-        f"In-disk mean slopes are {min(disk_slopes):.3f} to {max(disk_slopes):.3f} deg (calculated). "
-        f"Terrain access is {min(accesses):.6f} to {max(accesses):.6f} (calculated). "
-        + frac_clause
-        + f"{steep.site.site_id} has a 7 km mean slope of {steep.site.mean_slope_deg:.4f} deg and a 100 m mean slope of {steep.ellipse_mean_slope_deg:.3f} deg (calculated). "
-        "The landing-disk score does not reproduce the 7 km slope."
-    )
+    weight_scenarios = [
+        item
+        for item in study.scenarios
+        if item.access_kind == "terrain" and item.slope_limit_deg == HEADLINE_SLOPE_LIMIT_DEG
+    ]
+    spearman_values = [item.spearman_vs_baseline for item in weight_scenarios]
     n_scenarios = study.stability[0].scenario_count if study.stability else 0
+    lattice_count = len(lattice_offsets(SEARCH_RADIUS_M, LATTICE_SPACING_M))
+    compare_rows = []
+    frac_rows = []
+    for item in study.baseline:
+        rec = by_id[item.site_id]
+        previous = old[item.site_id]
+        compare_rows.append(
+            [
+                item.site_id,
+                previous.rank,
+                f"{previous.fom:.6f}",
+                centred_map[item.site_id].rank,
+                f"{centred_map[item.site_id].fom:.6f}",
+                item.rank,
+                f"{item.fom:.6f}",
+                best10_map[item.site_id].rank,
+                best15_map[item.site_id].rank,
+                blend_map[item.site_id].rank,
+                f"{blend_map[item.site_id].fom:.6f}",
+                f"{rec.best5.offset_m:.2f}",
+                f"{rec.best5.bearing_deg:.2f}",
+            ]
+        )
+        frac_rows.append(
+            [
+                item.site_id,
+                f"{rec.centred.frac_le_5:.6f}",
+                f"{rec.centred.frac_le_10:.6f}",
+                f"{rec.centred.frac_le_15:.6f}",
+                f"{rec.best5.frac_le_5:.6f}",
+                f"{rec.best5.frac_le_10:.6f}",
+                f"{rec.best5.frac_le_15:.6f}",
+            ]
+        )
+    moved_10 = [
+        rec.site.site_id
+        for rec in kept
+        if abs(rec.best10.offset_m - rec.best5.offset_m) > 0.01
+        or abs(rec.best10.bearing_deg - rec.best5.bearing_deg) > 0.01
+    ]
+    moved_15 = [
+        rec.site.site_id
+        for rec in kept
+        if abs(rec.best15.offset_m - rec.best5.offset_m) > 0.01
+        or abs(rec.best15.bearing_deg - rec.best5.bearing_deg) > 0.01
+    ]
+    moved_10_text = ", ".join(moved_10) if moved_10 else "none"
+    moved_15_text = ", ".join(moved_15) if moved_15 else "none"
+    best_frac_span = max(rec.best5.frac_le_5 for rec in kept) - min(rec.best5.frac_le_5 for rec in kept)
+    frac_note = ""
+    if best_frac_span < 0.05:
+        frac_note = (
+            " The best-patch fraction at 5 deg spans less than 0.05, so that component "
+            "is nearly saturated. Separation among those patches comes from the mean-slope "
+            "term at the same 5 deg assumption (calculated)."
+        )
     parts = [
         "# Site ranking v3 (proposed)",
         "",
@@ -1073,64 +1530,89 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "",
         "## Access score",
         "",
-        "The latitude proxy `1 - |lat| / 90` is not used in the proposed score. "
-        "No latitude, illumination, or delta-v term is included, because no "
-        "source for such a term was applied here. The proxy remains an alternative "
-        "and is checked against the DEC-003 table.",
+        "Removing the latitude proxy `1 - |lat| / 90` from the adopted score is "
+        "a change in its own right. The proposed headline does that and also "
+        "replaces the proxy with terrain. The proxy remains computable. The "
+        "sensitivity table keeps a blend, access = "
+        f"{BLEND_LATITUDE_WEIGHT:.1f} * latitude proxy + "
+        f"{BLEND_TERRAIN_WEIGHT:.1f} * terrain access "
+        "(the split is an assumption), so the two changes can be told apart. "
+        "No illumination or delta-v term is included.",
         "",
-        "The score is calculated from SLDEM2015 tiles at 512 px/deg "
+        "The terrain score is calculated from SLDEM2015 tiles at 512 px/deg "
         "(dataset LRO-L-LOLA-4-GDR-V1.0, the same PDS release as the global "
         "product). Tiles are 30 deg in latitude by 45 deg in longitude. "
         "A site at latitude -30 is assigned to the southern tile, and a site at "
         "longitude 180 is assigned to the eastern tile. None of the 13 sites "
         "falls on those edges. The global mosaic is not downloaded. Each window "
-        "is the set of rows and columns that cover a 500 m disk plus a one-pixel "
-        "slope stencil. The 500 m disk is a diagnostic and is not in the FoM. "
+        f"covers a radius of {COVER_RADIUS_M:.0f} m (calculated: the {SEARCH_RADIUS_M:.0f} m "
+        f"search plus the {DISK_RADIUS_M:.0f} m disk) and a one-pixel slope stencil. "
+        f"That cover is inside the existing 7 km array-site window. "
         "Byte ranges and SHA-256 values are in `data/extraction_manifest_v3.json`.",
         "",
         f"One pixel is {eq_m:.4f} m at the equator (calculated from a radius of "
         f"1737.4 km and 512 px/deg).{map_scale_text} "
         f"The slope baseline is two native pixels, {ns_m:.4f} m north-south "
         "(calculated). The east-west baseline is that length times cos(latitude) "
-        "of the pixel. The landing disk has radius 100 m (assumption). "
-        "That radius is not a published Starship ellipse. A public Starship "
-        "lunar landing-slope specification was not found, and none is invented here.",
+        "of the pixel. That baseline is shorter than the 500 m disk radius, so "
+        "the slope is a gradient from neighbouring pixels. "
+        f"The scored disk has radius {DISK_RADIUS_M:.0f} m (assumption). "
+        "It is not a published Starship ellipse. A public Starship lunar "
+        "landing-slope specification was not found, and none is invented here. "
+        "A 100 m disk is smaller than this slope baseline and is not used.",
         "",
-        "A pixel enters the disk when its center satisfies "
-        "east^2 + north^2 <= (100 m)^2 in the local frame (calculated test). "
-        "Slope at that pixel is the central difference over the two-pixel baseline. "
+        "A pixel enters a disk when its center satisfies "
+        "east^2 + north^2 <= radius^2 in the local frame (calculated test). "
+        "The headline is the lattice center inside the search with the highest "
+        "rounded access. The centred disk, on the published coordinate, is kept "
+        "for comparison and is always a candidate. "
+        f"The search radius is {SEARCH_RADIUS_M:.0f} m (assumption). "
+        f"The lattice spacing is {LATTICE_SPACING_M:.0f} m (assumption), a square "
+        "grid in local east and north. "
+        f"There are {lattice_count} centers (calculated), including the origin. "
+        "Ties break by smaller offset, then smaller bearing, then smaller east, "
+        "then smaller north. Bearing is degrees clockwise from north and is 0 "
+        "at the published coordinate. "
+        "Slope at a pixel is the central difference over the two-pixel baseline. "
         "Roughness is the RMS residual from a least-squares plane through the "
         "in-disk pixel elevations, divided by the pixel count N (calculated; "
         "the same N convention as the 7 km roughness).",
         "",
         "Three components, equally weighted (assumption):",
         "",
-        "- Slope score = clamp((15 - mean slope) / 15, 0, 1). "
-        "The 15 deg limit is a planning estimate from Le Conte et al. 2023 "
-        "(arXiv:2307.11616): a safe rover incline, not a Starship specification, "
-        "and not the 7 km footprint mean.",
-        "- Fraction score = fraction of in-disk slopes that are <= 15 deg "
-        "(calculated; the limit is the same planning estimate).",
+        f"- Slope score = clamp(({HEADLINE_SLOPE_LIMIT_DEG:.0f} - mean slope) / "
+        f"{HEADLINE_SLOPE_LIMIT_DEG:.0f}, 0, 1). "
+        f"The {HEADLINE_SLOPE_LIMIT_DEG:.0f} deg limit is an assumption. It is "
+        "not the DEC-003 anchor on the 7 km mean slope, and it is not a Starship "
+        "specification. It is used because a 15 deg fraction does not separate "
+        "these sites at this pixel scale.",
+        "- Fraction score = fraction of in-disk slopes at or below that same "
+        "limit (calculated). The tables also report the fraction at or below "
+        "10 deg (assumption) and 15 deg.",
         "- Roughness score = clamp((20 - RMS) / 20, 0, 1). "
-        "The 20 m limit is a planning estimate from the same paper's description "
-        "of low roughness as under 20 m on a 200 m scale. The disk diameter is "
-        "200 m (calculated from the 100 m assumption). The pixels are about 59 m, "
-        "so this is not that 200 m roughness window.",
+        "The 20 m limit is a planning estimate from Le Conte et al. 2023 "
+        "(arXiv:2307.11616), low roughness described as under 20 m on a 200 m "
+        "scale. The scored disk diameter is 1000 m (calculated from the 500 m "
+        "assumption), so this is not that 200 m window. The limit is not retuned.",
         "",
+        "The 15 deg figure in the fraction table is the same paper's rover "
+        "incline (planning estimate), not a Starship specification. "
         "The access score is the mean of the three components after each is "
         "rounded to 6 decimals (calculated). Fixed anchors for the FoM remain "
-        "0 to 1 (planning estimate, DEC-003).",
+        "0 to 1 (planning estimate, DEC-003). "
+        f"The headline uses the best patch at {HEADLINE_SLOPE_LIMIT_DEG:.0f} deg. "
+        "The centred 500 m score uses the same limit and does not move the center.",
         "",
         "## What the access score cannot measure",
         "",
         "SLDEM2015 at 512 px/deg does not resolve meter-scale boulders, crater "
         "rims narrower than a pixel, or a landing-leg footprint. The slope "
-        f"baseline is {ns_m:.1f} m north-south at the equator (calculated), "
-        "coarser than the 100 m disk, so the slope term is a gradient across "
-        "neighboring pixels rather than a slope measured inside the disk. "
-        "The score can measure whether the ~59 m pixels inside the disk are "
+        f"baseline is {ns_m:.1f} m north-south at the equator (calculated). "
+        "The score can measure whether the pixels inside the 500 m disk are "
         "tilted and whether those pixels depart from a plane. It cannot measure "
-        "illumination, Earth-return delta-v, or a vehicle landing limit.",
+        "illumination, Earth-return delta-v, or a vehicle landing limit. "
+        "The 7 km slope and roughness remain in the FoM beside this landing-scale "
+        "term, so terrain enters twice, at two scales.",
         "",
         "## Magnetic column",
         "",
@@ -1147,7 +1629,7 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "on half-integers; 64440 rows, calculated as 179 x 360). "
         f"One degree of latitude is {BODY_RADIUS_KM * math.pi / 180.0:.3f} km "
         "(calculated). The sample footprint is that cell, which is larger than "
-        "the 7 km array and the 100 m disk. "
+        "the 7 km array and the 500 m disk. "
         f"On this file, F runs from {MAG_F_MIN_NT:.2f} nT at "
         f"({MAG_F_MIN_LAT:.1f} N, {MAG_F_MIN_LON:.1f} E) to {MAG_F_MAX_NT:.2f} nT at "
         f"({MAG_F_MAX_LAT:.1f} N, {MAG_F_MAX_LON:.1f} E) (calculated). "
@@ -1194,36 +1676,152 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "",
         "## Ranking",
         "",
-        "Ranks use the rounded terrain-access values in `data/site_access_v3.csv` "
+        "Ranks use the rounded access values in `data/site_access_v3.csv` "
         "and the rounded field values in `data/magnetic_samples_v3.csv`. "
+        "The headline order is the best 500 m patch at 5 deg. "
         f"Proposed order (calculated): {rank_lines}.",
         "",
-        f"Rank changes relative to the latitude proxy (calculated): {mover_text}.",
+        "Best-patch rank minus latitude-proxy rank (calculated): "
+        f"{mover_text}.",
         "",
-        _md_table(RESULT_COLUMNS, [[row[col] for col in RESULT_COLUMNS] for row in result_rows(study)]),
+        _spread_clause("Best-patch terrain access", [rec.terrain_access_score for rec in kept])
+        + ". "
+        + _spread_clause("Centred terrain access", [rec.centred.access_5 for rec in kept])
+        + ". "
+        + _frac_clause("Centred fraction at or below 5 deg", [rec.centred.frac_le_5 for rec in kept])
+        + ". "
+        + _frac_clause("Centred fraction at or below 10 deg", [rec.centred.frac_le_10 for rec in kept])
+        + ". "
+        + _frac_clause("Centred fraction at or below 15 deg", [rec.centred.frac_le_15 for rec in kept])
+        + ". "
+        + _frac_clause("Best-patch fraction at or below 5 deg", [rec.best5.frac_le_5 for rec in kept])
+        + ". "
+        + _frac_clause("Best-patch fraction at or below 10 deg", [rec.best5.frac_le_10 for rec in kept])
+        + ". "
+        + _frac_clause("Best-patch fraction at or below 15 deg", [rec.best5.frac_le_15 for rec in kept])
+        + ". "
+        + f"Centred mean slopes are {min(rec.centred.mean_slope_deg for rec in kept):.3f} to "
+        f"{max(rec.centred.mean_slope_deg for rec in kept):.3f} deg (calculated). "
+        + f"Best-patch mean slopes are {min(rec.best5.mean_slope_deg for rec in kept):.3f} to "
+        f"{max(rec.best5.mean_slope_deg for rec in kept):.3f} deg (calculated). "
+        + f"{steep.site.site_id} has a 7 km mean slope of {steep.site.mean_slope_deg:.4f} deg "
+        f"and a centred 500 m mean slope of {steep.centred.mean_slope_deg:.3f} deg (calculated). "
+        "The landing-disk score does not reproduce the 7 km slope."
+        + frac_note,
         "",
-        f"Spearman correlation with the latitude-proxy ranking is "
+        "Comparison of ranks. `old` is the latitude proxy with nothing else changed. "
+        "`centred` is the 500 m disk on the published coordinate at 5 deg. "
+        "`best` is the headline. `best10` and `best15` re-find the patch at those "
+        "limits. `blend` keeps latitude beside terrain. FoM values are calculated.",
+        "",
+        _md_table(
+            [
+                "site_id",
+                "old_rank",
+                "old_fom",
+                "centred_rank",
+                "centred_fom",
+                "best_rank",
+                "best_fom",
+                "best10_rank",
+                "best15_rank",
+                "blend_rank",
+                "blend_fom",
+                "offset_m",
+                "bearing_deg",
+            ],
+            compare_rows,
+        ),
+        "",
+        "Fraction of each disk at or below 5, 10, and 15 deg (calculated). "
+        "The 5 deg and 10 deg thresholds are assumptions. "
+        "The 15 deg threshold is the Le Conte planning estimate.",
+        "",
+        _md_table(
+            [
+                "site_id",
+                "centred_le_5",
+                "centred_le_10",
+                "centred_le_15",
+                "best_le_5",
+                "best_le_10",
+                "best_le_15",
+            ],
+            frac_rows,
+        ),
+        "",
+        "The full column set is in `results/site_fom_v3.md`.",
+        "",
+        f"Spearman correlation of the best-patch ranking with the latitude proxy is "
         f"{study.spearman_vs_latitude:.6f} (calculated). "
-        f"Pearson correlation of terrain access with the latitude proxy is "
+        f"Spearman correlation of the best-patch ranking with the centred ranking is "
+        f"{study.spearman_best_vs_centred:.6f} (calculated). "
+        f"Pearson correlation of best-patch terrain access with the latitude proxy is "
         f"{study.pearson_access_vs_latitude:.6f} (calculated). "
-        f"Pearson correlation of terrain access with the 7 km mean slope is "
-        f"{study.pearson_access_vs_slope:.6f} (calculated). "
-        "That correlation is weak, so the 100 m score is not a second copy of the 7 km slope. "
-        "Rank changes relative to DEC-003 come from leaving latitude out of the access score. "
-        + access_note,
+        f"Pearson correlation of that access score with the 7 km mean slope is "
+        f"{study.pearson_access_vs_slope:.6f} (calculated).",
+        "",
+        "## Latitude removal and terrain",
+        "",
+        "Three rankings use the DEC-003 weights and magnetic weight 0. "
+        "Only the access input changes.",
+        "",
+        "- Latitude proxy only. This is DEC-003. Nothing else is changed. "
+        f"Order (calculated): {', '.join(f'{item.site_id} {item.fom:.6f}' for item in study.latitude_proxy)}.",
+        "- Terrain only. The latitude proxy is replaced by the best-patch access "
+        "score. This is the proposed headline. "
+        f"Rank changes versus the latitude proxy (calculated): {mover_text}.",
+        "- Blend. Access = 0.5 * latitude proxy + 0.5 * best-patch terrain access "
+        "(assumption). "
+        f"Order (calculated): {', '.join(f'{item.site_id} {item.fom:.6f}' for item in study.blend)}. "
+        f"Spearman correlation with the latitude proxy is {study.spearman_blend_vs_latitude:.6f} "
+        f"and with the terrain ranking is {study.spearman_blend_vs_best:.6f} (calculated). "
+        "Rank changes of the blend versus the latitude proxy (calculated): "
+        f"{_rank_change_text(study.latitude_proxy, study.blend)}. "
+        "Rank changes of the blend versus the terrain ranking (calculated): "
+        f"{_rank_change_text(study.baseline, study.blend)}.",
+        "",
+        "The gap between the latitude-only ranking and the blend is the part of "
+        "the re-rank that terrain produces while latitude is still in the score. "
+        "The gap between the blend and the terrain-only ranking is the part that "
+        "comes from removing latitude. "
+        "Calling the ranker with `starship_access_score` and magnetic weight 0 "
+        "reproduces `results/ranking_adopted.csv` to the printed 6 decimals. "
+        "That path is what `old_fom` and `old_rank` record.",
+        "",
+        "## Slope-limit sweep",
+        "",
+        "The sweep scores the same three components at 5, 10, and 15 deg. "
+        "Roughness stays at 20 m. At each limit the best patch is searched again, "
+        "so the center can move. The centred disk is re-scored without moving. "
+        "Rank changes from the 5 deg best patch to the 10 deg best patch "
+        "(10 deg rank minus 5 deg rank, calculated): "
+        f"{_rank_change_text(study.baseline, study.best10)}. "
+        "The same comparison at 15 deg (calculated): "
+        f"{_rank_change_text(study.baseline, study.best15)}. "
+        f"Spearman correlation of the 10 deg best-patch ranking with the headline is "
+        f"{study.spearman_best10_vs_best:.6f} (calculated). "
+        f"At 15 deg it is {study.spearman_best15_vs_best:.6f} (calculated). "
+        f"Sites whose 10 deg patch is not the 5 deg patch: {moved_10_text}. "
+        f"Sites whose 15 deg patch is not the 5 deg patch: {moved_15_text}.",
         "",
         "## Sensitivity",
         "",
-        "The sweep sets the access weight to 0, 0.1, 0.2, 0.3, the DEC-003 "
-        "access weight, 0.4, and 0.5, and the magnetic weight to 0, 0.05, 0.1, "
-        "0.15, and 0.2 (planning-estimate knots). The remaining weight is split "
-        "between slope and roughness in the DEC-003 ratio. "
-        f"There are {n_scenarios} scenarios (calculated). "
-        f"Spearman correlation with the baseline ranges from {min(spearman_values):.6f} to {max(spearman_values):.6f} (calculated). "
+        "The weight sweep uses the 5 deg best-patch access. It sets the access "
+        "weight to 0, 0.1, 0.2, 0.3, the DEC-003 access weight, 0.4, and 0.5, "
+        "and the magnetic weight to 0, 0.05, 0.1, 0.15, and 0.2 "
+        "(planning-estimate knots). The remaining weight is split between slope "
+        "and roughness in the DEC-003 ratio. "
+        f"There are {n_scenarios} weight scenarios (calculated). "
+        "Rank counts in the stability table use only those rows. "
+        "The threshold, centred, blend, and latitude rows are extra and are not "
+        "in the rank counts. "
+        f"Spearman correlation of the weight scenarios with the baseline ranges from "
+        f"{min(spearman_values):.6f} to {max(spearman_values):.6f} (calculated). "
         "Spearman correlation is the Pearson correlation of the assigned ranks "
         "(calculated). Ties in the FoM break by site_id.",
         "",
-        f"Sites that hold rank 1 in at least one scenario: {rank1_text}.",
+        f"Sites that hold rank 1 in at least one weight scenario: {rank1_text}.",
         "",
         _md_table(
             STABILITY_COLUMNS,
@@ -1231,14 +1829,9 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         ),
         "",
         "The scenario table is `results/site_fom_v3_sensitivity.csv`. "
-        "`is_baseline` marks access weight = 0.20/0.60 and magnetic weight = 0. "
+        "`is_baseline` marks terrain access, slope limit 5 deg, access weight "
+        "0.20/0.60, and magnetic weight 0. Exactly one row is the baseline. "
         "That row has Spearman correlation 1 with the proposed ranking (calculated).",
-        "",
-        "## Latitude-proxy alternative",
-        "",
-        "Calling the ranker with `starship_access_score` and magnetic weight 0 "
-        "reproduces `results/ranking_adopted.csv` to the printed 6 decimals. "
-        "That path is what `old_fom` and `old_rank` record.",
         "",
         "## Sources",
         "",
@@ -1250,8 +1843,9 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         f"Data `{MAG_DAT_URL}`. Label `{MAG_LBL_URL}`. "
         f"Unit note `{MAG_PDF_URL}`.",
         "- Le Conte et al. 2023, arXiv:2307.11616, for the 15 deg rover sentence "
-        "and the under-20 m roughness sentence. Both limits are planning "
-        "estimates here and are not a Starship specification.",
+        "and the under-20 m roughness sentence. Those two figures are planning "
+        "estimates here and are not a Starship specification. The 5 deg and "
+        "10 deg slope limits are assumptions and are not taken from that paper.",
         "- Tsunakawa et al. 2014, Icarus 228, 35-53, as cited on the JAXA label "
         "for the SVM method. The DOI was not re-fetched for this note.",
         "- Qualitative flags and the FarView section 3.2 wording: "
@@ -1347,6 +1941,33 @@ def fetch_full(url: str) -> bytes:
     return body
 
 
+def _accept_range_body(
+    body: bytes,
+    status: int,
+    content_range: str | None,
+    start: int,
+    end: int,
+    expected_total: int,
+    path: str,
+) -> bytes:
+    header = f"bytes={start}-{end}"
+    if status != 206:
+        raise SiteFomV3Error(f"range {header} for {path} returned HTTP {status}; expected 206")
+    if content_range is None or "/" not in content_range:
+        raise SiteFomV3Error("range response is missing Content-Range")
+    total_text = content_range.rsplit("/", 1)[-1].strip()
+    try:
+        total = int(total_text)
+    except ValueError as exc:
+        raise SiteFomV3Error(f"unreadable Content-Range total: {content_range}") from exc
+    expected_len = end - start + 1
+    if len(body) != expected_len:
+        raise SiteFomV3Error(f"range {header} returned {len(body)} bytes; expected {expected_len}")
+    if total != expected_total:
+        raise SiteFomV3Error(f"remote image size is {total} bytes; expected {expected_total}")
+    return body
+
+
 def fetch_byte_range(url: str, start: int, end: int, expected_total: int) -> bytes:
     parsed = _require_https(url)
     if start < 0 or end < start:
@@ -1374,22 +1995,68 @@ def fetch_byte_range(url: str, start: int, end: int, expected_total: int) -> byt
             continue
         finally:
             conn.close()
-        if status != 206:
-            raise SiteFomV3Error(f"range {header} for {parsed.path} returned HTTP {status}; expected 206")
-        if content_range is None or "/" not in content_range:
-            raise SiteFomV3Error("range response is missing Content-Range")
-        total_text = content_range.rsplit("/", 1)[-1].strip()
-        try:
-            total = int(total_text)
-        except ValueError as exc:
-            raise SiteFomV3Error(f"unreadable Content-Range total: {content_range}") from exc
-        expected_len = end - start + 1
-        if len(body) != expected_len:
-            raise SiteFomV3Error(f"range {header} returned {len(body)} bytes; expected {expected_len}")
-        if total != expected_total:
-            raise SiteFomV3Error(f"remote image size is {total} bytes; expected {expected_total}")
-        return body
+        return _accept_range_body(body, status, content_range, start, end, expected_total, parsed.path)
     raise SiteFomV3Error(f"range request failed for {header}: {last_error}")
+
+
+def fetch_byte_ranges(
+    url: str,
+    ranges: Sequence[tuple[int, int]],
+    expected_total: int,
+) -> list[bytes]:
+    """Fetch many ranges. One connection serves a chunk. Each response must be HTTP 206."""
+    parsed = _require_https(url)
+    bodies: list[bytes] = []
+    chunk = 40
+    for offset in range(0, len(ranges), chunk):
+        bodies.extend(_fetch_range_chunk(url, parsed, ranges[offset : offset + chunk], expected_total))
+    return bodies
+
+
+def _fetch_range_chunk(
+    url: str,
+    parsed: urllib.parse.SplitResult,
+    ranges: Sequence[tuple[int, int]],
+    expected_total: int,
+) -> list[bytes]:
+    last_error: Exception | None = None
+    for _attempt in range(3):
+        conn = http.client.HTTPSConnection(parsed.hostname, timeout=120)
+        try:
+            bodies: list[bytes] = []
+            for start, end in ranges:
+                if start < 0 or end < start:
+                    raise SiteFomV3Error(f"invalid byte range {start}-{end}")
+                conn.request(
+                    "GET",
+                    parsed.path,
+                    headers={
+                        "User-Agent": "lunar-21cm-array/site_fom_v3",
+                        "Range": f"bytes={start}-{end}",
+                        "Connection": "keep-alive",
+                    },
+                )
+                response = conn.getresponse()
+                body = response.read()
+                bodies.append(
+                    _accept_range_body(
+                        body,
+                        response.status,
+                        response.getheader("Content-Range"),
+                        start,
+                        end,
+                        expected_total,
+                        parsed.path,
+                    )
+                )
+            return bodies
+        except (SiteFomV3Error, http.client.HTTPException, TimeoutError, OSError) as exc:
+            last_error = exc
+        finally:
+            conn.close()
+    if isinstance(last_error, SiteFomV3Error):
+        raise last_error
+    return [fetch_byte_range(url, start, end, expected_total) for start, end in ranges]
 
 
 def _label_value(table: Mapping[str, str], key: str) -> str:
@@ -1534,7 +2201,6 @@ def load_window(
     """Return elevations in meters, the raw window, and inclusive byte ranges."""
     n_cols = col1 - col0 + 1
     ranges: list[dict[str, int]] = []
-    pieces: list[bytes] = []
     url = tile_image_url(tile_id)
     cache_name = f"{tile_id}_r{row0}_{row1}_c{col0}_{col1}.bin"
     cache_path = cache / cache_name
@@ -1546,10 +2212,9 @@ def load_window(
             ranges.append({"row": row, "start": start, "end": end})
     else:
         print(f"fetch window {tile_id} rows {row0}-{row1} cols {col0}-{col1}", file=stderr)
-        for row in range(row0, row1 + 1):
-            start, end = _row_byte_range(row, col0, col1)
-            piece = fetch_byte_range(url, start, end, TILE_IMAGE_BYTES)
-            pieces.append(piece)
+        spans = [_row_byte_range(row, col0, col1) for row in range(row0, row1 + 1)]
+        pieces = fetch_byte_ranges(url, spans, TILE_IMAGE_BYTES)
+        for row, (start, end) in zip(range(row0, row1 + 1), spans):
             ranges.append({"row": row, "start": start, "end": end})
         blob = b"".join(pieces)
         cache_path.write_bytes(blob)
@@ -1752,6 +2417,29 @@ def nearest_magnetic_cell(grid: MagneticGrid, lat_deg: float, lon_deg: float) ->
     return total_f, sig_f, lat_n, lon_n
 
 
+def _format_patch(prefix: str, patch: PatchScore, *, with_scores: bool) -> dict[str, str]:
+    row = {
+        f"{prefix}_offset_m": _fmt(patch.offset_m, 2),
+        f"{prefix}_bearing_deg": _fmt(patch.bearing_deg, 2),
+        f"{prefix}_east_m": _fmt(patch.east_m, 2),
+        f"{prefix}_north_m": _fmt(patch.north_m, 2),
+        f"{prefix}_pixel_count": str(patch.pixel_count),
+        f"{prefix}_mean_slope_deg": _fmt(patch.mean_slope_deg, 6),
+        f"{prefix}_roughness_m": _fmt(patch.roughness_m, 6),
+        f"{prefix}_frac_le_5": _fmt(patch.frac_le_5, 6),
+        f"{prefix}_frac_le_10": _fmt(patch.frac_le_10, 6),
+        f"{prefix}_frac_le_15": _fmt(patch.frac_le_15, 6),
+        f"{prefix}_access_5": _fmt(patch.access_5, 6),
+        f"{prefix}_access_10": _fmt(patch.access_10, 6),
+        f"{prefix}_access_15": _fmt(patch.access_15, 6),
+    }
+    if with_scores:
+        row[f"{prefix}_slope_score"] = _fmt(patch.slope_score_5, 6)
+        row[f"{prefix}_frac_score"] = _fmt(patch.frac_score_5, 6)
+        row[f"{prefix}_rough_score"] = _fmt(patch.rough_score_5, 6)
+    return row
+
+
 def _access_row(
     site: Site,
     geo: TileGeometry,
@@ -1763,28 +2451,24 @@ def _access_row(
     col1: int,
     window: bytes,
 ) -> dict[str, object]:
-    ellipse = disk_metrics(geo, site.lat_deg, site.lon_deg, ELLIPSE_RADIUS_M, elev_m)
-    diag = disk_metrics(geo, site.lat_deg, site.lon_deg, DIAGNOSTIC_RADIUS_M, elev_m)
-    slope_r, frac_r, rough_r, access_r = rounded_access(
-        ellipse.mean_slope_deg, ellipse.frac_le_limit, ellipse.roughness_m
-    )
-    return {
+    centred_metrics = disk_metrics(geo, site.lat_deg, site.lon_deg, DISK_RADIUS_M, elev_m)
+    centred = patch_score_from_metrics(0.0, 0.0, centred_metrics)
+    winners = search_patches(geo, site.lat_deg, site.lon_deg, elev_m)
+    best5 = winners[HEADLINE_SLOPE_LIMIT_DEG]
+    best10 = winners[10.0]
+    best15 = winners[LE_CONTE_SLOPE_LIMIT_DEG]
+    if best5.access_5 + 1e-9 < centred.access_5:
+        raise SiteFomV3Error(f"{site.site_id} best patch scores below the centred disk")
+    if best5.offset_m > SEARCH_RADIUS_M + 1e-6:
+        raise SiteFomV3Error(f"{site.site_id} best patch is outside the search radius")
+    row: dict[str, object] = {
         "site_id": site.site_id,
-        "ellipse_radius_m": _fmt(ELLIPSE_RADIUS_M, 1),
-        "ellipse_pixel_count": str(ellipse.pixel_count),
-        "ellipse_mean_slope_deg": _fmt(ellipse.mean_slope_deg, 6),
-        "ellipse_frac_le_limit": _fmt(frac_r, 6),
-        "ellipse_roughness_m": _fmt(ellipse.roughness_m, 6),
-        "ellipse_slope_score": _fmt(slope_r, 6),
-        "ellipse_frac_score": _fmt(frac_r, 6),
-        "ellipse_rough_score": _fmt(rough_r, 6),
-        "terrain_access_score": _fmt(access_r, 6),
-        "diag500_pixel_count": str(diag.pixel_count),
-        "diag500_mean_slope_deg": _fmt(diag.mean_slope_deg, 6),
-        "diag500_frac_le_limit": _fmt(diag.frac_le_limit, 6),
-        "diag500_roughness_m": _fmt(diag.roughness_m, 6),
+        "disk_radius_m": _fmt(DISK_RADIUS_M, 1),
+        "search_radius_m": _fmt(SEARCH_RADIUS_M, 1),
+        "lattice_spacing_m": _fmt(LATTICE_SPACING_M, 1),
         "slope_baseline_ns_m": _fmt(ns_baseline_m(geo.radius_m, geo.ppd), 4),
         "slope_baseline_ew_m": _fmt(ew_baseline_m(site.lat_deg, geo.radius_m, geo.ppd), 4),
+        "terrain_access_score": _fmt(best5.access_5, 6),
         "tile_id": geo.tile_id,
         "row_start": str(row0),
         "row_end": str(row1),
@@ -1793,6 +2477,11 @@ def _access_row(
         "window_bytes": str(len(window)),
         "window_sha256": _sha256(window),
     }
+    row.update(_format_patch("centred", centred, with_scores=True))
+    row.update(_format_patch("best5", best5, with_scores=True))
+    row.update(_format_patch("best10", best10, with_scores=False))
+    row.update(_format_patch("best15", best15, with_scores=False))
+    return row
 
 
 def _magnetic_row(site: Site, grid: MagneticGrid) -> dict[str, object]:
@@ -1854,7 +2543,7 @@ def rebuild(root: Path, stderr: TextIO) -> None:
     for site in sites:
         tile_id = tile_id_for(site.lat_deg, site.lon_deg)
         geo = geometries[tile_id]
-        pixels = pixels_in_disk(geo, site.lat_deg, site.lon_deg, DIAGNOSTIC_RADIUS_M)
+        pixels = pixels_in_disk(geo, site.lat_deg, site.lon_deg, COVER_RADIUS_M)
         row0, row1, col0, col1 = window_bounds(pixels, lines=geo.lines, samples=geo.samples)
         elev_m, blob, ranges = load_window(
             cache, tile_id, row0, row1, col0, col1, stderr=stderr
@@ -1879,9 +2568,11 @@ def rebuild(root: Path, stderr: TextIO) -> None:
                 "byte_ranges": ranges,
                 "window_bytes": len(blob),
                 "sha256": access["window_sha256"],
-                "ellipse_pixel_count": int(access["ellipse_pixel_count"]),
-                "ellipse_mean_slope_deg": access["ellipse_mean_slope_deg"],
-                "ellipse_roughness_m": access["ellipse_roughness_m"],
+                "centred_access_5": access["centred_access_5"],
+                "best5_offset_m": access["best5_offset_m"],
+                "best5_bearing_deg": access["best5_bearing_deg"],
+                "best5_east_m": access["best5_east_m"],
+                "best5_north_m": access["best5_north_m"],
                 "terrain_access_score": access["terrain_access_score"],
             }
         )
@@ -1902,7 +2593,10 @@ def rebuild(root: Path, stderr: TextIO) -> None:
                 "sample_projection_offset": f"{geo.sample_offset:.1f}",
                 "minimum_km": f"{geo.minimum_km:.3f}",
                 "maximum_km": f"{geo.maximum_km:.3f}",
-                "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil",
+                "crop": (
+                    "rows and columns covering a 5.5 km radius "
+                    "(5 km search plus a 500 m disk) plus a one-pixel slope stencil"
+                ),
             }
         )
     manifest: dict[str, object] = {
@@ -1916,19 +2610,35 @@ def rebuild(root: Path, stderr: TextIO) -> None:
         "image_bytes_per_tile": TILE_IMAGE_BYTES,
         "registration": "pixel",
         "access_definition": {
-            "ellipse_radius_m": 100.0,
-            "ellipse_radius_label": "assumption",
-            "diagnostic_radius_m": 500.0,
-            "diagnostic_label": "not in the FoM",
-            "slope_limit_deg": 15.0,
-            "slope_limit_label": "planning estimate",
-            "slope_limit_note": "Le Conte et al. 2023 arXiv:2307.11616 rover incline; not a Starship specification",
-            "roughness_limit_m": 20.0,
+            "disk_radius_m": DISK_RADIUS_M,
+            "disk_radius_label": "assumption",
+            "search_radius_m": SEARCH_RADIUS_M,
+            "search_radius_label": "assumption",
+            "lattice_spacing_m": LATTICE_SPACING_M,
+            "lattice_spacing_label": "assumption",
+            "lattice_count": len(lattice_offsets(SEARCH_RADIUS_M, LATTICE_SPACING_M)),
+            "cover_radius_m": COVER_RADIUS_M,
+            "cover_note": "search plus disk; inside the existing 7 km array-site window",
+            "headline": "best patch",
+            "centred_role": "comparison; the published coordinate is always a candidate",
+            "tie_break": "higher rounded access, then smaller offset, then smaller bearing, then smaller east, then smaller north",
+            "headline_slope_limit_deg": HEADLINE_SLOPE_LIMIT_DEG,
+            "headline_slope_limit_label": "assumption",
+            "slope_limits_deg": list(SLOPE_LIMITS_DEG),
+            "slope_limit_10_label": "assumption",
+            "slope_limit_15_label": "planning estimate",
+            "slope_limit_15_note": "Le Conte et al. 2023 arXiv:2307.11616 rover incline; not a Starship specification",
+            "roughness_limit_m": ROUGHNESS_LIMIT_M,
             "roughness_limit_label": "planning estimate",
-            "roughness_limit_note": "Le Conte et al. 2023 arXiv:2307.11616, under 20 m on a 200 m scale",
+            "roughness_limit_note": "Le Conte et al. 2023 arXiv:2307.11616, under 20 m on a 200 m scale; applied to a 1000 m disk",
+            "slope_baseline_ns_m": f"{ns_baseline_m():.4f}",
+            "slope_baseline_note": "two native pixels; shorter than the 500 m disk radius",
             "component_weights": "equal",
             "component_weights_label": "assumption",
-            "latitude_in_score": False,
+            "latitude_in_headline": False,
+            "latitude_removal_is_its_own_change": True,
+            "blend": "0.5 * latitude proxy + 0.5 * best-patch terrain access",
+            "blend_label": "assumption",
         },
         "sldem2015_128_label_url": SLDEM128_LABEL_URL,
         "sldem2015_128_note": "7 km slope and roughness are the v1 windows, not recomputed here",
@@ -2002,13 +2712,41 @@ def load_study(root: Path) -> tuple[Study, dict[str, object]]:
             raise SiteFomV3Error(f"{site.site_id} access checksum does not match the manifest")
         if mag[site.site_id].get("sample_method") != "bilinear_f":
             raise SiteFomV3Error(f"{site.site_id} magnetic sample method is not bilinear_f")
-        slope_score = float(row["ellipse_slope_score"])
-        frac_score = float(row["ellipse_frac_score"])
-        rough_score = float(row["ellipse_rough_score"])
+        definition = manifest.get("access_definition")
+        if not isinstance(definition, dict):
+            raise SiteFomV3Error("manifest is missing the access definition")
+        if definition.get("disk_radius_m") != DISK_RADIUS_M:
+            raise SiteFomV3Error("manifest disk radius is not 500 m")
+        if definition.get("search_radius_m") != SEARCH_RADIUS_M:
+            raise SiteFomV3Error("manifest search radius is not 5000 m")
+        if definition.get("lattice_spacing_m") != LATTICE_SPACING_M:
+            raise SiteFomV3Error("manifest lattice spacing is not 500 m")
+        if definition.get("headline_slope_limit_deg") != HEADLINE_SLOPE_LIMIT_DEG:
+            raise SiteFomV3Error("manifest headline slope limit is not 5 deg")
+        slope_score = float(row["best5_slope_score"])
+        frac_score = float(row["best5_frac_score"])
+        rough_score = float(row["best5_rough_score"])
         access_score = float(row["terrain_access_score"])
         recomputed = _round_float((slope_score + frac_score + rough_score) / 3.0, 6)
         if abs(recomputed - access_score) > 5e-7:
             raise SiteFomV3Error(f"{site.site_id} terrain access is not the mean of its components")
+        if abs(float(row["best5_access_5"]) - access_score) > 5e-7:
+            raise SiteFomV3Error(f"{site.site_id} headline access does not match best5_access_5")
+        centred_mean = _round_float(
+            (
+                float(row["centred_slope_score"])
+                + float(row["centred_frac_score"])
+                + float(row["centred_rough_score"])
+            )
+            / 3.0,
+            6,
+        )
+        if abs(centred_mean - float(row["centred_access_5"])) > 5e-7:
+            raise SiteFomV3Error(f"{site.site_id} centred access is not the mean of its components")
+        if float(row["best5_access_5"]) + 5e-7 < float(row["centred_access_5"]):
+            raise SiteFomV3Error(f"{site.site_id} best patch scores below the centred disk")
+        if float(row["best5_offset_m"]) > SEARCH_RADIUS_M + 1e-6:
+            raise SiteFomV3Error(f"{site.site_id} best patch is outside the search radius")
     records = _records_from_rows(sites, access, mag, flags)
     return build_study(records), manifest
 

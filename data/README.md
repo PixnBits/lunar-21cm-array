@@ -30,7 +30,7 @@ Unscored qualitative flags for the same 13 sites. A flag is a published basin-sc
 
 ## `site_access_v3.csv`
 
-Terrain access for the same 13 sites, calculated from SLDEM2015 512 px/deg windows. The 100 m disk radius is an assumption. The 15 deg slope limit and the 20 m roughness limit are planning estimates, not a Starship specification. Latitude is not an input. The 500 m columns are a diagnostic and are not in the FoM. The note is [`docs/site-ranking-v3.md`](../docs/site-ranking-v3.md).
+Terrain access for the same 13 sites, calculated from SLDEM2015 512 px/deg windows. The headline is the best 500 m patch inside a 5 km search. The 500 m disk, the 5 km search, the 500 m lattice, and the 5 deg slope limit are assumptions. The 10 deg sweep limit is an assumption. The 15 deg slope figure and the 20 m roughness limit are planning estimates, not a Starship specification. The centred 500 m disk is kept for comparison. Removing the latitude proxy is a separate change and is reported beside a 0.5/0.5 blend. The note is [`docs/site-ranking-v3.md`](../docs/site-ranking-v3.md).
 
 ## `magnetic_samples_v3.csv`
 

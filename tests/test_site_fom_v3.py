@@ -15,11 +15,16 @@ from sim.site_fom import Site, load_sites
 from sim.site_fom_v3 import (
     CHANGE4_LAT_DEG,
     CHANGE4_LON_DEG,
+    DISK_RADIUS_M,
+    HEADLINE_SLOPE_LIMIT_DEG,
+    LATTICE_SPACING_M,
     MAG_DAT_SHA256,
     MAG_F_MAX_NT,
     MAG_LBL_SHA256,
     RESULT_COLUMNS,
+    SEARCH_RADIUS_M,
     SENSITIVITY_COLUMNS,
+    PatchScore,
     SiteRecord,
     TileGeometry,
     _csv_text,
@@ -27,7 +32,9 @@ from sim.site_fom_v3 import (
     build_study,
     component_scores,
     disk_metrics,
+    lattice_offsets,
     load_study,
+    local_en_m,
     magnetic_score,
     ns_baseline_m,
     pixels_in_disk,
@@ -38,6 +45,7 @@ from sim.site_fom_v3 import (
     result_rows,
     sample_bilinear_f,
     screen_keeps,
+    search_patches,
     sensitivity_rows,
     slope_deg_at,
     tile_id_for,
@@ -110,16 +118,38 @@ def _elevations(geo: TileGeometry, lat0: float, lon0: float, radius: float, z_of
     return elev
 
 
+def _patch(access: float) -> PatchScore:
+    return PatchScore(
+        offset_m=0.0,
+        bearing_deg=0.0,
+        east_m=0.0,
+        north_m=0.0,
+        pixel_count=200,
+        mean_slope_deg=1.0,
+        roughness_m=1.0,
+        frac_le_5=1.0,
+        frac_le_10=1.0,
+        frac_le_15=1.0,
+        access_5=access,
+        access_10=access,
+        access_15=access,
+        slope_score_5=access,
+        frac_score_5=access,
+        rough_score_5=access,
+    )
+
+
 def _record(site: Site, access: float, b_nt: float = 1.0) -> SiteRecord:
     theta = theta_sub_earth_deg(site.lat_deg, site.lon_deg)
+    patch = _patch(access)
     return SiteRecord(
         site=site,
         theta_deg=theta,
         kept=screen_keeps(theta),
-        ellipse_pixel_count=9,
-        ellipse_mean_slope_deg=1.0,
-        ellipse_frac_le_limit=1.0,
-        ellipse_roughness_m=1.0,
+        centred=patch,
+        best5=patch,
+        best10=patch,
+        best15=patch,
         terrain_access_score=access,
         magnetic_flag="not_identified",
         b_nt=b_nt,
@@ -162,9 +192,11 @@ def test_tile_assignment_for_the_thirteen_sites() -> None:
 def test_component_scores_and_magnetic_anchor() -> None:
     slope, frac, rough, access = component_scores(0.0, 1.0, 0.0)
     assert (slope, frac, rough, access) == (1.0, 1.0, 1.0, 1.0)
-    slope, frac, rough, access = component_scores(15.0, 0.0, 20.0)
+    slope, frac, rough, access = component_scores(5.0, 0.0, 20.0)
     assert (slope, frac, rough, access) == (0.0, 0.0, 0.0, 0.0)
-    _slope, _frac, _rough, access = component_scores(7.5, 0.5, 10.0)
+    _slope, _frac, _rough, access = component_scores(2.5, 0.5, 10.0)
+    assert access == pytest.approx(0.5)
+    _slope, _frac, _rough, access = component_scores(7.5, 0.5, 10.0, slope_limit_deg=15.0)
     assert access == pytest.approx(0.5)
     assert magnetic_score(0.0) == 1.0
     assert magnetic_score(MAG_F_MAX_NT) == 0.0
@@ -189,6 +221,7 @@ def test_flat_disk_and_north_ramp() -> None:
     assert flat.mean_slope_deg == pytest.approx(0.0, abs=1e-8)
     assert flat.roughness_m == pytest.approx(0.0, abs=1e-8)
     assert flat.frac_le_limit == 1.0
+    assert flat.frac_le_5 == 1.0
     assert flat.access_score == pytest.approx(1.0, abs=1e-8)
 
     def ramp(lat: float, _lon: float) -> float:
@@ -197,7 +230,51 @@ def test_flat_disk_and_north_ramp() -> None:
     tilted = disk_metrics(geo, lat0, lon0, 100.0, _elevations(geo, lat0, lon0, 100.0, ramp))
     assert tilted.mean_slope_deg == pytest.approx(10.0, abs=1e-6)
     assert tilted.roughness_m == pytest.approx(0.0, abs=1e-4)
-    assert tilted.access_score == pytest.approx((5.0 / 15.0 + 1.0 + 1.0) / 3.0, abs=1e-5)
+    assert tilted.frac_le_5 == pytest.approx(0.0, abs=1e-8)
+    assert tilted.frac_le_15 == pytest.approx(1.0, abs=1e-8)
+    assert tilted.access_score == pytest.approx(1.0 / 3.0, abs=1e-5)
+    tilted_15 = disk_metrics(
+        geo, lat0, lon0, 100.0, _elevations(geo, lat0, lon0, 100.0, ramp), slope_limit_deg=15.0
+    )
+    assert tilted_15.access_score == pytest.approx((5.0 / 15.0 + 1.0 + 1.0) / 3.0, abs=1e-5)
+
+
+def test_lattice_includes_the_origin_and_counts_317() -> None:
+    offsets = lattice_offsets(SEARCH_RADIUS_M, LATTICE_SPACING_M)
+    assert offsets[0] == (0.0, 0.0)
+    assert len(offsets) == 317
+    assert offsets == tuple(sorted(offsets, key=lambda en: (math.hypot(en[0], en[1]), math.degrees(math.atan2(en[0], en[1])) % 360.0 if en != (0.0, 0.0) else 0.0, en[0], en[1])))
+
+
+def test_best_patch_prefers_the_flat_offset() -> None:
+    geo = _equator_tile()
+    lat0, lon0 = -1.0, 181.0
+
+    def z_of(lat: float, lon: float) -> float:
+        east, _north = local_en_m(lat0, lon0, lat, lon, geo.radius_m)
+        if east < 800.0:
+            return (800.0 - east) * math.tan(math.radians(8.0))
+        return 0.0
+
+    elev = _elevations(geo, lat0, lon0, 2600.0, z_of)
+    winners = search_patches(
+        geo,
+        lat0,
+        lon0,
+        elev,
+        disk_radius_m=300.0,
+        search_radius_m=2000.0,
+        spacing_m=500.0,
+    )
+    best = winners[5.0]
+    assert best.east_m == pytest.approx(1500.0)
+    assert best.north_m == pytest.approx(0.0)
+    assert best.offset_m == pytest.approx(1500.0)
+    assert best.bearing_deg == pytest.approx(90.0)
+    assert best.access_5 == pytest.approx(1.0)
+    centred = disk_metrics(geo, lat0, lon0, 300.0, elev)
+    assert centred.frac_le_5 < 1.0
+    assert best.access_5 > centred.access_score
 
 
 def test_baseline_weights_match_dec003() -> None:
@@ -254,10 +331,32 @@ def test_outputs_match_the_renderer_and_baseline_is_stable() -> None:
     assert (REPO / "results" / "site_fom_v3_sensitivity.csv").read_text(encoding="utf-8") == _csv_text(
         SENSITIVITY_COLUMNS, sensitivity_rows(study)
     )
-    baseline = [item for item in study.scenarios if item.weights.is_baseline]
+    baseline = [item for item in study.scenarios if item.is_baseline]
     assert len(baseline) == 1
+    assert baseline[0].access_kind == "terrain"
+    assert baseline[0].slope_limit_deg == HEADLINE_SLOPE_LIMIT_DEG
     assert baseline[0].spearman_vs_baseline == pytest.approx(1.0)
-    assert baseline[0].order[0] == "PAULI"
+    weight_rows = [
+        item
+        for item in study.scenarios
+        if item.access_kind == "terrain" and item.slope_limit_deg == HEADLINE_SLOPE_LIMIT_DEG
+    ]
+    assert len(weight_rows) == 35
+    assert any(item.access_kind == "blend" for item in study.scenarios)
+    assert any(item.access_kind == "latitude" for item in study.scenarios)
+    definition = manifest["access_definition"]
+    assert definition["disk_radius_m"] == DISK_RADIUS_M
+    assert definition["search_radius_m"] == SEARCH_RADIUS_M
+    assert definition["lattice_spacing_m"] == LATTICE_SPACING_M
+    assert definition["headline_slope_limit_deg"] == HEADLINE_SLOPE_LIMIT_DEG
+    centred_fracs = [rec.centred.frac_le_5 for rec in study.records if rec.kept]
+    assert centred_fracs
+    assert not all(abs(value - 1.0) <= 1e-9 for value in centred_fracs)
+    for rec in study.records:
+        assert rec.best5.access_5 + 1e-9 >= rec.centred.access_5
+        assert rec.best5.offset_m <= SEARCH_RADIUS_M + 1e-6
+        blend = 0.5 * rec.site.starship_access_score + 0.5 * rec.terrain_access_score
+        assert rec.blend_access_score() == pytest.approx(blend)
     magnetic = manifest["magnetic"]
     assert magnetic["data_sha256"] == MAG_DAT_SHA256
     assert magnetic["label_sha256"] == MAG_LBL_SHA256
