@@ -28,6 +28,8 @@ The inter-cluster 21 cm power-spectrum scaling study is [`docs/intercluster-scal
 
 The P32 placement-tolerance budget is [`docs/placement-tolerance-v1.md`](docs/placement-tolerance-v1.md). It calculates how known and unknown element position offsets, height, dipole orientation, and halo-ring errors affect redundant calibration and a first-order 21 cm power-spectrum error budget. It informs DEC-009 and DEC-010. The study does not change DEC-005 through DEC-010, and it leaves issues #11 and #13 open. Regenerate the tables with `python3 -m sim.placement_tolerance`.
 
+The foreground-wedge study is [`docs/foreground-wedge-v1.md`](docs/foreground-wedge-v1.md). It calculates the P32 foreground wedge, the fraction of k = 0.1 Mpc^-1 modes that survive horizon and buffer cuts, the revised coherent-stack and compact-core cluster thresholds, and a chromatic calibration leakage tolerance that replaces the no-avoidance leakage proxy. It does not change DEC-001 through DEC-010 and closes no issue. Regenerate the tables with `python3 -m sim.foreground_wedge`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.
