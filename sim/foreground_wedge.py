@@ -137,6 +137,20 @@ SIGMA_GRID = (
     3.0e-6,
     1.0e-5,
 )
+# Off-zenith control. Direction cosines are fixed; flux is 1.
+SKY_ONE: tuple[tuple[float, float, float], ...] = ((0.3, 0.2, 1.0),)
+SKY_FOUR = "four"
+SKY_ONE_NAME = "one"
+SKY_MANY_NAME = "many"
+# Diagnostic delay bin used for the high-delay fraction. Planning estimate of "fast".
+HIGH_DELAY_BIN = 4
+DIAG_SIGMA_M = 1.0e-6
+# Convergence grid. Fewer realizations than the budget, stated on the diagnostic row.
+CONV_N_REAL = 4
+CONV_CHANNELS = (11, 21, 41)
+SCALE_LO_M = 1.0e-8
+SCALE_HI_M = 1.0e-6
+SCALE_FACTOR = (SCALE_HI_M / SCALE_LO_M) ** 2
 LINE_PRIMARY = "primary_beam"
 LINE_HORIZON = "horizon"
 LINE_MODERATE = "moderate"
@@ -405,9 +419,36 @@ def _band_hz(nominal_hz: float) -> tuple[float, float]:
     return lo, hi
 
 
-def _channels(lo_hz: float, hi_hz: float) -> list[float]:
-    step = (hi_hz - lo_hz) / (N_CHAN - 1)
-    return [lo_hz + step * index for index in range(N_CHAN)]
+def _channels(lo_hz: float, hi_hz: float, n_chan: int = N_CHAN) -> list[float]:
+    step = (hi_hz - lo_hz) / (n_chan - 1)
+    return [lo_hz + step * index for index in range(n_chan)]
+
+
+def sky_many() -> tuple[tuple[float, float, float], ...]:
+    """Equal-flux direction-cosine lattice. Deterministic. No random draw.
+
+    l and m each run over -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6. A source is
+    kept when l^2 + m^2 <= 0.36, so every source is inside 0.6 of zenith in
+    direction-cosine radius. Every flux is 1.
+    """
+    values = (-0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6)
+    sources = []
+    for ell in values:
+        for em in values:
+            if ell * ell + em * em <= 0.36 + 1.0e-12:
+                sources.append((ell, em, 1.0))
+    return tuple(sources)
+
+
+SKY_MANY = sky_many()
+
+
+def _max_separation(sources: Sequence[tuple[float, float, float]]) -> float:
+    best = 0.0
+    for index, (ell, em, _flux) in enumerate(sources):
+        for other_l, other_m, _other_flux in sources[index + 1 :]:
+            best = max(best, math.hypot(ell - other_l, em - other_m))
+    return best
 
 
 def _dft_trig(n_chan: int) -> tuple[list[list[float]], list[list[float]]]:
@@ -540,6 +581,33 @@ class ChromaticRow:
     leakage_proxy: float
     n_baselines_window: int
     n_baselines: int
+    sky: str
+
+
+@dataclass(frozen=True)
+class DiagnosticRow:
+    sky: str
+    n_sources: int
+    max_separation: float
+    frequency_hz: float
+    sigma_m: float
+    n_real: int
+    true_gain_span: float
+    unwrap_max_abs: float
+    highbin_fraction: float
+    beyond_sep_fraction: float
+    beyond_horizon_fraction: float
+    beyond_sum_fraction: float
+    tau_horizon_s: float
+    tau_sep_s: float
+    phase_second_diff: float
+    ratio_horizon_shell: float
+    ratio_buffer_shell: float
+    sigma_square_index: float
+    ratio_n11: float
+    ratio_n21: float
+    ratio_n41: float
+    n_conv: int
 
 
 @dataclass(frozen=True)
@@ -563,6 +631,9 @@ class Study:
     compact: tuple[CompactGeom, ...]
     thresholds: tuple[ThresholdRow, ...]
     chromatic: tuple[ChromaticRow, ...]
+    controls: tuple[ChromaticRow, ...]
+    control_budgets: tuple
+    diagnostics: tuple[DiagnosticRow, ...]
     budgets: tuple
     summary: tuple[SummaryRow, ...]
     checks: tuple[Check, ...]
@@ -985,6 +1056,203 @@ def _apply_columns(columns: Sequence[Sequence[float]], rhs: Sequence[float], n_k
     return out
 
 
+def _empty_spectrum() -> dict[str, float]:
+    return {
+        "true_gain_span": 0.0,
+        "unwrap_max_abs": 0.0,
+        "branch_jumps": 0.0,
+        "power_total": 0.0,
+        "power_highbin": 0.0,
+        "power_beyond_sep": 0.0,
+        "power_beyond_horizon": 0.0,
+        "power_beyond_sum": 0.0,
+        "phase_diff_sum": 0.0,
+        "phase_diff_count": 0.0,
+    }
+
+
+def _second_diff_rms(values: Sequence[float]) -> float:
+    count = len(values) - 2
+    if count <= 0:
+        return 0.0
+    acc = 0.0
+    for index in range(1, len(values) - 1):
+        diff = values[index + 1] - 2.0 * values[index] + values[index - 1]
+        acc += diff * diff
+    return math.sqrt(acc / count)
+
+
+def _unwrap_series(phases: Sequence[float]) -> list[float]:
+    out = [phases[0]]
+    for value in phases[1:]:
+        delta = value - out[-1]
+        delta = (delta + math.pi) % (2.0 * math.pi) - math.pi
+        out.append(out[-1] + delta)
+    return out
+
+
+def _continuous_phases(
+    raw_by_chan: Sequence[Sequence[float]],
+    group_eqs: Sequence[Sequence[int]],
+) -> list[list[float]]:
+    """Unwrap each baseline along frequency, then keep one group branch.
+
+    Channel 0 uses the ordinary within-group wrap. Later channels snap each
+    baseline to the previous aligned sample and wrap only the within-group
+    difference, so a 2π slip is not chosen again at every channel.
+    """
+    n_chan = len(raw_by_chan)
+    n_eq = len(raw_by_chan[0])
+    unwrapped = [
+        _unwrap_series([raw_by_chan[channel][eq_index] for channel in range(n_chan)])
+        for eq_index in range(n_eq)
+    ]
+    series = [[unwrapped[eq_index][channel] for eq_index in range(n_eq)] for channel in range(n_chan)]
+    series[0] = _align_phases(series[0], group_eqs)
+    for channel in range(1, n_chan):
+        shifted = []
+        for eq_index in range(n_eq):
+            value = series[channel][eq_index]
+            previous = series[channel - 1][eq_index]
+            turns = round((previous - value) / (2.0 * math.pi))
+            shifted.append(value + 2.0 * math.pi * turns)
+        aligned = list(shifted)
+        for indexes in group_eqs:
+            reference = aligned[indexes[0]]
+            for index in indexes[1:]:
+                delta = aligned[index] - reference
+                delta = (delta + math.pi) % (2.0 * math.pi) - math.pi
+                aligned[index] = reference + delta
+        series[channel] = aligned
+    return series
+
+
+def _projected_residual(system, amp_cols, phase_cols, vis, phases, eta, phi, amp_basis, phase_basis):
+    n_core = len(eta)
+    n_unk = len(system.normal_amp)
+    logs = [math.log(abs(value)) for value in vis]
+    rhs_amp = [0.0] * n_unk
+    rhs_phase = [0.0] * n_unk
+    for eq, log_value, phase_value in zip(system.equations, logs, phases):
+        rhs_amp[eq.i] += log_value
+        rhs_amp[eq.j] += log_value
+        rhs_amp[n_core + eq.group] += log_value
+        rhs_phase[eq.i] += phase_value
+        rhs_phase[eq.j] -= phase_value
+        rhs_phase[n_core + eq.group] += phase_value
+    eta_hat = _apply_columns(amp_cols, rhs_amp, n_core)
+    phi_hat = _apply_columns(phase_cols, rhs_phase, n_core)
+    eta_error = _project([eta_hat[i] - eta[i] for i in range(n_core)], amp_basis)
+    phi_error = _project([phi_hat[i] - phi[i] for i in range(n_core)], phase_basis)
+    residual = []
+    for ant in range(n_core):
+        amp = math.exp(eta_error[ant])
+        residual.append(complex(amp * math.cos(phi_error[ant]), amp * math.sin(phi_error[ant])))
+    return residual
+
+
+def _unwrap_max_abs(
+    system,
+    amp_cols,
+    phase_cols,
+    vis_by_chan,
+    raw_by_chan,
+    eta,
+    phi,
+    amp_basis,
+    phase_basis,
+    original,
+) -> float:
+    continuous = _continuous_phases(raw_by_chan, system.group_eqs)
+    worst = 0.0
+    for channel, vis in enumerate(vis_by_chan):
+        residual = _projected_residual(
+            system, amp_cols, phase_cols, vis, continuous[channel], eta, phi, amp_basis, phase_basis
+        )
+        for ant in range(len(residual)):
+            worst = max(worst, abs(residual[ant] - original[channel][ant]))
+    return worst
+
+
+def _delay_powers(real, imag, window, cosines, sines) -> list[float]:
+    n_chan = len(real)
+    mean_re = sum(real) / n_chan
+    mean_im = sum(imag) / n_chan
+    sample_re = [window[index] * (real[index] - mean_re) for index in range(n_chan)]
+    sample_im = [window[index] * (imag[index] - mean_im) for index in range(n_chan)]
+    powers = []
+    for bin_index in range(n_chan):
+        acc_re = 0.0
+        acc_im = 0.0
+        row_c = cosines[bin_index]
+        row_s = sines[bin_index]
+        for channel in range(n_chan):
+            acc_re += sample_re[channel] * row_c[channel] - sample_im[channel] * row_s[channel]
+            acc_im += sample_re[channel] * row_s[channel] + sample_im[channel] * row_c[channel]
+        powers.append((acc_re * acc_re + acc_im * acc_im) / (n_chan * n_chan))
+    return powers
+
+
+def _accumulate_gain_spectrum(
+    spectrum: dict[str, float],
+    residuals,
+    phi_track,
+    window,
+    cosines,
+    sines,
+    dnu: float,
+    tau_horizon: float,
+    tau_sep: float,
+) -> None:
+    n_chan = len(residuals)
+    n_core = len(residuals[0])
+    tau_sum = tau_horizon + tau_sep
+    for ant in range(n_core):
+        powers = _delay_powers(
+            [residuals[channel][ant].real for channel in range(n_chan)],
+            [residuals[channel][ant].imag for channel in range(n_chan)],
+            window,
+            cosines,
+            sines,
+        )
+        for bin_index, power in enumerate(powers):
+            signed = bin_index if bin_index <= n_chan // 2 else bin_index - n_chan
+            tau = abs(signed) / (n_chan * dnu)
+            spectrum["power_total"] += power
+            if abs(signed) >= HIGH_DELAY_BIN:
+                spectrum["power_highbin"] += power
+            if tau > tau_sep:
+                spectrum["power_beyond_sep"] += power
+            if tau > tau_horizon:
+                spectrum["power_beyond_horizon"] += power
+            if tau > tau_sum:
+                spectrum["power_beyond_sum"] += power
+        spectrum["phase_diff_sum"] += _second_diff_rms([row[ant] for row in phi_track])
+        spectrum["phase_diff_count"] += 1.0
+
+
+def _branch_jump_count(
+    raw_phases: Sequence[float],
+    previous: dict[tuple[int, int], float] | None,
+    group_eqs: Sequence[Sequence[int]],
+) -> tuple[int, dict[tuple[int, int], float]]:
+    """Count within-group wrapped phase differences that flip by more than π."""
+    current: dict[tuple[int, int], float] = {}
+    jumps = 0
+    for indexes in group_eqs:
+        if len(indexes) < 2:
+            continue
+        reference = raw_phases[indexes[0]]
+        for index in indexes[1:]:
+            delta = raw_phases[index] - reference
+            delta = (delta + math.pi) % (2.0 * math.pi) - math.pi
+            key = (indexes[0], index)
+            current[key] = delta
+            if previous is not None and abs(delta - previous[key]) > math.pi:
+                jumps += 1
+    return jumps, current
+
+
 def _chromatic_rows(
     system,
     geometry: Sequence[GeometryRow],
@@ -992,24 +1260,38 @@ def _chromatic_rows(
     signal_mK: float,
     amp_cols: Sequence[Sequence[float]],
     phase_cols: Sequence[Sequence[float]],
+    sources: Sequence[tuple[float, float, float]] = SKY_SOURCES,
+    sky_name: str = SKY_FOUR,
+    frequencies: Sequence[float] | None = None,
+    sigmas: Sequence[float] | None = None,
+    n_chan: int | None = None,
+    n_real: int | None = None,
+    spectrum: dict[str, float] | None = None,
 ) -> tuple[ChromaticRow, ...]:
+    n_chan = N_CHAN if n_chan is None else n_chan
+    n_real = N_REALIZATIONS if n_real is None else n_real
+    if n_chan < 2 or n_real < 1:
+        raise ValueError("chromatic grid needs at least two channels and one realization")
     n_core = len(system.coords)
     n_unk = len(system.normal_amp)
     amp_basis, phase_basis = antenna_bases(system.coords)
-    window = _blackman_harris(N_CHAN)
-    cosines, sines = _dft_trig(N_CHAN)
+    window = _blackman_harris(n_chan)
+    cosines, sines = _dft_trig(n_chan)
     matter = omega_matter()
-    sources = SKY_SOURCES
     equations = system.equations
     n_eq = len(equations)
     rows: list[ChromaticRow] = []
-    for frequency in clock_frequencies_hz():
+    frequency_list = clock_frequencies_hz() if frequencies is None else frequencies
+    sigma_list = SIGMA_GRID if sigmas is None else sigmas
+    diag_frequency = observed_frequency_hz(Z_EVAL)
+    separation = _max_separation(sources)
+    for frequency in frequency_list:
         geo = _geo_at(geometry, frequency)
         lo, hi = _band_hz(frequency)
-        nus = _channels(lo, hi)
-        dnu = (nus[-1] - nus[0]) / (N_CHAN - 1)
-        period = N_CHAN * dnu
-        nearest = min(range(N_CHAN), key=lambda index: abs(nus[index] - frequency))
+        nus = _channels(lo, hi, n_chan)
+        dnu = (nus[-1] - nus[0]) / (n_chan - 1)
+        period = n_chan * dnu
+        nearest = min(range(n_chan), key=lambda index: abs(nus[index] - frequency))
         t_sky_mK = system_temperature_k(frequency) * 1000.0
         k_factor = (
             2.0
@@ -1032,21 +1314,35 @@ def _chromatic_rows(
             shell_k = math.sqrt(max(0.0, K_PER_MPC * K_PER_MPC - k_perp * k_perp))
             if shell_k > slope_h * k_perp:
                 nominal_window += 1
-        for sigma in SIGMA_GRID:
+        tau_horizon = geo.b_core_max_m / C_M_S
+        tau_sep = geo.b_core_max_m * separation / C_M_S
+        for sigma in sigma_list:
             sum_h_shell = 0.0
             sum_b_shell = 0.0
             sum_h_int = 0.0
             sum_all = 0.0
             sum_eps = 0.0
             used_baselines = 0
-            for index in range(N_REALIZATIONS):
+            collect_here = (
+                spectrum is not None
+                and math.isclose(frequency, diag_frequency, abs_tol=1.0)
+                and sigma == DIAG_SIGMA_M
+                and n_chan == N_CHAN
+                and n_real == N_REALIZATIONS
+            )
+            for index in range(n_real):
                 rng_gains = make_rng("gains", index)
                 rng_position = make_rng("position", index, _sigma_tag(sigma), _freq_tag(frequency))
                 eta, phi, gains = _draw_gains(rng_gains, n_core)
+                gain_snapshot = tuple(gains)
                 coords = _perturb(system.coords, sigma, rng_position)
                 gain_conj = [value.conjugate() for value in gains]
                 residuals: list[list[complex]] = []
                 skies: list[list[complex]] = []
+                phi_track: list[list[float]] = []
+                vis_track: list[list[complex]] = []
+                raw_track: list[list[float]] = []
+                prev_delta = None
                 eps_here = 0.0
                 for channel, nu in enumerate(nus):
                     wavenumber = 2.0 * math.pi * nu / C_M_S
@@ -1066,10 +1362,17 @@ def _chromatic_rows(
                         vis[eq_index] = gains[eq.i] * gain_conj[eq.j] * sky_value
                     skies.append(sky_row)
                     logs = [math.log(abs(value)) for value in vis]
-                    phases = _align_phases(
-                        [math.atan2(value.imag, value.real) for value in vis],
-                        system.group_eqs,
-                    )
+                    raw_phases = [math.atan2(value.imag, value.real) for value in vis]
+                    if collect_here:
+                        jumps, prev_delta = _branch_jump_count(raw_phases, prev_delta, system.group_eqs)
+                        spectrum["branch_jumps"] += jumps
+                        phi_pending = True
+                        if index == 0:
+                            vis_track.append(list(vis))
+                            raw_track.append(raw_phases)
+                    else:
+                        phi_pending = False
+                    phases = _align_phases(raw_phases, system.group_eqs)
                     rhs_amp = [0.0] * n_unk
                     rhs_phase = [0.0] * n_unk
                     for eq, log_value, phase_value in zip(equations, logs, phases):
@@ -1092,8 +1395,36 @@ def _chromatic_rows(
                         delta = value - 1.0
                         err_sum += delta.real * delta.real + delta.imag * delta.imag
                     residuals.append(residual)
+                    if phi_pending:
+                        phi_track.append(phi_error)
                     if channel == nearest:
                         eps_here = math.sqrt(err_sum / n_core)
+                if collect_here:
+                    span = max(
+                        abs(gains[ant].real - gain_snapshot[ant].real)
+                        + abs(gains[ant].imag - gain_snapshot[ant].imag)
+                        for ant in range(n_core)
+                    )
+                    spectrum["true_gain_span"] = max(spectrum["true_gain_span"], span)
+                    _accumulate_gain_spectrum(
+                        spectrum, residuals, phi_track, window, cosines, sines, dnu, tau_horizon, tau_sep
+                    )
+                    if index == 0:
+                        spectrum["unwrap_max_abs"] = max(
+                            spectrum["unwrap_max_abs"],
+                            _unwrap_max_abs(
+                                system,
+                                amp_cols,
+                                phase_cols,
+                                vis_track,
+                                raw_track,
+                                eta,
+                                phi,
+                                amp_basis,
+                                phase_basis,
+                                residuals,
+                            ),
+                        )
                 sum_eps += eps_here
                 for eq_index, eq in enumerate(equations):
                     dx = coords[eq.i][0] - coords[eq.j][0]
@@ -1108,13 +1439,13 @@ def _chromatic_rows(
                     power = 0.0
                     raw = []
                     ms = []
-                    for channel in range(N_CHAN):
+                    for channel in range(n_chan):
                         sky_value = skies[channel][eq_index]
                         raw.append(sky_value)
                         power += sky_value.real * sky_value.real + sky_value.imag * sky_value.imag
                         gain_m = residuals[channel][eq.i] * residuals[channel][eq.j].conjugate()
                         ms.append(gain_m)
-                    power /= N_CHAN
+                    power /= n_chan
                     if power <= 0.0:
                         raise RuntimeError("foreground visibility power is zero")
                     scale = t_sky_mK / math.sqrt(power)
@@ -1123,11 +1454,11 @@ def _chromatic_rows(
                     for gain_m in ms:
                         mean_re += gain_m.real
                         mean_im += gain_m.imag
-                    mean_re /= N_CHAN
-                    mean_im /= N_CHAN
+                    mean_re /= n_chan
+                    mean_im /= n_chan
                     sample_re = []
                     sample_im = []
-                    for channel in range(N_CHAN):
+                    for channel in range(n_chan):
                         dm_re = ms[channel].real - mean_re
                         dm_im = ms[channel].imag - mean_im
                         mixed_re = raw[channel].real * dm_re - raw[channel].imag * dm_im
@@ -1138,17 +1469,17 @@ def _chromatic_rows(
                     acc_b_shell = 0.0
                     acc_h_int = 0.0
                     acc_all = 0.0
-                    for bin_index in range(N_CHAN):
+                    for bin_index in range(n_chan):
                         re = 0.0
                         im = 0.0
                         row_c = cosines[bin_index]
                         row_s = sines[bin_index]
-                        for channel in range(N_CHAN):
+                        for channel in range(n_chan):
                             re += sample_re[channel] * row_c[channel] - sample_im[channel] * row_s[channel]
                             im += sample_re[channel] * row_s[channel] + sample_im[channel] * row_c[channel]
-                        bin_power = (re * re + im * im) / (N_CHAN * N_CHAN)
+                        bin_power = (re * re + im * im) / (n_chan * n_chan)
                         acc_all += bin_power
-                        signed = bin_index if bin_index <= N_CHAN // 2 else bin_index - N_CHAN
+                        signed = bin_index if bin_index <= n_chan // 2 else bin_index - n_chan
                         k_par = abs(k_factor * (signed / period))
                         k_abs = math.hypot(k_par, k_perp)
                         on_shell = abs(k_abs - K_PER_MPC) <= SHELL_HALF
@@ -1168,13 +1499,13 @@ def _chromatic_rows(
             ratio_b_shell = sum_b_shell / count_base / D2S_MK2
             ratio_h_int = sum_h_int / count_base / D2S_MK2
             ratio_all = sum_all / count_base / D2S_MK2
-            eps_mean = sum_eps / N_REALIZATIONS
+            eps_mean = sum_eps / n_real
             rows.append(
                 ChromaticRow(
                     frequency_hz=frequency,
                     sigma_m=sigma,
-                    n_real=N_REALIZATIONS,
-                    n_chan=N_CHAN,
+                    n_real=n_real,
+                    n_chan=n_chan,
                     band_lo_hz=lo,
                     band_hi_hz=hi,
                     ratio_horizon_shell=ratio_h_shell,
@@ -1186,6 +1517,7 @@ def _chromatic_rows(
                     leakage_proxy=_leakage(eps_mean, frequency, signal_mK),
                     n_baselines_window=nominal_window,
                     n_baselines=n_eq,
+                    sky=sky_name,
                 )
             )
     return tuple(rows)
@@ -1308,7 +1640,7 @@ def _compact_geoms(
     return tuple(rows)
 
 
-def _chromatic_budgets(rows: Sequence[ChromaticRow]) -> tuple:
+def _chromatic_budgets(rows: Sequence[ChromaticRow], label: str = "") -> tuple:
     specs = (
         (BUDGET_H1, 1.0, "ratio_horizon_shell"),
         (BUDGET_H5, 0.2, "ratio_horizon_shell"),
@@ -1322,9 +1654,92 @@ def _chromatic_budgets(rows: Sequence[ChromaticRow]) -> tuple:
     for frequency in clock_frequencies_hz():
         series = sorted(by_frequency[frequency], key=lambda item: item.sigma_m)
         for name, target, field in specs:
+            budget_name = f"{label}_{name}" if label else name
             points = [(item.sigma_m, getattr(item, field)) for item in series]
-            budgets.append(_budget_from_points(frequency, name, target, points))
+            budgets.append(_budget_from_points(frequency, budget_name, target, points))
     return tuple(budgets)
+
+
+def _horizon_at(rows: Sequence[ChromaticRow], frequency_hz: float, sigma_m: float) -> ChromaticRow:
+    matches = [
+        row
+        for row in rows
+        if math.isclose(row.frequency_hz, frequency_hz, abs_tol=1.0) and row.sigma_m == sigma_m
+    ]
+    if len(matches) != 1:
+        raise RuntimeError(f"expected one chromatic row at {frequency_hz} Hz and sigma {sigma_m}")
+    return matches[0]
+
+
+def _sigma_square_index(rows: Sequence[ChromaticRow], frequency_hz: float) -> float:
+    low = _horizon_at(rows, frequency_hz, SCALE_LO_M).ratio_horizon_shell
+    high = _horizon_at(rows, frequency_hz, SCALE_HI_M).ratio_horizon_shell
+    if low <= 0.0:
+        raise RuntimeError("sigma^2 index needs a positive horizon-shell ratio at 1e-8 m")
+    return (high / low) / SCALE_FACTOR
+
+
+def _fraction(part: float, total: float) -> float:
+    if total <= 0.0:
+        return 0.0
+    return part / total
+
+
+def _diagnostic_rows(
+    system,
+    chromatic_by_sky: dict[str, tuple[ChromaticRow, ...]],
+    spectra: dict[str, dict[str, float]],
+    convergence: dict[str, dict[int, float]],
+    frequency_hz: float,
+) -> tuple[DiagnosticRow, ...]:
+    b_max = 0.0
+    for eq in system.equations:
+        dx = system.coords[eq.i][0] - system.coords[eq.j][0]
+        dy = system.coords[eq.i][1] - system.coords[eq.j][1]
+        b_max = max(b_max, math.hypot(dx, dy))
+    catalog = (
+        (SKY_ONE_NAME, SKY_ONE),
+        (SKY_FOUR, SKY_SOURCES),
+        (SKY_MANY_NAME, SKY_MANY),
+    )
+    rows = []
+    for sky_name, sources in catalog:
+        spectrum = spectra[sky_name]
+        grid = chromatic_by_sky[sky_name]
+        sample = _horizon_at(grid, frequency_hz, DIAG_SIGMA_M)
+        separation = _max_separation(sources)
+        total = spectrum["power_total"]
+        rows.append(
+            DiagnosticRow(
+                sky=sky_name,
+                n_sources=len(sources),
+                max_separation=separation,
+                frequency_hz=frequency_hz,
+                sigma_m=DIAG_SIGMA_M,
+                n_real=N_REALIZATIONS,
+                true_gain_span=spectrum["true_gain_span"],
+                unwrap_max_abs=spectrum["unwrap_max_abs"],
+                highbin_fraction=_fraction(spectrum["power_highbin"], total),
+                beyond_sep_fraction=_fraction(spectrum["power_beyond_sep"], total),
+                beyond_horizon_fraction=_fraction(spectrum["power_beyond_horizon"], total),
+                beyond_sum_fraction=_fraction(spectrum["power_beyond_sum"], total),
+                tau_horizon_s=b_max / C_M_S,
+                tau_sep_s=b_max * separation / C_M_S,
+                phase_second_diff=(
+                    spectrum["phase_diff_sum"] / spectrum["phase_diff_count"]
+                    if spectrum["phase_diff_count"]
+                    else 0.0
+                ),
+                ratio_horizon_shell=sample.ratio_horizon_shell,
+                ratio_buffer_shell=sample.ratio_buffer_shell,
+                sigma_square_index=_sigma_square_index(grid, frequency_hz),
+                ratio_n11=convergence[sky_name][11],
+                ratio_n21=convergence[sky_name][21],
+                ratio_n41=convergence[sky_name][41],
+                n_conv=CONV_N_REAL,
+            )
+        )
+    return tuple(rows)
 
 
 def _budget_phrase(row) -> str:
@@ -1362,6 +1777,9 @@ def _unknown_threshold(budgets, sensitivity: dict[str, str]) -> str:
         "The same buffer at <= 0.2 (calculated): "
         f"{_budget_by_frequency(budgets, BUDGET_B5)}. "
         "Required survey accuracy is sigma_survey <= the allowable sigma_u. "
+        "The allowance uses the four point sources in sim.beamformer_cal. "
+        "A single source at direction cosines l = 0.3, m = 0.2 and a deterministic "
+        "direction-cosine lattice are controls. They do not set this allowance. "
         "DEC-009 reference band 0.05-0.20 m (planning estimate)."
     )
 
@@ -1471,6 +1889,9 @@ def _build_checks(
     amp_cols,
     phase_cols,
     buffer: float,
+    diagnostics: Sequence[DiagnosticRow] = (),
+    control_budgets: Sequence = (),
+    budgets: Sequence = (),
 ) -> tuple[Check, ...]:
     checks: list[Check] = []
     slope_ok = True
@@ -1675,6 +2096,92 @@ def _build_checks(
     ))
     retained_ok = all(0.0 <= row.f_full <= 1.0 and 0.0 <= row.f_core <= 1.0 for row in retention)
     checks.append(_check("retention_bounds", retained_ok, "retention fractions lie in [0, 1]"))
+    checks.extend(_diagnostic_checks(diagnostics, control_budgets, budgets))
+    return tuple(checks)
+
+
+def _allowance_rank(budget) -> float:
+    if budget.status == "below":
+        return 0.0
+    if budget.status == "above":
+        return math.inf
+    if budget.sigma_m is None:
+        return math.nan
+    return budget.sigma_m
+
+
+def _diagnostic_checks(diagnostics: Sequence[DiagnosticRow], control_budgets, budgets) -> tuple[Check, ...]:
+    checks: list[Check] = []
+    by_sky = {row.sky: row for row in diagnostics}
+    present = SKY_ONE_NAME in by_sky and SKY_FOUR in by_sky and SKY_MANY_NAME in by_sky
+    smooth = False
+    detail = "diagnostic rows are missing"
+    if present:
+        one = by_sky[SKY_ONE_NAME]
+        four = by_sky[SKY_FOUR]
+        smooth = (
+            one.true_gain_span == 0.0
+            and four.true_gain_span == 0.0
+            and by_sky[SKY_MANY_NAME].true_gain_span == 0.0
+            and one.unwrap_max_abs < 1.0e-8
+            and four.unwrap_max_abs < 1.0e-8
+            and by_sky[SKY_MANY_NAME].unwrap_max_abs < 1.0e-8
+            and one.highbin_fraction < 1.0e-4
+            and four.highbin_fraction > 1.0e-2
+            and four.highbin_fraction > 100.0 * one.highbin_fraction
+        )
+        detail = (
+            f"one high-bin {one.highbin_fraction:.3e}, four high-bin {four.highbin_fraction:.3e}, "
+            f"unwrap {one.unwrap_max_abs:.3e} {four.unwrap_max_abs:.3e} "
+            f"{by_sky[SKY_MANY_NAME].unwrap_max_abs:.3e}"
+        )
+    checks.append(_check("diagnostic_smooth_control", smooth, detail))
+    scale_ok = present and all(0.5 <= row.sigma_square_index <= 2.0 for row in diagnostics)
+    scale_detail = ", ".join(f"{row.sky} {row.sigma_square_index:.3f}" for row in diagnostics)
+    checks.append(_check(
+        "diagnostic_sigma_square",
+        scale_ok,
+        f"horizon-shell ratio from 1e-8 m to 1e-6 m over 10000 is {scale_detail}",
+    ))
+    conv_ok = present and all(
+        row.ratio_n21 > 0.0 and 0.5 <= row.ratio_n41 / row.ratio_n21 <= 2.0 for row in diagnostics
+    )
+    conv_detail = ", ".join(
+        f"{row.sky} N21 {row.ratio_n21:.3e} N41 {row.ratio_n41:.3e}" for row in diagnostics
+    )
+    checks.append(_check(
+        "diagnostic_convergence",
+        conv_ok,
+        f"N=41 over N=21 at 4 realizations is {conv_detail}",
+    ))
+    order_ok = bool(control_budgets) and bool(budgets)
+    order_bits = []
+    for frequency in clock_frequencies_hz():
+        if not control_budgets or not budgets:
+            break
+        one = next(
+            item
+            for item in control_budgets
+            if item.frequency_hz == frequency and item.budget == f"{SKY_ONE_NAME}_{BUDGET_H1}"
+        )
+        many = next(
+            item
+            for item in control_budgets
+            if item.frequency_hz == frequency and item.budget == f"{SKY_MANY_NAME}_{BUDGET_H1}"
+        )
+        four = next(item for item in budgets if item.frequency_hz == frequency and item.budget == BUDGET_H1)
+        ranks = (_allowance_rank(one), _allowance_rank(four), _allowance_rank(many))
+        order_bits.append(
+            f"{_mhz(frequency)} {one.status} {_budget_phrase(one)}; "
+            f"{four.status} {_budget_phrase(four)}; {many.status} {_budget_phrase(many)}"
+        )
+        if not (ranks[0] + 1.0e-30 >= ranks[1] and ranks[1] + 1.0e-30 >= ranks[2]):
+            order_ok = False
+    checks.append(_check(
+        "diagnostic_control_order",
+        order_ok,
+        "horizon SNR=1 allowances order one, four, lattice; " + "; ".join(order_bits),
+    ))
     return tuple(checks)
 
 
@@ -1693,8 +2200,55 @@ def evaluate_study() -> Study:
         raise RuntimeError("placeholder no-wedge threshold is missing")
     compact = _compact_geoms(geometry, n_core, anchor.n_clusters)
     signal = _signal_mK()
-    chromatic = _chromatic_rows(system, geometry, buffer, signal, amp_cols, phase_cols)
+    spectra = {
+        SKY_FOUR: _empty_spectrum(),
+        SKY_ONE_NAME: _empty_spectrum(),
+        SKY_MANY_NAME: _empty_spectrum(),
+    }
+    sky_catalog = (
+        (SKY_FOUR, SKY_SOURCES),
+        (SKY_ONE_NAME, SKY_ONE),
+        (SKY_MANY_NAME, SKY_MANY),
+    )
+    chromatic_by_sky: dict[str, tuple[ChromaticRow, ...]] = {}
+    for sky_name, sources in sky_catalog:
+        chromatic_by_sky[sky_name] = _chromatic_rows(
+            system,
+            geometry,
+            buffer,
+            signal,
+            amp_cols,
+            phase_cols,
+            sources=sources,
+            sky_name=sky_name,
+            spectrum=spectra[sky_name],
+        )
+    chromatic = chromatic_by_sky[SKY_FOUR]
+    controls = chromatic_by_sky[SKY_ONE_NAME] + chromatic_by_sky[SKY_MANY_NAME]
     budgets = _chromatic_budgets(chromatic)
+    control_budgets = _chromatic_budgets(chromatic_by_sky[SKY_ONE_NAME], SKY_ONE_NAME) + _chromatic_budgets(
+        chromatic_by_sky[SKY_MANY_NAME], SKY_MANY_NAME
+    )
+    diag_frequency = observed_frequency_hz(Z_EVAL)
+    convergence: dict[str, dict[int, float]] = {name: {} for name, _sources in sky_catalog}
+    for n_conv in CONV_CHANNELS:
+        for sky_name, sources in sky_catalog:
+            conv_rows = _chromatic_rows(
+                system,
+                geometry,
+                buffer,
+                signal,
+                amp_cols,
+                phase_cols,
+                sources=sources,
+                sky_name=sky_name,
+                frequencies=(diag_frequency,),
+                sigmas=(DIAG_SIGMA_M,),
+                n_chan=n_conv,
+                n_real=CONV_N_REAL,
+            )
+            convergence[sky_name][n_conv] = conv_rows[0].ratio_horizon_shell
+    diagnostics = _diagnostic_rows(system, chromatic_by_sky, spectra, convergence, diag_frequency)
     placement_rows = _read_placement_rows()
     sensitivity = _placement_sigma_map(placement_rows, "snr_loss_10")
     proxy = _placement_sigma_map(placement_rows, "leakage_snr1")
@@ -1715,6 +2269,9 @@ def evaluate_study() -> Study:
         amp_cols,
         phase_cols,
         buffer,
+        diagnostics,
+        control_budgets,
+        budgets,
     )
     return Study(
         geometry=geometry,
@@ -1722,6 +2279,9 @@ def evaluate_study() -> Study:
         compact=compact,
         thresholds=thresholds,
         chromatic=chromatic,
+        controls=controls,
+        control_budgets=control_budgets,
+        diagnostics=diagnostics,
         budgets=budgets,
         summary=summary,
         checks=checks,
@@ -1823,6 +2383,40 @@ def csv_rows(study: Study) -> tuple[tuple[str, ...], ...]:
         _add(rows, "chromatic", "all", case, "ratio", format_sci(row.ratio_chromatic), "1", RESULT_CALCULATED)
         _add(rows, "chromatic", "proxy", case, "leakage", format_sci(row.leakage_proxy), "1", RESULT_CALCULATED)
         _add(rows, "chromatic", "epsilon", case, "epsilon_rms", format_sci(row.epsilon_rms), "1", RESULT_CALCULATED)
+    for row in study.controls:
+        case = f"sky={row.sky};f={_mhz(row.frequency_hz)};sigma={_num(row.sigma_m)}"
+        _add(rows, "control", "horizon_shell", case, "ratio", format_sci(row.ratio_horizon_shell), "1", RESULT_CALCULATED)
+        _add(rows, "control", "buffer_shell", case, "ratio", format_sci(row.ratio_buffer_shell), "1", RESULT_CALCULATED)
+        _add(rows, "control", "epsilon", case, "epsilon_rms", format_sci(row.epsilon_rms), "1", RESULT_CALCULATED)
+    for row in study.diagnostics:
+        case = f"sky={row.sky};f={_mhz(row.frequency_hz)};sigma={_num(row.sigma_m)}"
+        _add(rows, "diagnostic", row.sky, case, "n_sources", str(row.n_sources), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "max_separation", _num(row.max_separation), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "true_gain_span", format_sci(row.true_gain_span), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "unwrap_max_abs", format_sci(row.unwrap_max_abs), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "highbin_fraction", format_sci(row.highbin_fraction), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "beyond_sep_fraction", format_sci(row.beyond_sep_fraction), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "beyond_horizon_fraction", format_sci(row.beyond_horizon_fraction), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "beyond_sum_fraction", format_sci(row.beyond_sum_fraction), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "tau_horizon_s", format_sci(row.tau_horizon_s), "s", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "tau_sep_s", format_sci(row.tau_sep_s), "s", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "phase_second_diff", format_sci(row.phase_second_diff), "rad", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "sigma_square_index", _num(row.sigma_square_index), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "ratio_n11", format_sci(row.ratio_n11), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "ratio_n21", format_sci(row.ratio_n21), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "ratio_n41", format_sci(row.ratio_n41), "1", RESULT_CALCULATED)
+        _add(rows, "diagnostic", row.sky, case, "n_conv", str(row.n_conv), "1", RESULT_PLANNING)
+        for frequency in clock_frequencies_hz():
+            grid = study.chromatic if row.sky == SKY_FOUR else tuple(item for item in study.controls if item.sky == row.sky)
+            index = _sigma_square_index(grid, frequency)
+            scale_case = f"sky={row.sky};f={_mhz(frequency)}"
+            _add(rows, "diagnostic", row.sky, scale_case, "sigma_square_index", _num(index), "1", RESULT_CALCULATED)
+    for row in study.control_budgets:
+        case = f"f={_mhz(row.frequency_hz)};budget={row.budget}"
+        _add(rows, "budget", row.budget, case, "status", row.status, "text", RESULT_CALCULATED)
+        _add(rows, "budget", row.budget, case, "target", _num(row.target), "1", RESULT_PLANNING)
+        sigma = _num(row.sigma_m) if row.sigma_m is not None else row.status
+        _add(rows, "budget", row.budget, case, "sigma_m", sigma, "m", RESULT_CALCULATED)
     for row in study.budgets:
         case = f"f={_mhz(row.frequency_hz)};budget={row.budget}"
         _add(rows, "budget", row.budget, case, "status", row.status, "text", RESULT_CALCULATED)
@@ -1899,6 +2493,150 @@ def _gap_clause(label: str, reference: float, budget, result_class: str) -> str:
         f"{label} is {_num(reference)} m, a factor {format_sci(ratio)} above the chromatic allowance "
         f"({result_class} length over calculated sigma_u)."
     )
+
+
+def _diagnostic_lines(study: Study) -> list[str]:
+    one = next(row for row in study.diagnostics if row.sky == SKY_ONE_NAME)
+    four = next(row for row in study.diagnostics if row.sky == SKY_FOUR)
+    many = next(row for row in study.diagnostics if row.sky == SKY_MANY_NAME)
+    lines = [
+        "## Residual diagnostics",
+        "",
+        "The budget sky remains the four point sources in `sim.beamformer_cal`. "
+        "Two controls use the same gains, the same position draws, and the same per-channel redundant solve. "
+        f"The single-source control is one off-zenith point at direction cosines l = 0.3 and m = 0.2, flux 1. "
+        f"The lattice control has {many.n_sources} equal-flux sources. "
+        "l and m each run over -0.6, -0.4, -0.2, 0, 0.2, 0.4, and 0.6, and a source is kept when "
+        "l^2 + m^2 <= 0.36. Every flux is 1. The list is fixed. It does not use a random draw. "
+        "The gain draw and the position draw sit outside the channel loop. "
+        "The true gain vector applied on the first channel is the vector applied on the last channel.",
+        "",
+        "A fixed baseline error adds the phase 2 pi nu b·delta / c. "
+        "On one tone that phase is linear in frequency. "
+        "After the tilt and the mean phase are projected out, the residual stays at delays inside the horizon. "
+        "Its high-delay power is the Blackman-Harris sidelobe floor. "
+        "Several tones make log|V| and arg(V) inside a nominal redundant group differ from baseline to baseline. "
+        "Those differences already carry combination delays of the source tones. "
+        "The per-channel log-gain solution inherits that spectrum. "
+        "A continuous phase reference, unwrapped along frequency and aligned once from channel 0, "
+        "leaves the projected residual unchanged at the roundoff recorded below. "
+        "The normal matrix is factored once. Its pivot path does not change with channel. "
+        "The fast part of the four-source residual is therefore the multi-source calibration residual.",
+        "",
+        "Barry et al. 2016 (arXiv:1603.00607) show that per-frequency calibration with an incomplete sky model "
+        "contaminates power-spectrum modes that would otherwise stay clear of the foregrounds. "
+        "Ewall-Wice et al. 2017 (arXiv:1610.02689) show that visibility errors which follow the wedge "
+        "put frequency structure into per-frequency gain solutions. "
+        "Both papers analyze sky-based calibration. "
+        "This calculation is redundant calibration with non-redundant true positions. "
+        "The shared result is that a per-frequency gain solution carries spectral structure from the visibilities, "
+        "and the product of that structure with the foreground leaks outside the horizon wedge.",
+        "",
+        f"The delay cuts use the core diagonal b_max = {_num(four.tau_horizon_s * C_M_S)} m. "
+        f"tau_horizon = b_max / c = {format_sci(four.tau_horizon_s)} s (calculated). "
+        "tau_sep = b_max |Δs|_max / c, with |Δs|_max the largest source separation in the plane of direction cosines. "
+        "tau_sum = tau_horizon + tau_sep. "
+        f"High-bin power is the Blackman-Harris delay power in bins |k| >= {HIGH_DELAY_BIN} "
+        "of the mean-subtracted degeneracy-projected complex gain, summed over antennas and the 16 realizations. "
+        f"The rows are at {_mhz(four.frequency_hz)} MHz and sigma_u = {_num(four.sigma_m)} m. "
+        f"The sigma^2 index is the horizon-shell ratio at 1e-6 m divided by the ratio at 1e-8 m, then divided by {format_sci(SCALE_FACTOR)}. "
+        "An index of 1 is exact sigma_u^2 scaling (calculated). "
+        f"N = 11, 21, and 41 are horizon-shell ratios at the same frequency and sigma_u with {CONV_N_REAL} realizations. "
+        "The budget transform stays at 21 channels.",
+        "",
+    ]
+    body = []
+    for row in study.diagnostics:
+        body.append((
+            row.sky,
+            str(row.n_sources),
+            _num(row.max_separation),
+            format_sci(row.true_gain_span),
+            format_sci(row.unwrap_max_abs),
+            format_sci(row.highbin_fraction),
+            format_sci(row.beyond_sep_fraction),
+            format_sci(row.beyond_horizon_fraction),
+            format_sci(row.beyond_sum_fraction),
+            _num(row.sigma_square_index),
+            format_sci(row.ratio_n11),
+            format_sci(row.ratio_n21),
+            format_sci(row.ratio_n41),
+        ))
+    lines.append(_table(
+        (
+            "Sky",
+            "Sources",
+            "max separation",
+            "Gain span",
+            "Unwrap delta",
+            "High-bin fraction",
+            "Beyond sep",
+            "Beyond horizon",
+            "Beyond sum",
+            "sigma^2 index",
+            "N=11",
+            "N=21",
+            "N=41",
+        ),
+        body,
+    ))
+    lines.append("")
+    lines.append(
+        f"For the single source, max |Δs| = 0, so τ_sep = 0 and τ_sum = τ_horizon. "
+        f"The fraction beyond τ_sep is the chromatic fraction. "
+        f"The fraction beyond τ_horizon is {format_sci(one.beyond_horizon_fraction)} (calculated), "
+        f"next to the high-bin fraction {format_sci(one.highbin_fraction)}. "
+        f"The phase second difference is {format_sci(one.phase_second_diff)} rad (calculated). "
+        f"The four-source phase second difference is {format_sci(four.phase_second_diff)} rad (calculated), "
+        f"and {format_sci(four.beyond_sum_fraction)} of its gain-delay power sits beyond τ_sum "
+        f"(τ_sep = {format_sci(four.tau_sep_s)} s, τ_sum = {format_sci(four.tau_horizon_s + four.tau_sep_s)} s). "
+        f"The lattice phase second difference is {format_sci(many.phase_second_diff)} rad. "
+        f"Its horizon-shell ratio at this point is {format_sci(many.ratio_horizon_shell)} (calculated), "
+        f"against {format_sci(four.ratio_horizon_shell)} for four sources and {format_sci(one.ratio_horizon_shell)} for one source. "
+        "The lattice includes spectral nulls of a discrete equal-flux grid. "
+        "A smooth Galactic spectrum is a different sky. The lattice does not set the allowance."
+    )
+    lines.append("")
+    lines.append(
+        "Control allowances use the same log-log targets as the budget. "
+        "The budget column is the four-source allowance already tabulated above."
+    )
+    lines.append("")
+    allow_body = []
+    pairs = (
+        ("horizon SNR=1", BUDGET_H1),
+        ("horizon SNR=5", BUDGET_H5),
+        ("buffer SNR=1", BUDGET_B1),
+        ("buffer SNR=5", BUDGET_B5),
+    )
+    for frequency in clock_frequencies_hz():
+        for label in ("one", "four", "many"):
+            for title, base in pairs:
+                budget_name = base if label == "four" else f"{label}_{base}"
+                if label == "four":
+                    budget = _budget_lookup(study, frequency, budget_name)
+                else:
+                    budget = next(
+                        item
+                        for item in study.control_budgets
+                        if item.frequency_hz == frequency and item.budget == budget_name
+                    )
+                allow_body.append((_mhz(frequency), label, title, budget.status, _budget_phrase(budget)))
+    lines.append(_table(
+        ("Frequency (MHz)", "Sky", "Budget", "Status", "Allowable sigma_u"),
+        allow_body,
+    ))
+    lines.append("")
+    lines.append(
+        "At 50 MHz the four-source horizon SNR = 1 allowance is the revised tolerance used for the comparison below. "
+        "It sits below the 1.636429 m sensitivity tolerance, the 0.576400 m re-placement criterion, "
+        "the DEC-009 0.05-0.20 m band, the DEX 0.30 m location figure, and the HERA 0.004 m low level. "
+        "The gap ratio is each reference length divided by that allowance. "
+        "Required survey accuracy is sigma_survey <= the allowable sigma_u. "
+        "The allowance is calculated. It is not adopted into DEC-009."
+    )
+    lines.append("")
+    return lines
 
 
 def render_markdown(study: Study) -> str:
@@ -2187,6 +2925,7 @@ def render_markdown(study: Study) -> str:
         budget_body,
     ))
     lines.append("")
+    lines.extend(_diagnostic_lines(study))
     lines.append("## Comparison")
     lines.append("")
     lines.append(
@@ -2212,6 +2951,8 @@ def render_markdown(study: Study) -> str:
             _gap_clause("The sensitivity tolerance", sens, horizon, "calculated"),
             _gap_clause("The re-placement criterion", study.re_place_m, horizon, "calculated"),
             _gap_clause("The DEC-009 low edge", 0.05, horizon, "planning estimate"),
+            _gap_clause("The DEC-009 high edge", 0.20, horizon, "planning estimate"),
+            _gap_clause("The HERA low level", 0.004, horizon, "published"),
             _gap_clause("The HERA high case", 0.1, horizon, "published"),
             _gap_clause("The DEX location figure", study.dex_horizontal_m, horizon, "published"),
             f"The horizon-plus-buffer SNR = 1 allowance is {_budget_phrase(buffered)} (calculated).",
@@ -2326,7 +3067,12 @@ def render_document(study: Study | None = None) -> str:
         f"The shell half-width is {_num(SHELL_HALF)} Mpc^-1 (planning estimate). "
         "The 10 MHz band, and the clipped 5 MHz bands at the edges, set the delay resolution. "
         "A constant gain is removed before the transform so a flat residual does not count as leakage. "
-        "The sky is the four point sources of the beamformer study, scaled to T_sky. "
+        "The budget sky is the four point sources of the beamformer study, scaled to T_sky. "
+        "A single source at l = 0.3, m = 0.2 and a deterministic direction-cosine lattice are controls. "
+        "The lattice keeps l and m on a 0.2 grid from -0.6 to 0.6 with l^2 + m^2 <= 0.36 and unit flux. "
+        "Per-channel redundant calibration on several tones leaves a residual whose delay spectrum follows log|V| and arg(V). "
+        "A continuous cross-channel phase reference does not remove it. "
+        "The four-source solve is unchanged. "
         "Sixteen realizations are the DEC-009 count (planning estimate). The sweep is noiseless.",
         "",
         "Rover localization accuracy and visibility-based position accuracy: not found in the sources reviewed. "

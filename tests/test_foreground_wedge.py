@@ -157,6 +157,61 @@ def test_nowedge_matches_intercluster_and_pathfinder(study) -> None:
         assert row.n_clusters == expected
 
 
+def test_residual_diagnostics(study) -> None:
+    by_sky = {row.sky: row for row in study.diagnostics}
+    assert set(by_sky) == {"one", "four", "many"}
+    one = by_sky["one"]
+    four = by_sky["four"]
+    many = by_sky["many"]
+    assert one.n_sources == 1
+    assert four.n_sources == 4
+    assert many.n_sources > four.n_sources
+    assert one.max_separation == 0.0
+    assert (one.true_gain_span, four.true_gain_span, many.true_gain_span) == (0.0, 0.0, 0.0)
+    assert one.unwrap_max_abs < 1.0e-8
+    assert four.unwrap_max_abs < 1.0e-8
+    assert many.unwrap_max_abs < 1.0e-8
+    assert one.highbin_fraction < 1.0e-4
+    assert four.highbin_fraction > 100.0 * one.highbin_fraction
+    assert 0.5 <= four.sigma_square_index <= 2.0
+    assert 0.5 <= four.ratio_n41 / four.ratio_n21 <= 2.0
+    assert one.ratio_horizon_shell < four.ratio_horizon_shell < many.ratio_horizon_shell
+
+    def rank(budget) -> float:
+        if budget.status == "below":
+            return 0.0
+        if budget.status == "above":
+            return math.inf
+        assert budget.sigma_m is not None
+        return budget.sigma_m
+
+    for frequency in clock_frequencies_hz():
+        one_budget = next(
+            item
+            for item in study.control_budgets
+            if item.frequency_hz == frequency and item.budget == "one_chromatic_horizon_snr1"
+        )
+        many_budget = next(
+            item
+            for item in study.control_budgets
+            if item.frequency_hz == frequency and item.budget == "many_chromatic_horizon_snr1"
+        )
+        four_budget = next(
+            item
+            for item in study.budgets
+            if item.frequency_hz == frequency and item.budget == BUDGET_H1
+        )
+        assert rank(one_budget) >= rank(four_budget) >= rank(many_budget)
+    text = render_markdown(study)
+    assert "l = 0.3" in text
+    assert "l^2 + m^2 <= 0.36" in text
+    assert "arXiv:1603.00607" in text
+    assert "arXiv:1610.02689" in text
+    names = {item.name for item in study.checks}
+    assert {"diagnostic_smooth_control", "diagnostic_sigma_square", "diagnostic_convergence", "diagnostic_control_order"} <= names
+    assert all(item.passed for item in study.checks if item.name.startswith("diagnostic_"))
+
+
 def test_chromatic_ratio_is_nondecreasing(study) -> None:
     by_frequency: dict[float, list] = {}
     for row in study.chromatic:

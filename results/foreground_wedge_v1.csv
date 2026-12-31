@@ -1548,6 +1548,402 @@ chromatic,horizon_integrated,f=50.000000;sigma=1.000e-5,ratio,5.339e2,1,calculat
 chromatic,all,f=50.000000;sigma=1.000e-5,ratio,7.573e2,1,calculated
 chromatic,proxy,f=50.000000;sigma=1.000e-5,leakage,4.006e2,1,calculated
 chromatic,epsilon,f=50.000000;sigma=1.000e-5,epsilon_rms,2.655e-6,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-10,ratio,1.152e-9,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-10,ratio,6.607e-10,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-10,epsilon_rms,3.612e-12,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-9,ratio,1.249e-8,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-9,ratio,5.890e-10,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-9,epsilon_rms,3.428e-11,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=3.000e-9,ratio,1.086e-7,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=3.000e-9,ratio,5.784e-10,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=3.000e-9,epsilon_rms,1.058e-10,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-8,ratio,1.222e-6,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-8,ratio,6.874e-10,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-8,epsilon_rms,3.509e-10,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=3.000e-8,ratio,1.148e-5,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=3.000e-8,ratio,1.781e-9,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=3.000e-8,epsilon_rms,1.065e-9,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-7,ratio,1.154e-4,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-7,ratio,1.255e-8,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-7,epsilon_rms,3.343e-9,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=3.000e-7,ratio,9.688e-4,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=3.000e-7,ratio,1.049e-7,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=3.000e-7,epsilon_rms,9.978e-9,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-6,ratio,1.099e-2,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-6,ratio,1.216e-6,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-6,epsilon_rms,3.458e-8,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=3.000e-6,ratio,1.010e-1,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=3.000e-6,ratio,1.099e-5,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=3.000e-6,epsilon_rms,1.026e-7,1,calculated
+control,horizon_shell,sky=one;f=5.000000;sigma=1.000e-5,ratio,1.047e0,1,calculated
+control,buffer_shell,sky=one;f=5.000000;sigma=1.000e-5,ratio,1.157e-4,1,calculated
+control,epsilon,sky=one;f=5.000000;sigma=1.000e-5,epsilon_rms,3.315e-7,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-10,ratio,4.761e-13,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-10,ratio,2.250e-13,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-10,epsilon_rms,1.173e-11,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-9,ratio,1.317e-12,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-9,ratio,2.217e-13,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-9,epsilon_rms,1.219e-10,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=3.000e-9,ratio,5.902e-12,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=3.000e-9,ratio,3.197e-13,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=3.000e-9,epsilon_rms,3.816e-10,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-8,ratio,4.997e-11,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-8,ratio,1.005e-12,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-8,epsilon_rms,1.154e-9,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=3.000e-8,ratio,5.945e-10,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=3.000e-8,ratio,8.100e-12,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=3.000e-8,epsilon_rms,3.637e-9,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-7,ratio,5.423e-9,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-7,ratio,8.397e-11,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-7,epsilon_rms,1.202e-8,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=3.000e-7,ratio,5.520e-8,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=3.000e-7,ratio,7.874e-10,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=3.000e-7,epsilon_rms,3.650e-8,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-6,ratio,5.099e-7,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-6,ratio,8.528e-9,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-6,epsilon_rms,1.204e-7,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=3.000e-6,ratio,4.499e-6,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=3.000e-6,ratio,6.761e-8,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=3.000e-6,epsilon_rms,3.373e-7,1,calculated
+control,horizon_shell,sky=one;f=17.000000;sigma=1.000e-5,ratio,5.421e-5,1,calculated
+control,buffer_shell,sky=one;f=17.000000;sigma=1.000e-5,ratio,7.868e-7,1,calculated
+control,epsilon,sky=one;f=17.000000;sigma=1.000e-5,epsilon_rms,1.155e-6,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-10,ratio,9.578e-13,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-10,ratio,2.395e-14,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-10,epsilon_rms,1.804e-11,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-9,ratio,9.572e-11,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-9,ratio,2.477e-14,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-9,epsilon_rms,1.791e-10,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=3.000e-9,ratio,9.092e-10,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=3.000e-9,ratio,3.556e-14,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=3.000e-9,epsilon_rms,5.444e-10,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-8,ratio,1.192e-8,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-8,ratio,1.746e-13,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-8,epsilon_rms,2.021e-9,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=3.000e-8,ratio,8.336e-8,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=3.000e-8,ratio,1.064e-12,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=3.000e-8,epsilon_rms,5.259e-9,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-7,ratio,9.706e-7,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-7,ratio,1.490e-11,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-7,epsilon_rms,1.988e-8,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=3.000e-7,ratio,1.097e-5,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=3.000e-7,ratio,1.220e-10,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=3.000e-7,epsilon_rms,5.821e-8,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-6,ratio,1.117e-4,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-6,ratio,1.269e-9,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-6,epsilon_rms,1.853e-7,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=3.000e-6,ratio,8.293e-4,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=3.000e-6,ratio,1.104e-8,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=3.000e-6,epsilon_rms,5.403e-7,1,calculated
+control,horizon_shell,sky=one;f=27.315495;sigma=1.000e-5,ratio,1.109e-2,1,calculated
+control,buffer_shell,sky=one;f=27.315495;sigma=1.000e-5,ratio,1.292e-7,1,calculated
+control,epsilon,sky=one;f=27.315495;sigma=1.000e-5,epsilon_rms,1.860e-6,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-10,ratio,6.053e-12,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-10,ratio,9.545e-13,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-10,epsilon_rms,3.634e-11,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-9,ratio,5.593e-10,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-9,ratio,9.453e-11,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-9,epsilon_rms,3.464e-10,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=3.000e-9,ratio,4.941e-9,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=3.000e-9,ratio,7.689e-10,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=3.000e-9,epsilon_rms,1.036e-9,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-8,ratio,6.016e-8,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-8,ratio,1.005e-8,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-8,epsilon_rms,3.627e-9,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=3.000e-8,ratio,4.942e-7,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=3.000e-8,ratio,8.029e-8,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=3.000e-8,epsilon_rms,1.042e-8,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-7,ratio,5.540e-6,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-7,ratio,8.581e-7,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-7,epsilon_rms,3.475e-8,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=3.000e-7,ratio,4.903e-5,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=3.000e-7,ratio,7.942e-6,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=3.000e-7,epsilon_rms,1.030e-7,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-6,ratio,5.450e-4,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-6,ratio,9.318e-5,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-6,epsilon_rms,3.454e-7,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=3.000e-6,ratio,4.978e-3,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=3.000e-6,ratio,8.068e-4,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=3.000e-6,epsilon_rms,1.045e-6,1,calculated
+control,horizon_shell,sky=one;f=50.000000;sigma=1.000e-5,ratio,6.052e-2,1,calculated
+control,buffer_shell,sky=one;f=50.000000;sigma=1.000e-5,ratio,1.013e-2,1,calculated
+control,epsilon,sky=one;f=50.000000;sigma=1.000e-5,epsilon_rms,3.599e-6,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-10,ratio,4.392e-3,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-10,ratio,2.576e-3,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-10,epsilon_rms,4.318e-12,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-9,ratio,5.760e-1,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-9,ratio,3.403e-1,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-9,epsilon_rms,4.243e-11,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=3.000e-9,ratio,5.589e0,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=3.000e-9,ratio,3.342e0,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=3.000e-9,epsilon_rms,1.430e-10,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-8,ratio,4.986e1,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-8,ratio,2.959e1,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-8,epsilon_rms,4.336e-10,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=3.000e-8,ratio,5.645e2,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=3.000e-8,ratio,3.376e2,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=3.000e-8,epsilon_rms,1.249e-9,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-7,ratio,3.672e3,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-7,ratio,2.151e3,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-7,epsilon_rms,4.375e-9,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=3.000e-7,ratio,3.910e4,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=3.000e-7,ratio,2.342e4,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=3.000e-7,epsilon_rms,1.245e-8,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-6,ratio,5.051e5,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-6,ratio,2.981e5,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-6,epsilon_rms,4.374e-8,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=3.000e-6,ratio,3.446e6,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=3.000e-6,ratio,2.034e6,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=3.000e-6,epsilon_rms,1.260e-7,1,calculated
+control,horizon_shell,sky=many;f=5.000000;sigma=1.000e-5,ratio,4.500e7,1,calculated
+control,buffer_shell,sky=many;f=5.000000;sigma=1.000e-5,ratio,2.660e7,1,calculated
+control,epsilon,sky=many;f=5.000000;sigma=1.000e-5,epsilon_rms,4.216e-7,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-10,ratio,9.088e-5,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-10,ratio,4.470e-5,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-10,epsilon_rms,1.994e-11,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-9,ratio,9.824e-3,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-9,ratio,4.722e-3,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-9,epsilon_rms,2.069e-10,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=3.000e-9,ratio,9.490e-2,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=3.000e-9,ratio,4.580e-2,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=3.000e-9,epsilon_rms,6.749e-10,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-8,ratio,1.149e0,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-8,ratio,5.726e-1,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-8,epsilon_rms,2.214e-9,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=3.000e-8,ratio,8.280e0,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=3.000e-8,ratio,4.078e0,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=3.000e-8,epsilon_rms,6.143e-9,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-7,ratio,1.017e2,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-7,ratio,4.998e1,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-7,epsilon_rms,2.109e-8,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=3.000e-7,ratio,9.752e2,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=3.000e-7,ratio,4.728e2,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=3.000e-7,epsilon_rms,6.315e-8,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-6,ratio,1.009e4,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-6,ratio,4.897e3,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-6,epsilon_rms,2.189e-7,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=3.000e-6,ratio,7.389e4,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=3.000e-6,ratio,3.694e4,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=3.000e-6,epsilon_rms,5.801e-7,1,calculated
+control,horizon_shell,sky=many;f=17.000000;sigma=1.000e-5,ratio,1.086e6,1,calculated
+control,buffer_shell,sky=many;f=17.000000;sigma=1.000e-5,ratio,5.247e5,1,calculated
+control,epsilon,sky=many;f=17.000000;sigma=1.000e-5,epsilon_rms,2.105e-6,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-10,ratio,2.910e-6,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-10,ratio,1.505e-6,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-10,epsilon_rms,2.039e-11,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-9,ratio,2.809e-4,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-9,ratio,1.481e-4,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-9,epsilon_rms,2.036e-10,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=3.000e-9,ratio,2.815e-3,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=3.000e-9,ratio,1.442e-3,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=3.000e-9,epsilon_rms,6.505e-10,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-8,ratio,3.456e-2,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-8,ratio,1.808e-2,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-8,epsilon_rms,2.282e-9,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=3.000e-8,ratio,2.626e-1,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=3.000e-8,ratio,1.379e-1,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=3.000e-8,epsilon_rms,6.088e-9,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-7,ratio,2.939e0,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-7,ratio,1.569e0,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-7,epsilon_rms,1.955e-8,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=3.000e-7,ratio,3.160e1,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=3.000e-7,ratio,1.646e1,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=3.000e-7,epsilon_rms,6.765e-8,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-6,ratio,3.236e2,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-6,ratio,1.703e2,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-6,epsilon_rms,2.251e-7,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=3.000e-6,ratio,2.751e3,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=3.000e-6,ratio,1.471e3,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=3.000e-6,epsilon_rms,5.793e-7,1,calculated
+control,horizon_shell,sky=many;f=27.315495;sigma=1.000e-5,ratio,3.044e4,1,calculated
+control,buffer_shell,sky=many;f=27.315495;sigma=1.000e-5,ratio,1.599e4,1,calculated
+control,epsilon,sky=many;f=27.315495;sigma=1.000e-5,epsilon_rms,2.024e-6,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-10,ratio,1.911e-6,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-10,ratio,7.221e-7,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-10,epsilon_rms,6.119e-11,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-9,ratio,1.788e-4,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-9,ratio,6.418e-5,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-9,epsilon_rms,6.133e-10,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=3.000e-9,ratio,1.633e-3,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=3.000e-9,ratio,6.125e-4,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=3.000e-9,epsilon_rms,1.884e-9,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-8,ratio,2.374e-2,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-8,ratio,8.878e-3,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-8,epsilon_rms,6.075e-9,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=3.000e-8,ratio,1.560e-1,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=3.000e-8,ratio,5.945e-2,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=3.000e-8,epsilon_rms,1.741e-8,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-7,ratio,1.812e0,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-7,ratio,6.725e-1,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-7,epsilon_rms,5.942e-8,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=3.000e-7,ratio,1.669e1,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=3.000e-7,ratio,6.239e0,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=3.000e-7,epsilon_rms,1.911e-7,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-6,ratio,1.758e2,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-6,ratio,6.588e1,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-6,epsilon_rms,6.002e-7,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=3.000e-6,ratio,1.947e3,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=3.000e-6,ratio,7.139e2,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=3.000e-6,epsilon_rms,1.825e-6,1,calculated
+control,horizon_shell,sky=many;f=50.000000;sigma=1.000e-5,ratio,2.022e4,1,calculated
+control,buffer_shell,sky=many;f=50.000000;sigma=1.000e-5,ratio,7.513e3,1,calculated
+control,epsilon,sky=many;f=50.000000;sigma=1.000e-5,epsilon_rms,6.535e-6,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,n_sources,1,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,max_separation,0,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,true_gain_span,0,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,unwrap_max_abs,1.285e-13,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,highbin_fraction,8.379e-6,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,beyond_sep_fraction,1.000e0,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,beyond_horizon_fraction,8.379e-6,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,beyond_sum_fraction,8.379e-6,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,tau_horizon_s,3.306e-7,s,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,tau_sep_s,0,s,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,phase_second_diff,1.046e-14,rad,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,sigma_square_index,0.937055,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,ratio_n11,2.570e-4,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,ratio_n21,1.097e-4,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,ratio_n41,6.662e-5,1,calculated
+diagnostic,one,sky=one;f=27.315495;sigma=1.000e-6,n_conv,4,1,planning estimate
+diagnostic,one,sky=one;f=5.000000,sigma_square_index,0.899185,1,calculated
+diagnostic,one,sky=one;f=17.000000,sigma_square_index,1.020451,1,calculated
+diagnostic,one,sky=one;f=27.315495,sigma_square_index,0.937055,1,calculated
+diagnostic,one,sky=one;f=50.000000,sigma_square_index,0.905883,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,n_sources,4,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,max_separation,0.696419,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,true_gain_span,0,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,unwrap_max_abs,2.776e-14,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,highbin_fraction,7.983e-2,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,beyond_sep_fraction,1.548e-1,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,beyond_horizon_fraction,7.983e-2,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,beyond_sum_fraction,3.105e-2,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,tau_horizon_s,3.306e-7,s,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,tau_sep_s,2.303e-7,s,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,phase_second_diff,4.200e-8,rad,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,sigma_square_index,0.928317,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,ratio_n11,4.460e-1,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,ratio_n21,4.600e-1,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,ratio_n41,3.872e-1,1,calculated
+diagnostic,four,sky=four;f=27.315495;sigma=1.000e-6,n_conv,4,1,planning estimate
+diagnostic,four,sky=four;f=5.000000,sigma_square_index,1.119521,1,calculated
+diagnostic,four,sky=four;f=17.000000,sigma_square_index,0.980835,1,calculated
+diagnostic,four,sky=four;f=27.315495,sigma_square_index,0.928317,1,calculated
+diagnostic,four,sky=four;f=50.000000,sigma_square_index,0.831173,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,n_sources,29,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,max_separation,1.200000,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,true_gain_span,0,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,unwrap_max_abs,5.074e-14,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,highbin_fraction,5.193e-2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,beyond_sep_fraction,4.579e-2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,beyond_horizon_fraction,5.193e-2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,beyond_sum_fraction,2.324e-2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,tau_horizon_s,3.306e-7,s,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,tau_sep_s,3.968e-7,s,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,phase_second_diff,1.974e-14,rad,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,sigma_square_index,0.936161,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,ratio_n11,2.552e2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,ratio_n21,3.444e2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,ratio_n41,3.125e2,1,calculated
+diagnostic,many,sky=many;f=27.315495;sigma=1.000e-6,n_conv,4,1,planning estimate
+diagnostic,many,sky=many;f=5.000000,sigma_square_index,1.012997,1,calculated
+diagnostic,many,sky=many;f=17.000000,sigma_square_index,0.877524,1,calculated
+diagnostic,many,sky=many;f=27.315495,sigma_square_index,0.936161,1,calculated
+diagnostic,many,sky=many;f=50.000000,sigma_square_index,0.740580,1,calculated
+budget,one_chromatic_horizon_snr1,f=5.000000;budget=one_chromatic_horizon_snr1,status,inside,text,calculated
+budget,one_chromatic_horizon_snr1,f=5.000000;budget=one_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_horizon_snr1,f=5.000000;budget=one_chromatic_horizon_snr1,sigma_m,9.765e-6,m,calculated
+budget,one_chromatic_horizon_snr5,f=5.000000;budget=one_chromatic_horizon_snr5,status,inside,text,calculated
+budget,one_chromatic_horizon_snr5,f=5.000000;budget=one_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_horizon_snr5,f=5.000000;budget=one_chromatic_horizon_snr5,sigma_m,4.265e-6,m,calculated
+budget,one_chromatic_buffer_snr1,f=5.000000;budget=one_chromatic_buffer_snr1,status,above,text,calculated
+budget,one_chromatic_buffer_snr1,f=5.000000;budget=one_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_buffer_snr1,f=5.000000;budget=one_chromatic_buffer_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr5,f=5.000000;budget=one_chromatic_buffer_snr5,status,above,text,calculated
+budget,one_chromatic_buffer_snr5,f=5.000000;budget=one_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_buffer_snr5,f=5.000000;budget=one_chromatic_buffer_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr1,f=17.000000;budget=one_chromatic_horizon_snr1,status,above,text,calculated
+budget,one_chromatic_horizon_snr1,f=17.000000;budget=one_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_horizon_snr1,f=17.000000;budget=one_chromatic_horizon_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr5,f=17.000000;budget=one_chromatic_horizon_snr5,status,above,text,calculated
+budget,one_chromatic_horizon_snr5,f=17.000000;budget=one_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_horizon_snr5,f=17.000000;budget=one_chromatic_horizon_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr1,f=17.000000;budget=one_chromatic_buffer_snr1,status,above,text,calculated
+budget,one_chromatic_buffer_snr1,f=17.000000;budget=one_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_buffer_snr1,f=17.000000;budget=one_chromatic_buffer_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr5,f=17.000000;budget=one_chromatic_buffer_snr5,status,above,text,calculated
+budget,one_chromatic_buffer_snr5,f=17.000000;budget=one_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_buffer_snr5,f=17.000000;budget=one_chromatic_buffer_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr1,f=27.315495;budget=one_chromatic_horizon_snr1,status,above,text,calculated
+budget,one_chromatic_horizon_snr1,f=27.315495;budget=one_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_horizon_snr1,f=27.315495;budget=one_chromatic_horizon_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr5,f=27.315495;budget=one_chromatic_horizon_snr5,status,above,text,calculated
+budget,one_chromatic_horizon_snr5,f=27.315495;budget=one_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_horizon_snr5,f=27.315495;budget=one_chromatic_horizon_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr1,f=27.315495;budget=one_chromatic_buffer_snr1,status,above,text,calculated
+budget,one_chromatic_buffer_snr1,f=27.315495;budget=one_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_buffer_snr1,f=27.315495;budget=one_chromatic_buffer_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr5,f=27.315495;budget=one_chromatic_buffer_snr5,status,above,text,calculated
+budget,one_chromatic_buffer_snr5,f=27.315495;budget=one_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_buffer_snr5,f=27.315495;budget=one_chromatic_buffer_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr1,f=50.000000;budget=one_chromatic_horizon_snr1,status,above,text,calculated
+budget,one_chromatic_horizon_snr1,f=50.000000;budget=one_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_horizon_snr1,f=50.000000;budget=one_chromatic_horizon_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_horizon_snr5,f=50.000000;budget=one_chromatic_horizon_snr5,status,above,text,calculated
+budget,one_chromatic_horizon_snr5,f=50.000000;budget=one_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_horizon_snr5,f=50.000000;budget=one_chromatic_horizon_snr5,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr1,f=50.000000;budget=one_chromatic_buffer_snr1,status,above,text,calculated
+budget,one_chromatic_buffer_snr1,f=50.000000;budget=one_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,one_chromatic_buffer_snr1,f=50.000000;budget=one_chromatic_buffer_snr1,sigma_m,above,m,calculated
+budget,one_chromatic_buffer_snr5,f=50.000000;budget=one_chromatic_buffer_snr5,status,above,text,calculated
+budget,one_chromatic_buffer_snr5,f=50.000000;budget=one_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,one_chromatic_buffer_snr5,f=50.000000;budget=one_chromatic_buffer_snr5,sigma_m,above,m,calculated
+budget,many_chromatic_horizon_snr1,f=5.000000;budget=many_chromatic_horizon_snr1,status,inside,text,calculated
+budget,many_chromatic_horizon_snr1,f=5.000000;budget=many_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_horizon_snr1,f=5.000000;budget=many_chromatic_horizon_snr1,sigma_m,1.306e-9,m,calculated
+budget,many_chromatic_horizon_snr5,f=5.000000;budget=many_chromatic_horizon_snr5,status,inside,text,calculated
+budget,many_chromatic_horizon_snr5,f=5.000000;budget=many_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_horizon_snr5,f=5.000000;budget=many_chromatic_horizon_snr5,sigma_m,6.068e-10,m,calculated
+budget,many_chromatic_buffer_snr1,f=5.000000;budget=many_chromatic_buffer_snr1,status,inside,text,calculated
+budget,many_chromatic_buffer_snr1,f=5.000000;budget=many_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_buffer_snr1,f=5.000000;budget=many_chromatic_buffer_snr1,sigma_m,1.679e-9,m,calculated
+budget,many_chromatic_buffer_snr5,f=5.000000;budget=many_chromatic_buffer_snr5,status,inside,text,calculated
+budget,many_chromatic_buffer_snr5,f=5.000000;budget=many_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_buffer_snr5,f=5.000000;budget=many_chromatic_buffer_snr5,sigma_m,7.783e-10,m,calculated
+budget,many_chromatic_horizon_snr1,f=17.000000;budget=many_chromatic_horizon_snr1,status,inside,text,calculated
+budget,many_chromatic_horizon_snr1,f=17.000000;budget=many_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_horizon_snr1,f=17.000000;budget=many_chromatic_horizon_snr1,sigma_m,9.350e-9,m,calculated
+budget,many_chromatic_horizon_snr5,f=17.000000;budget=many_chromatic_horizon_snr5,status,inside,text,calculated
+budget,many_chromatic_horizon_snr5,f=17.000000;budget=many_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_horizon_snr5,f=17.000000;budget=many_chromatic_horizon_snr5,sigma_m,4.299e-9,m,calculated
+budget,many_chromatic_buffer_snr1,f=17.000000;budget=many_chromatic_buffer_snr1,status,inside,text,calculated
+budget,many_chromatic_buffer_snr1,f=17.000000;budget=many_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_buffer_snr1,f=17.000000;budget=many_chromatic_buffer_snr1,sigma_m,1.366e-8,m,calculated
+budget,many_chromatic_buffer_snr5,f=17.000000;budget=many_chromatic_buffer_snr5,status,inside,text,calculated
+budget,many_chromatic_buffer_snr5,f=17.000000;budget=many_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_buffer_snr5,f=17.000000;budget=many_chromatic_buffer_snr5,sigma_m,6.057e-9,m,calculated
+budget,many_chromatic_horizon_snr1,f=27.315495;budget=many_chromatic_horizon_snr1,status,inside,text,calculated
+budget,many_chromatic_horizon_snr1,f=27.315495;budget=many_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_horizon_snr1,f=27.315495;budget=many_chromatic_horizon_snr1,sigma_m,5.843e-8,m,calculated
+budget,many_chromatic_horizon_snr5,f=27.315495;budget=many_chromatic_horizon_snr5,status,inside,text,calculated
+budget,many_chromatic_horizon_snr5,f=27.315495;budget=many_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_horizon_snr5,f=27.315495;budget=many_chromatic_horizon_snr5,sigma_m,2.588e-8,m,calculated
+budget,many_chromatic_buffer_snr1,f=27.315495;budget=many_chromatic_buffer_snr1,status,inside,text,calculated
+budget,many_chromatic_buffer_snr1,f=27.315495;budget=many_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_buffer_snr1,f=27.315495;budget=many_chromatic_buffer_snr1,sigma_m,8.001e-8,m,calculated
+budget,many_chromatic_buffer_snr5,f=27.315495;budget=many_chromatic_buffer_snr5,status,inside,text,calculated
+budget,many_chromatic_buffer_snr5,f=27.315495;budget=many_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_buffer_snr5,f=27.315495;budget=many_chromatic_buffer_snr5,sigma_m,3.606e-8,m,calculated
+budget,many_chromatic_horizon_snr1,f=50.000000;budget=many_chromatic_horizon_snr1,status,inside,text,calculated
+budget,many_chromatic_horizon_snr1,f=50.000000;budget=many_chromatic_horizon_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_horizon_snr1,f=50.000000;budget=many_chromatic_horizon_snr1,sigma_m,7.468e-8,m,calculated
+budget,many_chromatic_horizon_snr5,f=50.000000;budget=many_chromatic_horizon_snr5,status,inside,text,calculated
+budget,many_chromatic_horizon_snr5,f=50.000000;budget=many_chromatic_horizon_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_horizon_snr5,f=50.000000;budget=many_chromatic_horizon_snr5,sigma_m,3.389e-8,m,calculated
+budget,many_chromatic_buffer_snr1,f=50.000000;budget=many_chromatic_buffer_snr1,status,inside,text,calculated
+budget,many_chromatic_buffer_snr1,f=50.000000;budget=many_chromatic_buffer_snr1,target,1.000000,1,planning estimate
+budget,many_chromatic_buffer_snr1,f=50.000000;budget=many_chromatic_buffer_snr1,sigma_m,1.216e-7,m,calculated
+budget,many_chromatic_buffer_snr5,f=50.000000;budget=many_chromatic_buffer_snr5,status,inside,text,calculated
+budget,many_chromatic_buffer_snr5,f=50.000000;budget=many_chromatic_buffer_snr5,target,0.200000,1,planning estimate
+budget,many_chromatic_buffer_snr5,f=50.000000;budget=many_chromatic_buffer_snr5,sigma_m,5.478e-8,m,calculated
 budget,chromatic_horizon_snr1,f=5.000000;budget=chromatic_horizon_snr1,status,inside,text,calculated
 budget,chromatic_horizon_snr1,f=5.000000;budget=chromatic_horizon_snr1,target,1.000000,1,planning estimate
 budget,chromatic_horizon_snr1,f=5.000000;budget=chromatic_horizon_snr1,sigma_m,1.496e-8,m,calculated
@@ -1693,7 +2089,7 @@ comparison,dex_planarity,f=50.000000;budget=chromatic_buffer_snr1;ref=dex_planar
 comparison,re_place,f=50.000000;budget=chromatic_horizon_snr1;ref=re_place,gap_ratio,8.734e5,1,calculated
 comparison,re_place,f=50.000000;budget=chromatic_buffer_snr1;ref=re_place,gap_ratio,4.590e5,1,calculated
 summary,unknown core horizontal offset,,class,survey-and-model,text,planning estimate
-summary,unknown core horizontal offset,,threshold,"Sensitivity budget SNR loss <= 10 percent (planning estimate, sigma from sim.placement_tolerance): 5.000000 MHz 24.223489 m; 17.000000 MHz 5.204855 m; 27.315495 MHz 2.891363 m; 50.000000 MHz 1.636429 m. Realistic chromatic leakage replaces the no-avoidance proxy. Horizon-window leaked power over D2s <= 1 (calculated): 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m. Horizon-window leaked power over D2s <= 0.2 (calculated): 5.000000 MHz 6.193e-9 m; 17.000000 MHz 1.701e-7 m; 27.315495 MHz 6.915e-7 m; 50.000000 MHz 2.851e-7 m. Horizon plus the published 0.1 h Mpc^-1 buffer, leaked power over D2s <= 1 (calculated): 5.000000 MHz 2.108e-8 m; 17.000000 MHz 7.589e-7 m; 27.315495 MHz 3.091e-6 m; 50.000000 MHz 1.256e-6 m. The same buffer at <= 0.2 (calculated): 5.000000 MHz 8.468e-9 m; 17.000000 MHz 3.371e-7 m; 27.315495 MHz 1.451e-6 m; 50.000000 MHz 5.732e-7 m. Required survey accuracy is sigma_survey <= the allowable sigma_u. DEC-009 reference band 0.05-0.20 m (planning estimate).",text,calculated
+summary,unknown core horizontal offset,,threshold,"Sensitivity budget SNR loss <= 10 percent (planning estimate, sigma from sim.placement_tolerance): 5.000000 MHz 24.223489 m; 17.000000 MHz 5.204855 m; 27.315495 MHz 2.891363 m; 50.000000 MHz 1.636429 m. Realistic chromatic leakage replaces the no-avoidance proxy. Horizon-window leaked power over D2s <= 1 (calculated): 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m. Horizon-window leaked power over D2s <= 0.2 (calculated): 5.000000 MHz 6.193e-9 m; 17.000000 MHz 1.701e-7 m; 27.315495 MHz 6.915e-7 m; 50.000000 MHz 2.851e-7 m. Horizon plus the published 0.1 h Mpc^-1 buffer, leaked power over D2s <= 1 (calculated): 5.000000 MHz 2.108e-8 m; 17.000000 MHz 7.589e-7 m; 27.315495 MHz 3.091e-6 m; 50.000000 MHz 1.256e-6 m. The same buffer at <= 0.2 (calculated): 5.000000 MHz 8.468e-9 m; 17.000000 MHz 3.371e-7 m; 27.315495 MHz 1.451e-6 m; 50.000000 MHz 5.732e-7 m. Required survey accuracy is sigma_survey <= the allowable sigma_u. The allowance uses the four point sources in sim.beamformer_cal. A single source at direction cosines l = 0.3, m = 0.2 and a deterministic direction-cosine lattice are controls. They do not set this allowance. DEC-009 reference band 0.05-0.20 m (planning estimate).",text,calculated
 summary,known core horizontal offset,,class,survey-and-model,text,planning estimate
 summary,known core horizontal offset,,threshold,"Model the surveyed position. Re-place (must correct) when the spacing rule or the beam rule fails. mean minimum nearest neighbour stays at or above 15.300000 m (0.90 of 17 m, planning estimate); the mean minimum first drops below that at the 1.000000 m grid point, between 0.500000 m and 1.000000 m; a linear interpolation in sigma crosses 15.300000 m at 0.576400 m (calculated). core natural FWHM changes by at most 10 percent and the peak sidelobe rises by at most 1 dB (planning estimates) through the 2.00 m PSF grid (calculated). Calibration residual after the visibility correction is numerical (calculated).",text,calculated
 summary,height and planarity,,class,survey-and-model,text,planning estimate
@@ -1740,3 +2136,11 @@ check,buffer_conversion,,status,pass,text,calculated
 check,buffer_conversion,,detail,0.1 h Mpc^-1 converts with h = H0/100 into Mpc^-1,text,calculated
 check,retention_bounds,,status,pass,text,calculated
 check,retention_bounds,,detail,"retention fractions lie in [0, 1]",text,calculated
+check,diagnostic_smooth_control,,status,pass,text,calculated
+check,diagnostic_smooth_control,,detail,"one high-bin 8.379e-06, four high-bin 7.983e-02, unwrap 1.285e-13 2.776e-14 5.074e-14",text,calculated
+check,diagnostic_sigma_square,,status,pass,text,calculated
+check,diagnostic_sigma_square,,detail,"horizon-shell ratio from 1e-8 m to 1e-6 m over 10000 is one 0.937, four 0.928, many 0.936",text,calculated
+check,diagnostic_convergence,,status,pass,text,calculated
+check,diagnostic_convergence,,detail,"N=41 over N=21 at 4 realizations is one N21 1.097e-04 N41 6.662e-05, four N21 4.600e-01 N41 3.872e-01, many N21 3.444e+02 N41 3.125e+02",text,calculated
+check,diagnostic_control_order,,status,pass,text,calculated
+check,diagnostic_control_order,,detail,"horizon SNR=1 allowances order one, four, lattice; 5.000000 inside 9.765e-6 m; inside 1.496e-8 m; inside 1.306e-9 m; 17.000000 above above 1.000e-5 m; inside 3.795e-7 m; inside 9.350e-9 m; 27.315495 above above 1.000e-5 m; inside 1.587e-6 m; inside 5.843e-8 m; 50.000000 above above 1.000e-5 m; inside 6.599e-7 m; inside 7.468e-8 m",text,calculated

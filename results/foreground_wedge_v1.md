@@ -325,17 +325,90 @@ The budget metric is leaked foreground power in the |k| = 0.1 Mpc^-1 shell divid
 | 50.000000 | chromatic_buffer_snr1 | 1.000000 | inside | 1.256e-6 m |
 | 50.000000 | chromatic_buffer_snr5 | 0.200000 | inside | 5.732e-7 m |
 
+## Residual diagnostics
+
+The budget sky remains the four point sources in `sim.beamformer_cal`. Two controls use the same gains, the same position draws, and the same per-channel redundant solve. The single-source control is one off-zenith point at direction cosines l = 0.3 and m = 0.2, flux 1. The lattice control has 29 equal-flux sources. l and m each run over -0.6, -0.4, -0.2, 0, 0.2, 0.4, and 0.6, and a source is kept when l^2 + m^2 <= 0.36. Every flux is 1. The list is fixed. It does not use a random draw. The gain draw and the position draw sit outside the channel loop. The true gain vector applied on the first channel is the vector applied on the last channel.
+
+A fixed baseline error adds the phase 2 pi nu b·delta / c. On one tone that phase is linear in frequency. After the tilt and the mean phase are projected out, the residual stays at delays inside the horizon. Its high-delay power is the Blackman-Harris sidelobe floor. Several tones make log|V| and arg(V) inside a nominal redundant group differ from baseline to baseline. Those differences already carry combination delays of the source tones. The per-channel log-gain solution inherits that spectrum. A continuous phase reference, unwrapped along frequency and aligned once from channel 0, leaves the projected residual unchanged at the roundoff recorded below. The normal matrix is factored once. Its pivot path does not change with channel. The fast part of the four-source residual is therefore the multi-source calibration residual.
+
+Barry et al. 2016 (arXiv:1603.00607) show that per-frequency calibration with an incomplete sky model contaminates power-spectrum modes that would otherwise stay clear of the foregrounds. Ewall-Wice et al. 2017 (arXiv:1610.02689) show that visibility errors which follow the wedge put frequency structure into per-frequency gain solutions. Both papers analyze sky-based calibration. This calculation is redundant calibration with non-redundant true positions. The shared result is that a per-frequency gain solution carries spectral structure from the visibilities, and the product of that structure with the foreground leaks outside the horizon wedge.
+
+The delay cuts use the core diagonal b_max = 99.126182 m. tau_horizon = b_max / c = 3.306e-7 s (calculated). tau_sep = b_max |Δs|_max / c, with |Δs|_max the largest source separation in the plane of direction cosines. tau_sum = tau_horizon + tau_sep. High-bin power is the Blackman-Harris delay power in bins |k| >= 4 of the mean-subtracted degeneracy-projected complex gain, summed over antennas and the 16 realizations. The rows are at 27.315495 MHz and sigma_u = 1.000e-6 m. The sigma^2 index is the horizon-shell ratio at 1e-6 m divided by the ratio at 1e-8 m, then divided by 1.000e4. An index of 1 is exact sigma_u^2 scaling (calculated). N = 11, 21, and 41 are horizon-shell ratios at the same frequency and sigma_u with 4 realizations. The budget transform stays at 21 channels.
+
+| Sky | Sources | max separation | Gain span | Unwrap delta | High-bin fraction | Beyond sep | Beyond horizon | Beyond sum | sigma^2 index | N=11 | N=21 | N=41 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| one | 1 | 0 | 0 | 1.285e-13 | 8.379e-6 | 1.000e0 | 8.379e-6 | 8.379e-6 | 0.937055 | 2.570e-4 | 1.097e-4 | 6.662e-5 |
+| four | 4 | 0.696419 | 0 | 2.776e-14 | 7.983e-2 | 1.548e-1 | 7.983e-2 | 3.105e-2 | 0.928317 | 4.460e-1 | 4.600e-1 | 3.872e-1 |
+| many | 29 | 1.200000 | 0 | 5.074e-14 | 5.193e-2 | 4.579e-2 | 5.193e-2 | 2.324e-2 | 0.936161 | 2.552e2 | 3.444e2 | 3.125e2 |
+
+For the single source, max |Δs| = 0, so τ_sep = 0 and τ_sum = τ_horizon. The fraction beyond τ_sep is the chromatic fraction. The fraction beyond τ_horizon is 8.379e-6 (calculated), next to the high-bin fraction 8.379e-6. The phase second difference is 1.046e-14 rad (calculated). The four-source phase second difference is 4.200e-8 rad (calculated), and 3.105e-2 of its gain-delay power sits beyond τ_sum (τ_sep = 2.303e-7 s, τ_sum = 5.609e-7 s). The lattice phase second difference is 1.974e-14 rad. Its horizon-shell ratio at this point is 3.236e2 (calculated), against 3.694e-1 for four sources and 1.117e-4 for one source. The lattice includes spectral nulls of a discrete equal-flux grid. A smooth Galactic spectrum is a different sky. The lattice does not set the allowance.
+
+Control allowances use the same log-log targets as the budget. The budget column is the four-source allowance already tabulated above.
+
+| Frequency (MHz) | Sky | Budget | Status | Allowable sigma_u |
+| --- | --- | --- | --- | --- |
+| 5.000000 | one | horizon SNR=1 | inside | 9.765e-6 m |
+| 5.000000 | one | horizon SNR=5 | inside | 4.265e-6 m |
+| 5.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 5.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 5.000000 | four | horizon SNR=1 | inside | 1.496e-8 m |
+| 5.000000 | four | horizon SNR=5 | inside | 6.193e-9 m |
+| 5.000000 | four | buffer SNR=1 | inside | 2.108e-8 m |
+| 5.000000 | four | buffer SNR=5 | inside | 8.468e-9 m |
+| 5.000000 | many | horizon SNR=1 | inside | 1.306e-9 m |
+| 5.000000 | many | horizon SNR=5 | inside | 6.068e-10 m |
+| 5.000000 | many | buffer SNR=1 | inside | 1.679e-9 m |
+| 5.000000 | many | buffer SNR=5 | inside | 7.783e-10 m |
+| 17.000000 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 17.000000 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 17.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 17.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 17.000000 | four | horizon SNR=1 | inside | 3.795e-7 m |
+| 17.000000 | four | horizon SNR=5 | inside | 1.701e-7 m |
+| 17.000000 | four | buffer SNR=1 | inside | 7.589e-7 m |
+| 17.000000 | four | buffer SNR=5 | inside | 3.371e-7 m |
+| 17.000000 | many | horizon SNR=1 | inside | 9.350e-9 m |
+| 17.000000 | many | horizon SNR=5 | inside | 4.299e-9 m |
+| 17.000000 | many | buffer SNR=1 | inside | 1.366e-8 m |
+| 17.000000 | many | buffer SNR=5 | inside | 6.057e-9 m |
+| 27.315495 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 27.315495 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 27.315495 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 27.315495 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 27.315495 | four | horizon SNR=1 | inside | 1.587e-6 m |
+| 27.315495 | four | horizon SNR=5 | inside | 6.915e-7 m |
+| 27.315495 | four | buffer SNR=1 | inside | 3.091e-6 m |
+| 27.315495 | four | buffer SNR=5 | inside | 1.451e-6 m |
+| 27.315495 | many | horizon SNR=1 | inside | 5.843e-8 m |
+| 27.315495 | many | horizon SNR=5 | inside | 2.588e-8 m |
+| 27.315495 | many | buffer SNR=1 | inside | 8.001e-8 m |
+| 27.315495 | many | buffer SNR=5 | inside | 3.606e-8 m |
+| 50.000000 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 50.000000 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 50.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 50.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 50.000000 | four | horizon SNR=1 | inside | 6.599e-7 m |
+| 50.000000 | four | horizon SNR=5 | inside | 2.851e-7 m |
+| 50.000000 | four | buffer SNR=1 | inside | 1.256e-6 m |
+| 50.000000 | four | buffer SNR=5 | inside | 5.732e-7 m |
+| 50.000000 | many | horizon SNR=1 | inside | 7.468e-8 m |
+| 50.000000 | many | horizon SNR=5 | inside | 3.389e-8 m |
+| 50.000000 | many | buffer SNR=1 | inside | 1.216e-7 m |
+| 50.000000 | many | buffer SNR=5 | inside | 5.478e-8 m |
+
+At 50 MHz the four-source horizon SNR = 1 allowance is the revised tolerance used for the comparison below. It sits below the 1.636429 m sensitivity tolerance, the 0.576400 m re-placement criterion, the DEC-009 0.05-0.20 m band, the DEX 0.30 m location figure, and the HERA 0.004 m low level. The gap ratio is each reference length divided by that allowance. Required survey accuracy is sigma_survey <= the allowable sigma_u. The allowance is calculated. It is not adopted into DEC-009.
+
 ## Comparison
 
 Achieved survey accuracies for rover localization or visibility-based position solving: not found in the sources reviewed. The required survey accuracy is sigma_survey <= the allowable sigma_u of the chromatic budget.
 
-At 5.000000 MHz the horizon SNR = 1 allowance is 1.496e-8 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 2.355e-8 m (calculated). The proxy allowance divided by the chromatic allowance is 1.573717 (calculated). The sensitivity tolerance is 24.223489 m, a factor 1.619e9 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 3.852e7 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 3.341e6 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 6.682e6 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 2.005e7 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 2.108e-8 m (calculated).
+At 5.000000 MHz the horizon SNR = 1 allowance is 1.496e-8 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 2.355e-8 m (calculated). The proxy allowance divided by the chromatic allowance is 1.573717 (calculated). The sensitivity tolerance is 24.223489 m, a factor 1.619e9 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 3.852e7 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 3.341e6 above the chromatic allowance (planning estimate length over calculated sigma_u). The DEC-009 high edge is 0.200000 m, a factor 1.336e7 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA low level is 0.004000 m, a factor 2.673e5 above the chromatic allowance (published length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 6.682e6 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 2.005e7 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 2.108e-8 m (calculated).
 
-At 17.000000 MHz the horizon SNR = 1 allowance is 3.795e-7 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 1.465e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.386061 (calculated). The sensitivity tolerance is 5.204855 m, a factor 1.372e7 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 1.519e6 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 1.318e5 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 2.635e5 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 7.906e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 7.589e-7 m (calculated).
+At 17.000000 MHz the horizon SNR = 1 allowance is 3.795e-7 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 1.465e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.386061 (calculated). The sensitivity tolerance is 5.204855 m, a factor 1.372e7 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 1.519e6 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 1.318e5 above the chromatic allowance (planning estimate length over calculated sigma_u). The DEC-009 high edge is 0.200000 m, a factor 5.270e5 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA low level is 0.004000 m, a factor 1.054e4 above the chromatic allowance (published length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 2.635e5 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 7.906e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 7.589e-7 m (calculated).
 
-At 27.315495 MHz the horizon SNR = 1 allowance is 1.587e-6 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 3.459e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.217908 (calculated). The sensitivity tolerance is 2.891363 m, a factor 1.821e6 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 3.631e5 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 3.150e4 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 6.300e4 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 1.890e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 3.091e-6 m (calculated).
+At 27.315495 MHz the horizon SNR = 1 allowance is 1.587e-6 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 3.459e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.217908 (calculated). The sensitivity tolerance is 2.891363 m, a factor 1.821e6 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 3.631e5 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 3.150e4 above the chromatic allowance (planning estimate length over calculated sigma_u). The DEC-009 high edge is 0.200000 m, a factor 1.260e5 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA low level is 0.004000 m, a factor 2.520e3 above the chromatic allowance (published length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 6.300e4 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 1.890e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 3.091e-6 m (calculated).
 
-At 50.000000 MHz the horizon SNR = 1 allowance is 6.599e-7 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 5.526e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.837366 (calculated). The sensitivity tolerance is 1.636429 m, a factor 2.480e6 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 8.734e5 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 7.577e4 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 1.515e5 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 4.546e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 1.256e-6 m (calculated).
+At 50.000000 MHz the horizon SNR = 1 allowance is 6.599e-7 m (calculated). The no-avoidance proxy L = 1 allowance in `sim.placement_tolerance` is 5.526e-7 m (calculated). The proxy allowance divided by the chromatic allowance is 0.837366 (calculated). The sensitivity tolerance is 1.636429 m, a factor 2.480e6 above the chromatic allowance (calculated length over calculated sigma_u). The re-placement criterion is 0.576400 m, a factor 8.734e5 above the chromatic allowance (calculated length over calculated sigma_u). The DEC-009 low edge is 0.050000 m, a factor 7.577e4 above the chromatic allowance (planning estimate length over calculated sigma_u). The DEC-009 high edge is 0.200000 m, a factor 3.031e5 above the chromatic allowance (planning estimate length over calculated sigma_u). The HERA low level is 0.004000 m, a factor 6.061e3 above the chromatic allowance (published length over calculated sigma_u). The HERA high case is 0.100000 m, a factor 1.515e5 above the chromatic allowance (published length over calculated sigma_u). The DEX location figure is 0.300000 m, a factor 4.546e5 above the chromatic allowance (published length over calculated sigma_u). The horizon-plus-buffer SNR = 1 allowance is 1.256e-6 m (calculated).
 
 Orosz et al. 2019 Table 1 give HERA position levels of 0.004 m, 0.02 m, and 0.1 m (published, arXiv:1809.09728). Brinkerink et al. 2025 give DEX location <= 0.30 m and planarity <= 0.19 m (published, arXiv:2504.03418). The DEC-009 planning tolerance is 0.05-0.20 m. Where the chromatic allowance sits below these levels, the ratio above is the gap.
 
@@ -345,7 +418,7 @@ Classes match `sim.placement_tolerance`. The unknown-offset threshold now states
 
 | Mode | Class | Threshold |
 | --- | --- | --- |
-| unknown core horizontal offset | survey-and-model | Sensitivity budget SNR loss <= 10 percent (planning estimate, sigma from sim.placement_tolerance): 5.000000 MHz 24.223489 m; 17.000000 MHz 5.204855 m; 27.315495 MHz 2.891363 m; 50.000000 MHz 1.636429 m. Realistic chromatic leakage replaces the no-avoidance proxy. Horizon-window leaked power over D2s <= 1 (calculated): 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m. Horizon-window leaked power over D2s <= 0.2 (calculated): 5.000000 MHz 6.193e-9 m; 17.000000 MHz 1.701e-7 m; 27.315495 MHz 6.915e-7 m; 50.000000 MHz 2.851e-7 m. Horizon plus the published 0.1 h Mpc^-1 buffer, leaked power over D2s <= 1 (calculated): 5.000000 MHz 2.108e-8 m; 17.000000 MHz 7.589e-7 m; 27.315495 MHz 3.091e-6 m; 50.000000 MHz 1.256e-6 m. The same buffer at <= 0.2 (calculated): 5.000000 MHz 8.468e-9 m; 17.000000 MHz 3.371e-7 m; 27.315495 MHz 1.451e-6 m; 50.000000 MHz 5.732e-7 m. Required survey accuracy is sigma_survey <= the allowable sigma_u. DEC-009 reference band 0.05-0.20 m (planning estimate). |
+| unknown core horizontal offset | survey-and-model | Sensitivity budget SNR loss <= 10 percent (planning estimate, sigma from sim.placement_tolerance): 5.000000 MHz 24.223489 m; 17.000000 MHz 5.204855 m; 27.315495 MHz 2.891363 m; 50.000000 MHz 1.636429 m. Realistic chromatic leakage replaces the no-avoidance proxy. Horizon-window leaked power over D2s <= 1 (calculated): 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m. Horizon-window leaked power over D2s <= 0.2 (calculated): 5.000000 MHz 6.193e-9 m; 17.000000 MHz 1.701e-7 m; 27.315495 MHz 6.915e-7 m; 50.000000 MHz 2.851e-7 m. Horizon plus the published 0.1 h Mpc^-1 buffer, leaked power over D2s <= 1 (calculated): 5.000000 MHz 2.108e-8 m; 17.000000 MHz 7.589e-7 m; 27.315495 MHz 3.091e-6 m; 50.000000 MHz 1.256e-6 m. The same buffer at <= 0.2 (calculated): 5.000000 MHz 8.468e-9 m; 17.000000 MHz 3.371e-7 m; 27.315495 MHz 1.451e-6 m; 50.000000 MHz 5.732e-7 m. Required survey accuracy is sigma_survey <= the allowable sigma_u. The allowance uses the four point sources in sim.beamformer_cal. A single source at direction cosines l = 0.3, m = 0.2 and a deterministic direction-cosine lattice are controls. They do not set this allowance. DEC-009 reference band 0.05-0.20 m (planning estimate). |
 | known core horizontal offset | survey-and-model | Model the surveyed position. Re-place (must correct) when the spacing rule or the beam rule fails. mean minimum nearest neighbour stays at or above 15.300000 m (0.90 of 17 m, planning estimate); the mean minimum first drops below that at the 1.000000 m grid point, between 0.500000 m and 1.000000 m; a linear interpolation in sigma crosses 15.300000 m at 0.576400 m (calculated). core natural FWHM changes by at most 10 percent and the peak sidelobe rises by at most 1 dB (planning estimates) through the 2.00 m PSF grid (calculated). Calibration residual after the visibility correction is numerical (calculated). |
 | height and planarity | survey-and-model | Zenith height phase is a per-antenna phase and is absorbed by the gain phase. Off-zenith height phase is modeled once the height is surveyed. Re-level (must correct) when a planarity survey exceeds the published DEX 0.19 m figure. ISAEV slope-implied neighbour height 0.186309 m is under 0.19 m; MARE_MOSCOVIENSE slope-implied neighbour height 0.104679 m is under 0.19 m; TSIOLKOVSKY slope-implied neighbour height 0.135894 m is under 0.19 m (calculated from the 500 m mean slope; that baseline does not resolve 17 m). |
 | dipole orientation | tolerate / must correct | Tolerate while sin(alpha) <= 0.05 (planning estimate). Must correct (re-align) above that cross-polar fraction. A scalar co-polar factor cos(alpha) is antenna-based and is absorbed by the redundant amplitude solution. |
@@ -354,7 +427,7 @@ Classes match `sim.placement_tolerance`. The unknown-offset threshold now states
 
 ## Checks
 
-All 18 checks passed.
+All 22 checks passed.
 
 | Check | Status | Detail |
 | --- | --- | --- |
@@ -376,5 +449,9 @@ All 18 checks passed.
 | fwhm_range | pass | free-space element FWHM lies in (0, 180] deg |
 | buffer_conversion | pass | 0.1 h Mpc^-1 converts with h = H0/100 into Mpc^-1 |
 | retention_bounds | pass | retention fractions lie in [0, 1] |
+| diagnostic_smooth_control | pass | one high-bin 8.379e-06, four high-bin 7.983e-02, unwrap 1.285e-13 2.776e-14 5.074e-14 |
+| diagnostic_sigma_square | pass | horizon-shell ratio from 1e-8 m to 1e-6 m over 10000 is one 0.937, four 0.928, many 0.936 |
+| diagnostic_convergence | pass | N=41 over N=21 at 4 realizations is one N21 1.097e-04 N41 6.662e-05, four N21 4.600e-01 N41 3.872e-01, many N21 3.444e+02 N41 3.125e+02 |
+| diagnostic_control_order | pass | horizon SNR=1 allowances order one, four, lattice; 5.000000 inside 9.765e-6 m; inside 1.496e-8 m; inside 1.306e-9 m; 17.000000 above above 1.000e-5 m; inside 3.795e-7 m; inside 9.350e-9 m; 27.315495 above above 1.000e-5 m; inside 1.587e-6 m; inside 5.843e-8 m; 50.000000 above above 1.000e-5 m; inside 6.599e-7 m; inside 7.468e-8 m |
 
 Regenerate the tables with `python3 -m sim.foreground_wedge`.
