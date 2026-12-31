@@ -159,6 +159,9 @@ def test_cli_regeneration_is_byte_identical(regenerated) -> None:
         "joint_beats_initial",
         "crlb_scales",
         "identity_pin",
+        "joint_crlb_tighter",
+        "joint_crlb_scales",
+        "joint_crlb_flags",
     ):
         assert name in names
     assert any(row["record"] == "recovery" and "grid=pr24" in row["case"] for row in table)
@@ -344,6 +347,54 @@ def test_diffuse_allowance_keeps_deployment_sigmas(regenerated) -> None:
                     status, sigma = stored[(mhz, mode, _num(epsilon), name)]
                     assert status == view.status
                     assert sigma == text
+
+
+def test_joint_multiband_crlb_is_tighter_and_scales(regenerated) -> None:
+    """The shared-position bound is a CRLB, compared at printed precision."""
+
+    del regenerated
+    idx = _index(_rows(RESULTS_CSV.read_text(encoding="utf-8")))
+    allowances = {}
+    for frequency in clock_frequencies_hz():
+        mhz = _mhz(frequency)
+        allowances[mhz] = idx[("verdict", "joint", f"f={mhz}", "pr25_poly1_h1_m")]
+    hours = ("1000.000000", "10000.000000")
+    joints = []
+    for hour in hours:
+        joint_text = idx[("joint_crlb", "shared", f"hours={hour}", "position_rms_m")]
+        joint = float(joint_text)
+        joints.append(joint)
+        per_values = []
+        for mhz, allowance in allowances.items():
+            case = f"f={mhz};hours={hour}"
+            per_text = idx[("joint_crlb", "per_band", case, "position_rms_m")]
+            shared_text = idx[("joint_crlb", "shared", case, "position_rms_m")]
+            allow_text = idx[("joint_crlb", "shared", case, "allowance_m")]
+            per_values.append(float(per_text))
+            assert shared_text == joint_text
+            assert allow_text == allowance
+            for kind, value in (("per_band", per_text), ("shared", shared_text)):
+                flag = idx[("joint_crlb", kind, case, "meets_pr25")]
+                expect = "meets" if float(value) <= float(allow_text) else "does not meet"
+                assert flag == expect
+            if hour == "1000.000000":
+                assert per_text == idx[("verdict", "crlb", f"f={mhz}", "rms_1000h_m")]
+        assert joint <= min(per_values)
+    expect = joints[0] / math.sqrt(10.0)
+    assert abs(joints[1] - expect) <= 2.0e-3 * expect
+    document = DOC_PATH.read_text(encoding="utf-8")
+    markdown = RESULTS_MD.read_text(encoding="utf-8")
+    for phrase in (
+        "decade-spaced",
+        "iteration-cap residual",
+        "not a stopping-tolerance residual",
+        "not a demonstrated solver result",
+    ):
+        assert phrase in markdown
+        assert phrase in document
+    assert "understates the precision" in document
+    assert "changes no decision" in document
+    assert "closes no issue" in document
 
 
 def test_document_tables_match_markdown(regenerated) -> None:

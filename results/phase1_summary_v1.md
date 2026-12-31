@@ -706,6 +706,59 @@ Headline allowances are the minima of the six-point shell and window grid (half-
 | cs_grid_b5_50p000000_0p080000_bh | 50.000000 MHz, buffer SNR = 5, unsmoothed, sensitivity grid point, half-width 0.080000 Mpc^-1, blackman-harris | grid allowance | 5.203e-7 | m | calculated | sim.cal_smoothing | DEC-009 |
 | cs_grid_b5_50p000000_0p080000_mx | 50.000000 MHz, buffer SNR = 5, unsmoothed, sensitivity grid point, half-width 0.080000 Mpc^-1, mixed | grid allowance | 4.967e-7 | m | calculated | sim.cal_smoothing | DEC-009 |
 
+## Position calibration
+
+Joint solution of element positions and degree-1 log-gains on the diffuse sky, from sim.position_cal (calculated). The solver treats each clock band separately. A joint multi-band Cramér-Rao bound shares the element positions and keeps a degree-1 log-gain in each band. The bands are independent, so the shared-position information is the sum of the per-band position information after those gains are marginalized (calculated). That bound is not a demonstrated solver result. At epsilon = 0 the joint solve recovers a 0.200000 m start to 3.554e-14 m through 1.845e-13 m (calculated). At 50.000000 MHz and epsilon = 0 the joint recovered RMS is 8.186e-13 m at sigma 1.000e-7 m, 8.403e-11 m at 1.000e-6 m, and 7.198e-9 m at 1.000e-5 m, against 3.554e-14 m at 0.200000 m (calculated). That elevation is an iteration-cap residual, not a stopping-tolerance residual. At epsilon = 0 the cap is 1 when sigma is at most 1.000e-5 m and 2 at 1.000e-4 m. The residual stays far below the PR #25 allowance of 2.067e-6 m at this frequency (calculated). The largest fractional sky-model error that still lets the joint horizon SNR = 1 allowance reach 0.050000 m is 5.000000 MHz 0; 17.000000 MHz 1.000e-7; 27.315495 MHz 1.000e-6; 50.000000 MHz 1.000e-6 (calculated). The stricter figure, horizon and buffer at SNR = 1 and SNR = 5, is 5.000000 MHz 0; 17.000000 MHz 1.000e-8; 27.315495 MHz 1.000e-7; 50.000000 MHz 1.000e-7 (calculated). The epsilon grid is decade-spaced (0, 1.000e-8, 1.000e-7, 1.000e-6, 1.000e-5, 1.000e-4, 0.001000, 0.010000; planning estimate), so these tolerances are resolved only to within a decade (calculated). The per-band bound meets the PR #25 allowance at 27.315495 MHz at 1000 h, 17.000000 MHz at 10000 h, 27.315495 MHz at 10000 h, 50.000000 MHz at 10000 h, and does not meet it at 5.000000 MHz at 1000 h, 17.000000 MHz at 1000 h, 50.000000 MHz at 1000 h, 5.000000 MHz at 10000 h (calculated). The shared-position bound is 1.348e-6 m at 1000 h and 4.263e-7 m at 10000 h (calculated). The joint bound changes the per-band result at 17.000000 MHz at 1000 h (does not meet per band, meets for the joint bound); 50.000000 MHz at 1000 h (does not meet per band, meets for the joint bound) (calculated). DEC-011 is proposed and awaiting N Oliver's acceptance. DEC-009 and DEC-010 remain accepted.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| pc_rms020_5p000000 | 5.000000 MHz, joint solve, epsilon = 0, start sigma 0.200000 m | recovered position RMS | 1.845e-13 | m | calculated | sim.position_cal | DEC-011 |
+| pc_eps_h1_5p000000 | 5.000000 MHz, largest epsilon with joint horizon SNR = 1 allowance at 0.050000 m; decade grid | fractional sky-model error | 0 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_eps_all_5p000000 | 5.000000 MHz, largest epsilon with all four joint budgets at 0.050000 m; decade grid | fractional sky-model error | 0 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_pr25_5p000000 | 5.000000 MHz, PR #25 degree-1 conservative horizon SNR = 1 | allowance | 1.053e-7 | m | calculated | sim.position_cal | DEC-011 |
+| pc_hours_pr25_5p000000 | 5.000000 MHz, first grid hour whose per-band CRLB is at or below the PR #25 allowance | integration | none | h | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_1000_5p000000 | 5.000000 MHz, per-band Cramér-Rao bound at 1000 h | position RMS | 1.179e-5 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_1000_5p000000 | 5.000000 MHz, per-band bound against the PR #25 allowance at 1000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_1000_5p000000 | 5.000000 MHz, joint multi-band bound against the PR #25 allowance at 1000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_10000_5p000000 | 5.000000 MHz, per-band Cramér-Rao bound at 10000 h | position RMS | 3.727e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_10000_5p000000 | 5.000000 MHz, per-band bound against the PR #25 allowance at 10000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_10000_5p000000 | 5.000000 MHz, joint multi-band bound against the PR #25 allowance at 10000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_rms020_17p000000 | 17.000000 MHz, joint solve, epsilon = 0, start sigma 0.200000 m | recovered position RMS | 8.412e-14 | m | calculated | sim.position_cal | DEC-011 |
+| pc_eps_h1_17p000000 | 17.000000 MHz, largest epsilon with joint horizon SNR = 1 allowance at 0.050000 m; decade grid | fractional sky-model error | 1.000e-7 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_eps_all_17p000000 | 17.000000 MHz, largest epsilon with all four joint budgets at 0.050000 m; decade grid | fractional sky-model error | 1.000e-8 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_pr25_17p000000 | 17.000000 MHz, PR #25 degree-1 conservative horizon SNR = 1 | allowance | 1.451e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_hours_pr25_17p000000 | 17.000000 MHz, first grid hour whose per-band CRLB is at or below the PR #25 allowance | integration | 10000.000000 | h | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_1000_17p000000 | 17.000000 MHz, per-band Cramér-Rao bound at 1000 h | position RMS | 3.620e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_1000_17p000000 | 17.000000 MHz, per-band bound against the PR #25 allowance at 1000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_1000_17p000000 | 17.000000 MHz, joint multi-band bound against the PR #25 allowance at 1000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_10000_17p000000 | 17.000000 MHz, per-band Cramér-Rao bound at 10000 h | position RMS | 1.145e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_10000_17p000000 | 17.000000 MHz, per-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_10000_17p000000 | 17.000000 MHz, joint multi-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_rms020_27p315495 | 27.315495 MHz, joint solve, epsilon = 0, start sigma 0.200000 m | recovered position RMS | 7.990e-14 | m | calculated | sim.position_cal | DEC-011 |
+| pc_eps_h1_27p315495 | 27.315495 MHz, largest epsilon with joint horizon SNR = 1 allowance at 0.050000 m; decade grid | fractional sky-model error | 1.000e-6 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_eps_all_27p315495 | 27.315495 MHz, largest epsilon with all four joint budgets at 0.050000 m; decade grid | fractional sky-model error | 1.000e-7 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_pr25_27p315495 | 27.315495 MHz, PR #25 degree-1 conservative horizon SNR = 1 | allowance | 2.994e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_hours_pr25_27p315495 | 27.315495 MHz, first grid hour whose per-band CRLB is at or below the PR #25 allowance | integration | 1000.000000 | h | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_1000_27p315495 | 27.315495 MHz, per-band Cramér-Rao bound at 1000 h | position RMS | 2.127e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_1000_27p315495 | 27.315495 MHz, per-band bound against the PR #25 allowance at 1000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_1000_27p315495 | 27.315495 MHz, joint multi-band bound against the PR #25 allowance at 1000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_10000_27p315495 | 27.315495 MHz, per-band Cramér-Rao bound at 10000 h | position RMS | 6.727e-7 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_10000_27p315495 | 27.315495 MHz, per-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_10000_27p315495 | 27.315495 MHz, joint multi-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_rms020_50p000000 | 50.000000 MHz, joint solve, epsilon = 0, start sigma 0.200000 m | recovered position RMS | 3.554e-14 | m | calculated | sim.position_cal | DEC-011 |
+| pc_eps_h1_50p000000 | 50.000000 MHz, largest epsilon with joint horizon SNR = 1 allowance at 0.050000 m; decade grid | fractional sky-model error | 1.000e-6 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_eps_all_50p000000 | 50.000000 MHz, largest epsilon with all four joint budgets at 0.050000 m; decade grid | fractional sky-model error | 1.000e-7 | 1 | calculated | sim.position_cal | DEC-011 |
+| pc_pr25_50p000000 | 50.000000 MHz, PR #25 degree-1 conservative horizon SNR = 1 | allowance | 2.067e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_hours_pr25_50p000000 | 50.000000 MHz, first grid hour whose per-band CRLB is at or below the PR #25 allowance | integration | 10000.000000 | h | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_1000_50p000000 | 50.000000 MHz, per-band Cramér-Rao bound at 1000 h | position RMS | 2.194e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_1000_50p000000 | 50.000000 MHz, per-band bound against the PR #25 allowance at 1000 h | comparison | does not meet | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_1000_50p000000 | 50.000000 MHz, joint multi-band bound against the PR #25 allowance at 1000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_crlb_10000_50p000000 | 50.000000 MHz, per-band Cramér-Rao bound at 10000 h | position RMS | 6.937e-7 | m | calculated | sim.position_cal | DEC-011 |
+| pc_band_meets_10000_50p000000 | 50.000000 MHz, per-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_meets_10000_50p000000 | 50.000000 MHz, joint multi-band bound against the PR #25 allowance at 10000 h | comparison | meets | text | calculated | sim.position_cal | DEC-011 |
+| pc_joint_crlb_1000 | shared positions, degree-1 log-gain in each band, 1000 h; Cramér-Rao bound, not a solver result | position RMS | 1.348e-6 | m | calculated | sim.position_cal | DEC-011 |
+| pc_joint_crlb_10000 | shared positions, degree-1 log-gain in each band, 10000 h; Cramér-Rao bound, not a solver result | position RMS | 4.263e-7 | m | calculated | sim.position_cal | DEC-011 |
+
 ## Consistency checks
 
 Each check reads two module entry points. A failed check prevents this file from being written.
@@ -903,3 +956,16 @@ Each check reads two module entry points. A failed check prevents this file from
 | cs_headline_is_grid_minimum | sim.cal_smoothing.headlines | 192 | sim.cal_smoothing first minimum of the shell and window grid | 192 | pass |
 | cs_achieve_matches_headline | sim.cal_smoothing.achieve cost-limited sigma | 16 | sim.cal_smoothing headline for the selected method | 16 | pass |
 | cs_allowance_below_reference | largest calculated allowance, 27.315495 MHz, buffer SNR = 1, cost-limited, method poly:1 | 1.682e-5 | shortest reference placement length, HERA low level | 0.004000 | pass |
+| pc_pr25_5p000000_vs_headline | sim.position_cal verdict PR #25 degree-1 horizon SNR=1 | 1.053e-7 | sim.cal_smoothing poly:1 horizon SNR=1 headline | 1.053e-7 | pass |
+| pc_crlb1000_5p000000_vs_verdict | sim.position_cal per-band CRLB at 1000 h | 1.179e-5 | sim.position_cal verdict CRLB at 1000 h | 1.179e-5 | pass |
+| pc_pr25_17p000000_vs_headline | sim.position_cal verdict PR #25 degree-1 horizon SNR=1 | 1.451e-6 | sim.cal_smoothing poly:1 horizon SNR=1 headline | 1.451e-6 | pass |
+| pc_crlb1000_17p000000_vs_verdict | sim.position_cal per-band CRLB at 1000 h | 3.620e-6 | sim.position_cal verdict CRLB at 1000 h | 3.620e-6 | pass |
+| pc_pr25_27p315495_vs_headline | sim.position_cal verdict PR #25 degree-1 horizon SNR=1 | 2.994e-6 | sim.cal_smoothing poly:1 horizon SNR=1 headline | 2.994e-6 | pass |
+| pc_crlb1000_27p315495_vs_verdict | sim.position_cal per-band CRLB at 1000 h | 2.127e-6 | sim.position_cal verdict CRLB at 1000 h | 2.127e-6 | pass |
+| pc_pr25_50p000000_vs_headline | sim.position_cal verdict PR #25 degree-1 horizon SNR=1 | 2.067e-6 | sim.cal_smoothing poly:1 horizon SNR=1 headline | 2.067e-6 | pass |
+| pc_crlb1000_50p000000_vs_verdict | sim.position_cal per-band CRLB at 1000 h | 2.194e-6 | sim.position_cal verdict CRLB at 1000 h | 2.194e-6 | pass |
+| pc_hours_vs_thermal | sim.position_cal verdict hours under the PR #25 allowance | 4 | first thermal CRLB hour at or below that allowance | 4 | pass |
+| pc_meets_flags | sim.position_cal reported meets flags | 16 | printed bound compared with the printed PR #25 allowance | 16 | pass |
+| pc_joint_crlb_tighter | hours where the joint CRLB is no larger than the best per-band CRLB | 2 | hours on the joint grid | 2 | pass |
+| pc_per_band_crlb_scales | per-band CRLB rows that scale as 1/sqrt(hours) from 1000 h to 10000 h | 4 | clock frequencies | 4 | pass |
+| pc_joint_crlb_scales | sim.position_cal joint CRLB at 10000 h | 4.263e-7 | sim.position_cal joint CRLB at 1000 h divided by sqrt(10) | 4.263e-7 | pass |

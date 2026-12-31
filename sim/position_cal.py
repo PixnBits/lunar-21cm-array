@@ -13,7 +13,8 @@ catalogue. Identity rows on that four-source sky, with position solving off
 and smoothing off, use the foreground-wedge and smoothing engines unchanged.
 
 Each clock frequency is its own 21-channel band. A position estimate is not
-tied across the four clocks.
+tied across the four clocks. A joint multi-band Cramér-Rao bound shares the
+positions and keeps a degree-1 log-gain in each band. The solver does not.
 """
 
 from __future__ import annotations
@@ -537,6 +538,7 @@ def _prepare_context() -> dict:
     bands = {}
     caches = {}
     crlb = {}
+    position_fishers = []
     for frequency in clock_frequencies_hz():
         geo = _geo_at(geometry, frequency)
         lo, hi = _band_hz(frequency)
@@ -586,6 +588,9 @@ def _prepare_context() -> dict:
             freq_cache[epsilon] = {"deriv": deriv, "factor": factor}
         caches[frequency] = freq_cache
         crlb[frequency] = _crlb_one_hour(nominal, truth, ks, xs, eq_i, eq_j, dnu, n_ant)
+        normal = _unit_gain_normal(nominal, truth, ks, xs, eq_i, eq_j, dnu, 3600.0)
+        position_fishers.append(_marginal_position_fisher(normal, n_ant))
+    joint_1h = _position_contrast_rms(_sum_matrices(position_fishers), n_ant)
     return {
         "system": system,
         "geometry": geometry,
@@ -612,6 +617,7 @@ def _prepare_context() -> dict:
         "bands": bands,
         "caches": caches,
         "crlb_1h": crlb,
+        "crlb_joint_1h": joint_1h,
         "n_diffuse": sum(1 for _item in truth) - len(SKY_SOURCES),
     }
 
@@ -670,6 +676,118 @@ def _crlb_one_hour(nominal, comps, ks, xs, eq_i, eq_j, dnu: float, n_ant: int) -
 
 def _crlb_hours(rms_1h: float, hours: float) -> float:
     return rms_1h / math.sqrt(hours)
+
+
+# Hours at which the joint bound is compared with the per-band bound.
+JOINT_HOURS = (1000.0, 10000.0)
+
+
+def _unit_gain_normal(nominal, comps, ks, xs, eq_i, eq_j, dnu: float, t_s: float):
+    """Weighted normal matrix at the catalogue and at unit gains.
+
+    The weights match _crlb_one_hour. The matrix is not pinned.
+    """
+
+    deriv = _sky_rows(nominal, comps, ks, eq_i, eq_j, True)
+    flux_sum = _flux_sum(comps)
+    n_eq = len(eq_i)
+    n_chan = len(ks)
+    weights = []
+    obs_ln = []
+    obs_ph = []
+    for eq in range(n_eq):
+        w_row = []
+        ln_row = []
+        ph_row = []
+        for channel in range(n_chan):
+            ln, ph, _dln, _dph = deriv[eq][channel]
+            mag = math.exp(ln)
+            sigma_ln = flux_sum / (mag * math.sqrt(2.0 * dnu * t_s))
+            w_row.append(1.0 / (sigma_ln * sigma_ln))
+            ln_row.append(ln)
+            ph_row.append(ph)
+        weights.append(w_row)
+        obs_ln.append(ln_row)
+        obs_ph.append(ph_row)
+    normal, _rhs = _accumulate(deriv, xs, eq_i, eq_j, obs_ln, obs_ph, True, weights)
+    return normal
+
+
+def _marginal_position_fisher(normal: list[list[float]], n_ant: int) -> list[list[float]]:
+    """Position information after the per-band degree-1 gains are marginalized.
+
+    The phase and phase-slope gauge is pinned with the same relative ridge as
+    the per-band bound. Position slots are left unpinned so each band's
+    translation null can be summed before one gauge pin.
+    """
+
+    stride = 7
+    matrix = [row[:] for row in normal]
+    scale = _max_entry(matrix)
+    _pin(matrix, stride, (1, 3), n_ant, scale)
+    _symmetrize(matrix)
+    gain_index: list[int] = []
+    pos_index: list[int] = []
+    for ant in range(n_ant):
+        base = ant * stride
+        gain_index.extend(base + slot for slot in range(4))
+        pos_index.extend(base + slot for slot in (4, 5, 6))
+    n_gain = len(gain_index)
+    n_pos = len(pos_index)
+    gain = [[matrix[gain_index[row]][gain_index[col]] for col in range(n_gain)] for row in range(n_gain)]
+    lower = _cholesky_factor(gain)
+    solved_cols = []
+    for col in range(n_pos):
+        rhs = [matrix[gain_index[row]][pos_index[col]] for row in range(n_gain)]
+        solved_cols.append(_cholesky_solve(lower, rhs))
+    schur = [[0.0] * n_pos for _ in range(n_pos)]
+    for row in range(n_pos):
+        for col in range(row, n_pos):
+            acc = matrix[pos_index[row]][pos_index[col]]
+            column = solved_cols[col]
+            for gain_row in range(n_gain):
+                acc -= matrix[pos_index[row]][gain_index[gain_row]] * column[gain_row]
+            schur[row][col] = acc
+            schur[col][row] = acc
+    return schur
+
+
+def _sum_matrices(parts: Sequence[list[list[float]]]) -> list[list[float]]:
+    total = [row[:] for row in parts[0]]
+    for part in parts[1:]:
+        for index, row in enumerate(part):
+            dest = total[index]
+            for col, value in enumerate(row):
+                dest[col] += value
+    return total
+
+
+def _position_contrast_rms(info: list[list[float]], n_ant: int) -> float:
+    """Gauge-fixed position RMS of a position Fisher ordered antenna, then x, y, z."""
+
+    lower = _factor_pinned([row[:] for row in info], 3, (0, 1, 2), n_ant)
+    acc = 0.0
+    n_par = n_ant * 3
+    for ant in range(n_ant):
+        for slot in (0, 1, 2):
+            rhs = [-1.0 / n_ant if (index % 3) == slot else 0.0 for index in range(n_par)]
+            rhs[ant * 3 + slot] += 1.0
+            solved = _cholesky_solve(lower, rhs)
+            variance = 0.0
+            for other in range(n_ant):
+                variance += rhs[other * 3 + slot] * solved[other * 3 + slot]
+            if variance < 0.0 and variance > -1.0e-18:
+                variance = 0.0
+            if variance < 0.0:
+                raise RuntimeError("position variance is negative")
+            acc += variance
+    return math.sqrt(acc / n_ant)
+
+
+def _meets_allowance(value_text: str, allowance_text: str) -> str:
+    if float(value_text) <= float(allowance_text):
+        return "meets"
+    return "does not meet"
 
 
 def _joint_solve(
@@ -1638,6 +1756,7 @@ def evaluate_study() -> Study:
     for item in checks:
         _add(rows, "check", item.name, "", "status", "pass" if item.passed else "fail", "text", RESULT_CALCULATED)
         _add(rows, "check", item.name, "", "detail", item.detail, "text", RESULT_CALCULATED)
+    _append_joint_crlb(rows, store, float(ctx["crlb_joint_1h"]))
     return Study(tuple(rows), tuple(checks))
 
 
@@ -1786,8 +1905,52 @@ def _verdicts(rows, store) -> None:
         _add(rows, "verdict", "joint", case, "leak_meets_dec009_high", "yes" if closes_leak else "no", "text", RESULT_CALCULATED)
 
 
+def _append_joint_crlb(rows, store, joint_1h: float) -> None:
+    """Append the shared-position bound. Existing rows stay above this block."""
+
+    for hours in JOINT_HOURS:
+        joint_text = format_sci(_crlb_hours(joint_1h, hours))
+        _add(
+            rows,
+            "joint_crlb",
+            "shared",
+            f"hours={_num(hours)}",
+            "position_rms_m",
+            joint_text,
+            "m",
+            RESULT_CALCULATED,
+        )
+        for frequency in clock_frequencies_hz():
+            mhz = _mhz(frequency)
+            per_text = format_sci(store["thermal"][(frequency, 0.05, hours)][1])
+            allowance = PR25_HORIZON[mhz]
+            case = f"f={mhz};hours={_num(hours)}"
+            _add(rows, "joint_crlb", "per_band", case, "position_rms_m", per_text, "m", RESULT_CALCULATED)
+            _add(
+                rows,
+                "joint_crlb",
+                "per_band",
+                case,
+                "meets_pr25",
+                _meets_allowance(per_text, allowance),
+                "text",
+                RESULT_CALCULATED,
+            )
+            _add(rows, "joint_crlb", "shared", case, "position_rms_m", joint_text, "m", RESULT_CALCULATED)
+            _add(rows, "joint_crlb", "shared", case, "allowance_m", allowance, "m", RESULT_CALCULATED)
+            _add(
+                rows,
+                "joint_crlb",
+                "shared",
+                case,
+                "meets_pr25",
+                _meets_allowance(joint_text, allowance),
+                "text",
+                RESULT_CALCULATED,
+            )
+
+
 def _checks(store, ctx) -> list[Check]:
-    del ctx
     checks = []
     sky_ok = all(item["sky_nullity"] == 3 for item in store["degeneracy"].values())
     red_ok = all(item["red_nullity"] == 9 for item in store["degeneracy"].values())
@@ -1831,6 +1994,33 @@ def _checks(store, ctx) -> list[Check]:
                 scale_ok = False
     checks.append(Check("crlb_scales", scale_ok, "CRLB position RMS scales as 1/sqrt(hours)"))
     checks.append(Check("identity_pin", bool(store["identity_pin"]), "5 MHz sigma 1e-10 horizon ratio is 4.709e-5"))
+    joint_1h = float(ctx["crlb_joint_1h"])
+    tighter = True
+    joint_scale = True
+    flags = True
+    for hours in JOINT_HOURS:
+        joint = _crlb_hours(joint_1h, hours)
+        joint_text = format_sci(joint)
+        best = min(store["thermal"][(frequency, 0.05, hours)][1] for frequency in clock_frequencies_hz())
+        if joint > best * (1.0 + 1.0e-9):
+            tighter = False
+        expect = joint_1h / math.sqrt(hours)
+        if abs(joint - expect) > 1.0e-12 * max(1.0, expect):
+            joint_scale = False
+        for frequency in clock_frequencies_hz():
+            per_text = format_sci(store["thermal"][(frequency, 0.05, hours)][1])
+            allowance = PR25_HORIZON[_mhz(frequency)]
+            if _meets_allowance(per_text, allowance) not in {"meets", "does not meet"}:
+                flags = False
+            if _meets_allowance(joint_text, allowance) not in {"meets", "does not meet"}:
+                flags = False
+            if (float(per_text) <= float(allowance)) != (_meets_allowance(per_text, allowance) == "meets"):
+                flags = False
+            if (float(joint_text) <= float(allowance)) != (_meets_allowance(joint_text, allowance) == "meets"):
+                flags = False
+    checks.append(Check("joint_crlb_tighter", tighter, "joint multi-band CRLB is no larger than the best per-band CRLB"))
+    checks.append(Check("joint_crlb_scales", joint_scale, "joint multi-band CRLB scales as 1/sqrt(hours)"))
+    checks.append(Check("joint_crlb_flags", flags, "reported meets flags match the PR #25 allowances"))
     return checks
 
 
@@ -1846,6 +2036,131 @@ def _table(headers: Sequence[str], body: Sequence[Sequence[str]]) -> str:
 
 def _index(rows: Sequence[tuple[str, ...]]) -> dict[tuple[str, str, str, str], str]:
     return {(row[0], row[1], row[2], row[3]): row[4] for row in rows}
+
+
+def _hours_prose(hours: float) -> str:
+    return str(int(hours))
+
+
+def _epsilon_grid_sentence() -> str:
+    grid = ", ".join(_num(eps) for eps in SKY_EPSILONS)
+    return (
+        f"The epsilon grid is decade-spaced ({grid}; planning estimate), "
+        "so these tolerances are resolved only to within a decade (calculated)."
+    )
+
+
+def _cap_residual_sentence(idx) -> str:
+    frequency = 50.0e6
+    mhz = _mhz(frequency)
+
+    def recovered(sigma: float) -> str:
+        case = _case_sigma(frequency, sigma, 0.0, "joint")
+        return idx[("recovery", "joint", case, "position_rms_m")]
+
+    allowance = idx[("verdict", "joint", f"f={mhz}", "pr25_poly1_h1_m")]
+    cap_small = _iteration_cap(1.0e-5, 0.0)
+    cap_mid = _iteration_cap(1.0e-4, 0.0)
+    return (
+        f"At {mhz} MHz and epsilon = 0 the joint recovered RMS is "
+        f"{recovered(1.0e-7)} m at sigma {_num(1.0e-7)} m, "
+        f"{recovered(1.0e-6)} m at {_num(1.0e-6)} m, and "
+        f"{recovered(1.0e-5)} m at {_num(1.0e-5)} m, "
+        f"against {recovered(0.20)} m at {_num(0.20)} m (calculated). "
+        "That elevation is an iteration-cap residual, not a stopping-tolerance residual. "
+        f"At epsilon = 0 the cap is {cap_small} when sigma is at most {_num(1.0e-5)} m "
+        f"and {cap_mid} at {_num(1.0e-4)} m. "
+        f"The residual stays far below the PR #25 allowance of {allowance} m at this frequency (calculated)."
+    )
+
+
+def _per_band_meet_sentence(idx) -> str:
+    met = []
+    missed = []
+    for hours in JOINT_HOURS:
+        for frequency in clock_frequencies_hz():
+            mhz = _mhz(frequency)
+            case = f"f={mhz};hours={_num(hours)}"
+            flag = idx[("joint_crlb", "per_band", case, "meets_pr25")]
+            label = f"{mhz} MHz at {_hours_prose(hours)} h"
+            if flag == "meets":
+                met.append(label)
+            else:
+                missed.append(label)
+    return (
+        "The per-band bound meets the PR #25 allowance at "
+        + ", ".join(met)
+        + ", and does not meet it at "
+        + ", ".join(missed)
+        + " (calculated)."
+    )
+
+
+def _joint_change_sentence(idx) -> str:
+    changed = []
+    for hours in JOINT_HOURS:
+        for frequency in clock_frequencies_hz():
+            mhz = _mhz(frequency)
+            case = f"f={mhz};hours={_num(hours)}"
+            per_flag = idx[("joint_crlb", "per_band", case, "meets_pr25")]
+            joint_flag = idx[("joint_crlb", "shared", case, "meets_pr25")]
+            if per_flag != joint_flag:
+                changed.append(
+                    f"{mhz} MHz at {_hours_prose(hours)} h ({per_flag} per band, {joint_flag} for the joint bound)"
+                )
+    if not changed:
+        return "The joint bound does not change any per-band meet or does-not-meet result on this grid (calculated)."
+    return "The joint bound changes the per-band result at " + "; ".join(changed) + " (calculated)."
+
+
+def _joint_section(idx) -> list[str]:
+    body = []
+    for hours in JOINT_HOURS:
+        for frequency in clock_frequencies_hz():
+            mhz = _mhz(frequency)
+            case = f"f={mhz};hours={_num(hours)}"
+            body.append(
+                (
+                    mhz,
+                    _num(hours),
+                    idx[("joint_crlb", "per_band", case, "position_rms_m")],
+                    idx[("joint_crlb", "shared", case, "position_rms_m")],
+                    idx[("joint_crlb", "shared", case, "allowance_m")],
+                    idx[("joint_crlb", "per_band", case, "meets_pr25")],
+                    idx[("joint_crlb", "shared", case, "meets_pr25")],
+                )
+            )
+    return [
+        "## Joint multi-band Cramér-Rao bound",
+        "",
+        "Element positions are shared across the four clock bands. "
+        "Each band keeps its own degree-1 log-gain. "
+        "The bands are independent measurements, so the joint Fisher information for the shared positions "
+        "is the sum of the per-band position information after those gains are marginalized (calculated). "
+        "The per-band information uses the same unit-gain, catalogue, gauge-fixed Fisher matrix as the per-band bound. "
+        "The joint figure is a Cramér-Rao bound for that shared-position model. "
+        "It is not a demonstrated solver result. The solver in this study solves each band separately.",
+        "",
+        _per_band_meet_sentence(idx),
+        "",
+        _table(
+            [
+                "MHz",
+                "hours",
+                "per-band CRLB (m)",
+                "joint CRLB (m)",
+                "PR #25 allowance (m)",
+                "per-band",
+                "joint",
+            ],
+            body,
+        ),
+        "",
+        "Every entry in the table is calculated. "
+        "A meets entry means the printed bound is at or below the printed PR #25 degree-1 conservative horizon allowance. "
+        + _joint_change_sentence(idx),
+        "",
+    ]
 
 
 def render_markdown(study: Study) -> str:
@@ -1964,6 +2279,8 @@ def render_markdown(study: Study) -> str:
     lines.append(_table(["MHz", "sigma (m)", "grid", "unsmoothed", "smooth_fixed", "joint"], rec_body))
     lines.extend(
         [
+            "",
+            _cap_residual_sentence(idx),
             "",
             "## Allowances at selected sky-model errors",
             "",
@@ -2103,12 +2420,14 @@ def render_markdown(study: Study) -> str:
             "It is not a published measurement of a lunar array. "
             "The largest-epsilon columns use 0.050000 m (planning estimate, the DEC-009 low edge). "
             "The first of those columns is the horizon SNR=1 budget alone. "
-            "The second requires horizon and buffer at both SNR = 1 and SNR = 5.",
+            "The second requires horizon and buffer at both SNR = 1 and SNR = 5. "
+            + _epsilon_grid_sentence(),
             "",
             "The full (sigma, epsilon, shell) table is `results/position_cal_v1.csv`.",
             "",
         ]
     )
+    lines.extend(_joint_section(idx))
     return "\n".join(lines)
 
 
@@ -2140,7 +2459,10 @@ def render_document(study: Study | None = None) -> str:
         "",
         "The array is the P32 core used by the beamformer, wedge, and smoothing studies: 24 elements, isotropic, one polarization. "
         "Each clock frequency is an independent 21-channel band clipped to 5–50 MHz (planning estimate of the band, same as the wedge study). "
-        "A position estimate is not shared across clocks.",
+        "A position estimate is not shared across clocks. "
+        "The main per-band study therefore understates the precision of a joint multi-band solve that shares element positions and keeps a degree-1 log-gain in each band (calculated). "
+        "The joint figure reported with the tables is a Cramér-Rao bound for that shared-position model, not a demonstrated solver result. "
+        "The solver still solves each band separately.",
         "",
         "The truth sky is a planning-estimate diffuse brightness on a direction-cosine lattice, plus the four beamformer point sources. "
         f"The lattice step is 0.300000 (planning estimate). Cells with l^2 + m^2 above 0.640000 (planning estimate) are dropped, "
@@ -2200,7 +2522,8 @@ def render_document(study: Study | None = None) -> str:
         "Sky-model error is the other limit. "
         "The largest epsilon that still lets the joint horizon SNR=1 allowance reach 0.050000 m is a calculated tolerance on this lattice, "
         "not a published catalogue accuracy. "
-        "The stricter figure requires the same length on the horizon and the buffer, at SNR = 1 and at SNR = 5.",
+        "The stricter figure requires the same length on the horizon and the buffer, at SNR = 1 and at SNR = 5. "
+        + _epsilon_grid_sentence(),
         "",
         "Published lengths used only as rulers, not as claims about this solve: "
         f"HERA position errors {idx[('anchor', 'hera_low', '', 'sigma_m')]} m, "

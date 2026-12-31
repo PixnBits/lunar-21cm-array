@@ -6,7 +6,7 @@ Regenerate the tables with `python3 -m sim.position_cal`. That command writes `r
 
 ## Method
 
-The array is the P32 core used by the beamformer, wedge, and smoothing studies: 24 elements, isotropic, one polarization. Each clock frequency is an independent 21-channel band clipped to 5–50 MHz (planning estimate of the band, same as the wedge study). A position estimate is not shared across clocks.
+The array is the P32 core used by the beamformer, wedge, and smoothing studies: 24 elements, isotropic, one polarization. Each clock frequency is an independent 21-channel band clipped to 5–50 MHz (planning estimate of the band, same as the wedge study). A position estimate is not shared across clocks. The main per-band study therefore understates the precision of a joint multi-band solve that shares element positions and keeps a degree-1 log-gain in each band (calculated). The joint figure reported with the tables is a Cramér-Rao bound for that shared-position model, not a demonstrated solver result. The solver still solves each band separately.
 
 The truth sky is a planning-estimate diffuse brightness on a direction-cosine lattice, plus the four beamformer point sources. The lattice step is 0.300000 (planning estimate). Cells with l^2 + m^2 above 0.640000 (planning estimate) are dropped, leaving 21 pixels (calculated). Brightness is 1 + 0.35 n + 0.20 l + 0.15 m + 0.10 (l^2 − m^2) + 0.08 l m, with n = sqrt(1 − l^2 − m^2) (planning estimate). The pixel weight is the cell area divided by n (planning estimate). None of these coefficients is a published global sky model.
 
@@ -130,6 +130,8 @@ RMS is the root-mean-square of the three-vector error after the mean translation
 | 50.000000 | 0.050000 | deploy | 8.025e-2 | 8.025e-2 | 7.358e-14 |
 | 50.000000 | 0.200000 | deploy | 2.726e-1 | 2.726e-1 | 3.554e-14 |
 
+At 50.000000 MHz and epsilon = 0 the joint recovered RMS is 8.186e-13 m at sigma 1.000e-7 m, 8.403e-11 m at 1.000e-6 m, and 7.198e-9 m at 1.000e-5 m, against 3.554e-14 m at 0.200000 m (calculated). That elevation is an iteration-cap residual, not a stopping-tolerance residual. At epsilon = 0 the cap is 1 when sigma is at most 1.000e-5 m and 2 at 1.000e-4 m. The residual stays far below the PR #25 allowance of 2.067e-6 m at this frequency (calculated).
+
 ## Allowances at selected sky-model errors
 
 Each allowance is the minimum over the six shell and window cells (calculated). Status above means the ratio stays at or under the target through 0.200000 m. Status below means the ratio is already over the target at 1.000e-10 m. No allowance is extrapolated past the computed sigmas.
@@ -230,9 +232,28 @@ Joint leakage over signal on the nominal shell, half-width 0.050000 Mpc^-1 with 
 | 27.315495 | 4.526e-16 | 2.636e-18 | 6.771e-18 | 1.806e-18 | 2.378e5 | 1.714e0 |
 | 50.000000 | 1.511e-10 | 2.044e-11 | 5.822e-17 | 8.200e-18 | 1.054e7 | 1.361e6 |
 
-A yes under noiseless RMS inside PR #25, or under leakage meets 0.20 m, is calculated on this grid. It is not a published measurement of a lunar array. The largest-epsilon columns use 0.050000 m (planning estimate, the DEC-009 low edge). The first of those columns is the horizon SNR=1 budget alone. The second requires horizon and buffer at both SNR = 1 and SNR = 5.
+A yes under noiseless RMS inside PR #25, or under leakage meets 0.20 m, is calculated on this grid. It is not a published measurement of a lunar array. The largest-epsilon columns use 0.050000 m (planning estimate, the DEC-009 low edge). The first of those columns is the horizon SNR=1 budget alone. The second requires horizon and buffer at both SNR = 1 and SNR = 5. The epsilon grid is decade-spaced (0, 1.000e-8, 1.000e-7, 1.000e-6, 1.000e-5, 1.000e-4, 0.001000, 0.010000; planning estimate), so these tolerances are resolved only to within a decade (calculated).
 
 The full (sigma, epsilon, shell) table is `results/position_cal_v1.csv`.
+
+## Joint multi-band Cramér-Rao bound
+
+Element positions are shared across the four clock bands. Each band keeps its own degree-1 log-gain. The bands are independent measurements, so the joint Fisher information for the shared positions is the sum of the per-band position information after those gains are marginalized (calculated). The per-band information uses the same unit-gain, catalogue, gauge-fixed Fisher matrix as the per-band bound. The joint figure is a Cramér-Rao bound for that shared-position model. It is not a demonstrated solver result. The solver in this study solves each band separately.
+
+The per-band bound meets the PR #25 allowance at 27.315495 MHz at 1000 h, 17.000000 MHz at 10000 h, 27.315495 MHz at 10000 h, 50.000000 MHz at 10000 h, and does not meet it at 5.000000 MHz at 1000 h, 17.000000 MHz at 1000 h, 50.000000 MHz at 1000 h, 5.000000 MHz at 10000 h (calculated).
+
+| MHz | hours | per-band CRLB (m) | joint CRLB (m) | PR #25 allowance (m) | per-band | joint |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5.000000 | 1000.000000 | 1.179e-5 | 1.348e-6 | 1.053e-7 | does not meet | does not meet |
+| 17.000000 | 1000.000000 | 3.620e-6 | 1.348e-6 | 1.451e-6 | does not meet | meets |
+| 27.315495 | 1000.000000 | 2.127e-6 | 1.348e-6 | 2.994e-6 | meets | meets |
+| 50.000000 | 1000.000000 | 2.194e-6 | 1.348e-6 | 2.067e-6 | does not meet | meets |
+| 5.000000 | 10000.000000 | 3.727e-6 | 4.263e-7 | 1.053e-7 | does not meet | does not meet |
+| 17.000000 | 10000.000000 | 1.145e-6 | 4.263e-7 | 1.451e-6 | meets | meets |
+| 27.315495 | 10000.000000 | 6.727e-7 | 4.263e-7 | 2.994e-6 | meets | meets |
+| 50.000000 | 10000.000000 | 6.937e-7 | 4.263e-7 | 2.067e-6 | meets | meets |
+
+Every entry in the table is calculated. A meets entry means the printed bound is at or below the printed PR #25 degree-1 conservative horizon allowance. The joint bound changes the per-band result at 17.000000 MHz at 1000 h (does not meet per band, meets for the joint bound); 50.000000 MHz at 1000 h (does not meet per band, meets for the joint bound) (calculated).
 
 ## DEC-009 follow-up note
 
@@ -242,7 +263,7 @@ Read the verdict table as follows. The joint column at epsilon = 0 is the noisel
 
 The thermal floor is a separate limit. The Cramér-Rao RMS at 1000 h (the pathfinder integration, planning estimate of that duration) is compared with the PR #25 allowance and with 0.050000 m. An entry of none under hours means no integration on the grid (1.000000 10.000000 100.000000 1000.000000 10000.000000 h, planning estimate) puts the unit-gain bound under the stated length. Monte Carlo at a 0.050000 m start uses two draws (planning estimate). It is not a survey requirement.
 
-Sky-model error is the other limit. The largest epsilon that still lets the joint horizon SNR=1 allowance reach 0.050000 m is a calculated tolerance on this lattice, not a published catalogue accuracy. The stricter figure requires the same length on the horizon and the buffer, at SNR = 1 and at SNR = 5.
+Sky-model error is the other limit. The largest epsilon that still lets the joint horizon SNR=1 allowance reach 0.050000 m is a calculated tolerance on this lattice, not a published catalogue accuracy. The stricter figure requires the same length on the horizon and the buffer, at SNR = 1 and at SNR = 5. The epsilon grid is decade-spaced (0, 1.000e-8, 1.000e-7, 1.000e-6, 1.000e-5, 1.000e-4, 0.001000, 0.010000; planning estimate), so these tolerances are resolved only to within a decade (calculated).
 
 Published lengths used only as rulers, not as claims about this solve: HERA position errors 0.004000 m, 0.020000 m, and 0.100000 m (published; Orosz et al. 2019, arXiv:1809.09728); DEX location 0.300000 m and planarity 0.190000 m (Brinkerink et al. 2025, arXiv:2504.03418). The re-placement threshold 0.576400 m is calculated in the placement study. The largest allowance in the smoothing study is 1.682e-5 m (calculated).
 
