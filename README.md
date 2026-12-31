@@ -30,6 +30,8 @@ The P32 placement-tolerance budget is [`docs/placement-tolerance-v1.md`](docs/pl
 
 The foreground-wedge study is [`docs/foreground-wedge-v1.md`](docs/foreground-wedge-v1.md). It calculates the P32 foreground wedge, the fraction of k = 0.1 Mpc^-1 modes that survive horizon and buffer cuts, the revised coherent-stack and compact-core cluster thresholds, and a chromatic calibration leakage tolerance that replaces the no-avoidance leakage proxy. It does not change DEC-001 through DEC-010 and closes no issue. Regenerate the tables with `python3 -m sim.foreground_wedge`.
 
+The calibration-smoothing study is [`docs/cal-smoothing-v1.md`](docs/cal-smoothing-v1.md). It calculates whether delay-domain and low-order polynomial smoothing of the per-channel redundant gains, or a first-order sky-model calibration, relaxes the chromatic leakage tolerance on unknown placement error. It does not change DEC-001 through DEC-010 and closes no issue. Regenerate the tables with `python3 -m sim.cal_smoothing`.
+
 ## Adopted ranking (DEC-003)
 
 Run from the repository root. The command uses the Python standard library only.

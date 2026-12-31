@@ -1,0 +1,978 @@
+# Calibration smoothing and the chromatic leakage tolerance (v1)
+
+Calculated quantities use `sim.cal_smoothing`. The unsmoothed rows reproduce `sim.foreground_wedge`. No quantity in this file is a measurement of a placed antenna. This study changes no decision. It closes no issue. DEC-001 through DEC-010 stay as adopted. Issue #11 and issue #13 remain open.
+
+## Delay bins and noise gain
+
+The horizon delay of the longest core baseline is 3.306e-7 s (calculated). A delay filter keeps DFT bins with absolute delay at or below the listed multiple of that horizon. The noise gain is the number of kept bins divided by 21, the ratio to an unsmoothed per-channel solution (calculated property of the smoother; the sweep is noiseless). A polynomial of degree n has noise gain (n+1)/21 (calculated).
+
+| Frequency (MHz) | Factor | Signed bins | Kept | Noise gain | Identity |
+| --- | --- | --- | --- | --- | --- |
+| 5.000000 | 1.000000 | 0 1 -1 | 3 | 1.429e-1 | no |
+| 5.000000 | 1.500000 | 0 1 2 -2 -1 | 5 | 2.381e-1 | no |
+| 5.000000 | 2.000000 | 0 1 2 3 -3 -2 -1 | 7 | 3.333e-1 | no |
+| 5.000000 | 3.000000 | 0 1 2 3 4 5 -5 -4 -3 -2 -1 | 11 | 5.238e-1 | no |
+| 5.000000 | 4.000000 | 0 1 2 3 4 5 6 -6 -5 -4 -3 -2 -1 | 13 | 6.190e-1 | no |
+| 17.000000 | 1.000000 | 0 1 2 3 -3 -2 -1 | 7 | 3.333e-1 | no |
+| 17.000000 | 1.500000 | 0 1 2 3 4 5 -5 -4 -3 -2 -1 | 11 | 5.238e-1 | no |
+| 17.000000 | 2.000000 | 0 1 2 3 4 5 6 -6 -5 -4 -3 -2 -1 | 13 | 6.190e-1 | no |
+| 17.000000 | 3.000000 | 0 1 2 3 4 5 6 7 8 9 10 -10 -9 -8 -7 -6 -5 -4 -3 -2 -1 | 21 | 1.000e0 | yes |
+| 17.000000 | 4.000000 | 0 1 2 3 4 5 6 7 8 9 10 -10 -9 -8 -7 -6 -5 -4 -3 -2 -1 | 21 | 1.000e0 | yes |
+| 27.315495 | 1.000000 | 0 1 2 3 -3 -2 -1 | 7 | 3.333e-1 | no |
+| 27.315495 | 1.500000 | 0 1 2 3 4 5 -5 -4 -3 -2 -1 | 11 | 5.238e-1 | no |
+| 27.315495 | 2.000000 | 0 1 2 3 4 5 6 -6 -5 -4 -3 -2 -1 | 13 | 6.190e-1 | no |
+| 27.315495 | 3.000000 | 0 1 2 3 4 5 6 7 8 9 10 -10 -9 -8 -7 -6 -5 -4 -3 -2 -1 | 21 | 1.000e0 | yes |
+| 27.315495 | 4.000000 | 0 1 2 3 4 5 6 7 8 9 10 -10 -9 -8 -7 -6 -5 -4 -3 -2 -1 | 21 | 1.000e0 | yes |
+| 50.000000 | 1.000000 | 0 1 -1 | 3 | 1.429e-1 | no |
+| 50.000000 | 1.500000 | 0 1 2 -2 -1 | 5 | 2.381e-1 | no |
+| 50.000000 | 2.000000 | 0 1 2 3 -3 -2 -1 | 7 | 3.333e-1 | no |
+| 50.000000 | 3.000000 | 0 1 2 3 4 5 -5 -4 -3 -2 -1 | 11 | 5.238e-1 | no |
+| 50.000000 | 4.000000 | 0 1 2 3 4 5 6 -6 -5 -4 -3 -2 -1 | 13 | 6.190e-1 | no |
+
+| Degree | Coefficients | Noise gain |
+| --- | --- | --- |
+| 1 | 2 | 9.524e-2 |
+| 2 | 3 | 1.429e-1 |
+| 3 | 4 | 1.905e-1 |
+| 4 | 5 | 2.381e-1 |
+| 5 | 6 | 2.857e-1 |
+
+## Unsmoothed allowances
+
+These allowances use only the original foreground-wedge sigma grid. They are the PR #24 chromatic budgets (calculated).
+
+| Frequency (MHz) | Sky | Budget | Status | Allowable sigma_u |
+| --- | --- | --- | --- | --- |
+| 5.000000 | one | horizon SNR=1 | inside | 9.765e-6 m |
+| 5.000000 | one | horizon SNR=5 | inside | 4.265e-6 m |
+| 5.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 5.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 5.000000 | four | horizon SNR=1 | inside | 1.496e-8 m |
+| 5.000000 | four | horizon SNR=5 | inside | 6.193e-9 m |
+| 5.000000 | four | buffer SNR=1 | inside | 2.108e-8 m |
+| 5.000000 | four | buffer SNR=5 | inside | 8.468e-9 m |
+| 5.000000 | many | horizon SNR=1 | inside | 1.306e-9 m |
+| 5.000000 | many | horizon SNR=5 | inside | 6.068e-10 m |
+| 5.000000 | many | buffer SNR=1 | inside | 1.679e-9 m |
+| 5.000000 | many | buffer SNR=5 | inside | 7.783e-10 m |
+| 17.000000 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 17.000000 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 17.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 17.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 17.000000 | four | horizon SNR=1 | inside | 3.795e-7 m |
+| 17.000000 | four | horizon SNR=5 | inside | 1.701e-7 m |
+| 17.000000 | four | buffer SNR=1 | inside | 7.589e-7 m |
+| 17.000000 | four | buffer SNR=5 | inside | 3.371e-7 m |
+| 17.000000 | many | horizon SNR=1 | inside | 9.350e-9 m |
+| 17.000000 | many | horizon SNR=5 | inside | 4.299e-9 m |
+| 17.000000 | many | buffer SNR=1 | inside | 1.366e-8 m |
+| 17.000000 | many | buffer SNR=5 | inside | 6.057e-9 m |
+| 27.315495 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 27.315495 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 27.315495 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 27.315495 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 27.315495 | four | horizon SNR=1 | inside | 1.587e-6 m |
+| 27.315495 | four | horizon SNR=5 | inside | 6.915e-7 m |
+| 27.315495 | four | buffer SNR=1 | inside | 3.091e-6 m |
+| 27.315495 | four | buffer SNR=5 | inside | 1.451e-6 m |
+| 27.315495 | many | horizon SNR=1 | inside | 5.843e-8 m |
+| 27.315495 | many | horizon SNR=5 | inside | 2.588e-8 m |
+| 27.315495 | many | buffer SNR=1 | inside | 8.001e-8 m |
+| 27.315495 | many | buffer SNR=5 | inside | 3.606e-8 m |
+| 50.000000 | one | horizon SNR=1 | above | above 1.000e-5 m |
+| 50.000000 | one | horizon SNR=5 | above | above 1.000e-5 m |
+| 50.000000 | one | buffer SNR=1 | above | above 1.000e-5 m |
+| 50.000000 | one | buffer SNR=5 | above | above 1.000e-5 m |
+| 50.000000 | four | horizon SNR=1 | inside | 6.599e-7 m |
+| 50.000000 | four | horizon SNR=5 | inside | 2.851e-7 m |
+| 50.000000 | four | buffer SNR=1 | inside | 1.256e-6 m |
+| 50.000000 | four | buffer SNR=5 | inside | 5.732e-7 m |
+| 50.000000 | many | horizon SNR=1 | inside | 7.468e-8 m |
+| 50.000000 | many | horizon SNR=5 | inside | 3.389e-8 m |
+| 50.000000 | many | buffer SNR=1 | inside | 1.216e-7 m |
+| 50.000000 | many | buffer SNR=5 | inside | 5.478e-8 m |
+
+## Smoothed allowances
+
+Horizon-shell leaked power over D2s, four-source budget sky (calculated). Status above means the ratio stays under the target through the largest computed sigma, 1.000000 m. Status below means the ratio already exceeds the target at the smallest computed sigma. The allowance is not extrapolated past the grid. A non-monotonic sigma series uses the first upward crossing.
+
+| Frequency (MHz) | Method | Budget | Status | Allowable sigma_u | Monotone in sigma |
+| --- | --- | --- | --- | --- | --- |
+| 5.000000 | delay:1.000000 | horizon SNR=1 | inside | 8.662e-7 m | yes |
+| 5.000000 | delay:1.000000 | horizon SNR=5 | inside | 3.904e-7 m | yes |
+| 5.000000 | delay:1.000000 | buffer SNR=1 | inside | 7.362e-4 m | yes |
+| 5.000000 | delay:1.000000 | buffer SNR=5 | inside | 3.314e-4 m | yes |
+| 5.000000 | delay:1.500000 | horizon SNR=1 | inside | 1.590e-7 m | yes |
+| 5.000000 | delay:1.500000 | horizon SNR=5 | inside | 7.282e-8 m | yes |
+| 5.000000 | delay:1.500000 | buffer SNR=1 | inside | 1.523e-4 m | yes |
+| 5.000000 | delay:1.500000 | buffer SNR=5 | inside | 6.555e-5 m | yes |
+| 5.000000 | delay:2.000000 | horizon SNR=1 | inside | 6.305e-8 m | yes |
+| 5.000000 | delay:2.000000 | horizon SNR=5 | inside | 2.801e-8 m | yes |
+| 5.000000 | delay:2.000000 | buffer SNR=1 | inside | 2.176e-6 m | yes |
+| 5.000000 | delay:2.000000 | buffer SNR=5 | inside | 9.492e-7 m | yes |
+| 5.000000 | delay:3.000000 | horizon SNR=1 | inside | 2.706e-8 m | yes |
+| 5.000000 | delay:3.000000 | horizon SNR=5 | inside | 1.137e-8 m | yes |
+| 5.000000 | delay:3.000000 | buffer SNR=1 | inside | 1.007e-7 m | yes |
+| 5.000000 | delay:3.000000 | buffer SNR=5 | inside | 4.550e-8 m | yes |
+| 5.000000 | delay:4.000000 | horizon SNR=1 | inside | 2.166e-8 m | yes |
+| 5.000000 | delay:4.000000 | horizon SNR=5 | inside | 9.016e-9 m | yes |
+| 5.000000 | delay:4.000000 | buffer SNR=1 | inside | 5.136e-8 m | yes |
+| 5.000000 | delay:4.000000 | buffer SNR=5 | inside | 2.336e-8 m | yes |
+| 5.000000 | poly:1 | horizon SNR=1 | inside | 9.472e-6 m | yes |
+| 5.000000 | poly:1 | horizon SNR=5 | inside | 4.141e-6 m | yes |
+| 5.000000 | poly:1 | buffer SNR=1 | inside | 5.559e-4 m | yes |
+| 5.000000 | poly:1 | buffer SNR=5 | inside | 2.551e-4 m | yes |
+| 5.000000 | poly:2 | horizon SNR=1 | inside | 3.591e-6 m | yes |
+| 5.000000 | poly:2 | horizon SNR=5 | inside | 1.592e-6 m | yes |
+| 5.000000 | poly:2 | buffer SNR=1 | inside | 4.158e-4 m | yes |
+| 5.000000 | poly:2 | buffer SNR=5 | inside | 1.867e-4 m | yes |
+| 5.000000 | poly:3 | horizon SNR=1 | inside | 1.352e-6 m | yes |
+| 5.000000 | poly:3 | horizon SNR=5 | inside | 6.068e-7 m | yes |
+| 5.000000 | poly:3 | buffer SNR=1 | inside | 2.887e-4 m | yes |
+| 5.000000 | poly:3 | buffer SNR=5 | inside | 1.266e-4 m | yes |
+| 5.000000 | poly:4 | horizon SNR=1 | inside | 6.905e-7 m | yes |
+| 5.000000 | poly:4 | horizon SNR=5 | inside | 3.020e-7 m | yes |
+| 5.000000 | poly:4 | buffer SNR=1 | inside | 1.746e-4 m | yes |
+| 5.000000 | poly:4 | buffer SNR=5 | inside | 7.426e-5 m | yes |
+| 5.000000 | poly:5 | horizon SNR=1 | inside | 3.507e-7 m | yes |
+| 5.000000 | poly:5 | horizon SNR=5 | inside | 1.639e-7 m | yes |
+| 5.000000 | poly:5 | buffer SNR=1 | inside | 1.167e-4 m | yes |
+| 5.000000 | poly:5 | buffer SNR=5 | inside | 4.975e-5 m | yes |
+| 17.000000 | delay:1.000000 | horizon SNR=1 | inside | 2.485e-6 m | yes |
+| 17.000000 | delay:1.000000 | horizon SNR=5 | inside | 1.077e-6 m | yes |
+| 17.000000 | delay:1.000000 | buffer SNR=1 | inside | 0.001500 m | yes |
+| 17.000000 | delay:1.000000 | buffer SNR=5 | inside | 6.786e-4 m | yes |
+| 17.000000 | delay:1.500000 | horizon SNR=1 | inside | 7.180e-7 m | yes |
+| 17.000000 | delay:1.500000 | horizon SNR=5 | inside | 3.247e-7 m | yes |
+| 17.000000 | delay:1.500000 | buffer SNR=1 | inside | 8.706e-6 m | yes |
+| 17.000000 | delay:1.500000 | buffer SNR=5 | inside | 4.041e-6 m | yes |
+| 17.000000 | delay:2.000000 | horizon SNR=1 | inside | 5.026e-7 m | yes |
+| 17.000000 | delay:2.000000 | horizon SNR=5 | inside | 2.241e-7 m | yes |
+| 17.000000 | delay:2.000000 | buffer SNR=1 | inside | 2.835e-6 m | yes |
+| 17.000000 | delay:2.000000 | buffer SNR=5 | inside | 1.227e-6 m | yes |
+| 17.000000 | delay:3.000000 | horizon SNR=1 | inside | 3.795e-7 m | yes |
+| 17.000000 | delay:3.000000 | horizon SNR=5 | inside | 1.701e-7 m | yes |
+| 17.000000 | delay:3.000000 | buffer SNR=1 | inside | 7.589e-7 m | yes |
+| 17.000000 | delay:3.000000 | buffer SNR=5 | inside | 3.371e-7 m | yes |
+| 17.000000 | delay:4.000000 | horizon SNR=1 | inside | 3.795e-7 m | yes |
+| 17.000000 | delay:4.000000 | horizon SNR=5 | inside | 1.701e-7 m | yes |
+| 17.000000 | delay:4.000000 | buffer SNR=1 | inside | 7.589e-7 m | yes |
+| 17.000000 | delay:4.000000 | buffer SNR=5 | inside | 3.371e-7 m | yes |
+| 17.000000 | poly:1 | horizon SNR=1 | inside | 0.003268 m | yes |
+| 17.000000 | poly:1 | horizon SNR=5 | inside | 0.001566 m | yes |
+| 17.000000 | poly:1 | buffer SNR=1 | inside | 0.009626 m | yes |
+| 17.000000 | poly:1 | buffer SNR=5 | inside | 0.004099 m | yes |
+| 17.000000 | poly:2 | horizon SNR=1 | inside | 0.001184 m | yes |
+| 17.000000 | poly:2 | horizon SNR=5 | inside | 5.148e-4 m | yes |
+| 17.000000 | poly:2 | buffer SNR=1 | inside | 0.007515 m | yes |
+| 17.000000 | poly:2 | buffer SNR=5 | inside | 0.003187 m | yes |
+| 17.000000 | poly:3 | horizon SNR=1 | inside | 3.831e-4 m | yes |
+| 17.000000 | poly:3 | horizon SNR=5 | inside | 1.704e-4 m | yes |
+| 17.000000 | poly:3 | buffer SNR=1 | inside | 0.006031 m | yes |
+| 17.000000 | poly:3 | buffer SNR=5 | inside | 0.002589 m | yes |
+| 17.000000 | poly:4 | horizon SNR=1 | inside | 1.385e-4 m | yes |
+| 17.000000 | poly:4 | horizon SNR=5 | inside | 6.164e-5 m | yes |
+| 17.000000 | poly:4 | buffer SNR=1 | inside | 0.004759 m | yes |
+| 17.000000 | poly:4 | buffer SNR=5 | inside | 0.002106 m | yes |
+| 17.000000 | poly:5 | horizon SNR=1 | inside | 5.341e-5 m | yes |
+| 17.000000 | poly:5 | horizon SNR=5 | inside | 2.361e-5 m | yes |
+| 17.000000 | poly:5 | buffer SNR=1 | inside | 0.003895 m | yes |
+| 17.000000 | poly:5 | buffer SNR=5 | inside | 0.001746 m | yes |
+| 27.315495 | delay:1.000000 | horizon SNR=1 | inside | 1.833e-6 m | yes |
+| 27.315495 | delay:1.000000 | horizon SNR=5 | inside | 8.039e-7 m | yes |
+| 27.315495 | delay:1.000000 | buffer SNR=1 | inside | 5.143e-5 m | yes |
+| 27.315495 | delay:1.000000 | buffer SNR=5 | inside | 2.268e-5 m | yes |
+| 27.315495 | delay:1.500000 | horizon SNR=1 | inside | 1.485e-6 m | yes |
+| 27.315495 | delay:1.500000 | horizon SNR=5 | inside | 6.371e-7 m | yes |
+| 27.315495 | delay:1.500000 | buffer SNR=1 | inside | 4.271e-6 m | yes |
+| 27.315495 | delay:1.500000 | buffer SNR=5 | inside | 1.993e-6 m | yes |
+| 27.315495 | delay:2.000000 | horizon SNR=1 | inside | 1.488e-6 m | yes |
+| 27.315495 | delay:2.000000 | horizon SNR=5 | inside | 6.374e-7 m | yes |
+| 27.315495 | delay:2.000000 | buffer SNR=1 | inside | 3.080e-6 m | yes |
+| 27.315495 | delay:2.000000 | buffer SNR=5 | inside | 1.404e-6 m | yes |
+| 27.315495 | delay:3.000000 | horizon SNR=1 | inside | 1.587e-6 m | yes |
+| 27.315495 | delay:3.000000 | horizon SNR=5 | inside | 6.915e-7 m | yes |
+| 27.315495 | delay:3.000000 | buffer SNR=1 | inside | 3.091e-6 m | yes |
+| 27.315495 | delay:3.000000 | buffer SNR=5 | inside | 1.451e-6 m | yes |
+| 27.315495 | delay:4.000000 | horizon SNR=1 | inside | 1.587e-6 m | yes |
+| 27.315495 | delay:4.000000 | horizon SNR=5 | inside | 6.915e-7 m | yes |
+| 27.315495 | delay:4.000000 | buffer SNR=1 | inside | 3.091e-6 m | yes |
+| 27.315495 | delay:4.000000 | buffer SNR=5 | inside | 1.451e-6 m | yes |
+| 27.315495 | poly:1 | horizon SNR=1 | inside | 9.570e-5 m | yes |
+| 27.315495 | poly:1 | horizon SNR=5 | inside | 4.252e-5 m | yes |
+| 27.315495 | poly:1 | buffer SNR=1 | inside | 0.014905 m | yes |
+| 27.315495 | poly:1 | buffer SNR=5 | inside | 0.006837 m | yes |
+| 27.315495 | poly:2 | horizon SNR=1 | inside | 4.314e-5 m | yes |
+| 27.315495 | poly:2 | horizon SNR=5 | inside | 1.883e-5 m | yes |
+| 27.315495 | poly:2 | buffer SNR=1 | inside | 0.009416 m | yes |
+| 27.315495 | poly:2 | buffer SNR=5 | inside | 0.004079 m | yes |
+| 27.315495 | poly:3 | horizon SNR=1 | inside | 2.387e-5 m | yes |
+| 27.315495 | poly:3 | horizon SNR=5 | inside | 1.090e-5 m | yes |
+| 27.315495 | poly:3 | buffer SNR=1 | inside | 0.007004 m | yes |
+| 27.315495 | poly:3 | buffer SNR=5 | inside | 0.002936 m | yes |
+| 27.315495 | poly:4 | horizon SNR=1 | inside | 1.323e-5 m | yes |
+| 27.315495 | poly:4 | horizon SNR=5 | inside | 5.923e-6 m | yes |
+| 27.315495 | poly:4 | buffer SNR=1 | inside | 0.004140 m | yes |
+| 27.315495 | poly:4 | buffer SNR=5 | inside | 0.001822 m | yes |
+| 27.315495 | poly:5 | horizon SNR=1 | inside | 8.948e-6 m | yes |
+| 27.315495 | poly:5 | horizon SNR=5 | inside | 3.943e-6 m | yes |
+| 27.315495 | poly:5 | buffer SNR=1 | inside | 0.003178 m | yes |
+| 27.315495 | poly:5 | buffer SNR=5 | inside | 0.001415 m | yes |
+| 50.000000 | delay:1.000000 | horizon SNR=1 | inside | 9.285e-7 m | yes |
+| 50.000000 | delay:1.000000 | horizon SNR=5 | inside | 3.948e-7 m | yes |
+| 50.000000 | delay:1.000000 | buffer SNR=1 | inside | 1.926e-6 m | yes |
+| 50.000000 | delay:1.000000 | buffer SNR=5 | inside | 9.266e-7 m | yes |
+| 50.000000 | delay:1.500000 | horizon SNR=1 | inside | 6.104e-7 m | yes |
+| 50.000000 | delay:1.500000 | horizon SNR=5 | inside | 2.606e-7 m | yes |
+| 50.000000 | delay:1.500000 | buffer SNR=1 | inside | 1.240e-6 m | yes |
+| 50.000000 | delay:1.500000 | buffer SNR=5 | inside | 5.445e-7 m | yes |
+| 50.000000 | delay:2.000000 | horizon SNR=1 | inside | 6.098e-7 m | yes |
+| 50.000000 | delay:2.000000 | horizon SNR=5 | inside | 2.632e-7 m | yes |
+| 50.000000 | delay:2.000000 | buffer SNR=1 | inside | 1.143e-6 m | yes |
+| 50.000000 | delay:2.000000 | buffer SNR=5 | inside | 5.049e-7 m | yes |
+| 50.000000 | delay:3.000000 | horizon SNR=1 | inside | 6.597e-7 m | yes |
+| 50.000000 | delay:3.000000 | horizon SNR=5 | inside | 2.851e-7 m | yes |
+| 50.000000 | delay:3.000000 | buffer SNR=1 | inside | 1.256e-6 m | yes |
+| 50.000000 | delay:3.000000 | buffer SNR=5 | inside | 5.733e-7 m | yes |
+| 50.000000 | delay:4.000000 | horizon SNR=1 | inside | 6.599e-7 m | yes |
+| 50.000000 | delay:4.000000 | horizon SNR=5 | inside | 2.851e-7 m | yes |
+| 50.000000 | delay:4.000000 | buffer SNR=1 | inside | 1.256e-6 m | yes |
+| 50.000000 | delay:4.000000 | buffer SNR=5 | inside | 5.732e-7 m | yes |
+| 50.000000 | poly:1 | horizon SNR=1 | inside | 3.239e-6 m | yes |
+| 50.000000 | poly:1 | horizon SNR=5 | inside | 1.593e-6 m | yes |
+| 50.000000 | poly:1 | buffer SNR=1 | inside | 8.889e-6 m | yes |
+| 50.000000 | poly:1 | buffer SNR=5 | inside | 3.501e-6 m | yes |
+| 50.000000 | poly:2 | horizon SNR=1 | inside | 1.661e-6 m | yes |
+| 50.000000 | poly:2 | horizon SNR=5 | inside | 7.710e-7 m | yes |
+| 50.000000 | poly:2 | buffer SNR=1 | inside | 3.770e-6 m | yes |
+| 50.000000 | poly:2 | buffer SNR=5 | inside | 1.742e-6 m | yes |
+| 50.000000 | poly:3 | horizon SNR=1 | inside | 1.266e-6 m | yes |
+| 50.000000 | poly:3 | horizon SNR=5 | inside | 5.650e-7 m | yes |
+| 50.000000 | poly:3 | buffer SNR=1 | inside | 2.671e-6 m | yes |
+| 50.000000 | poly:3 | buffer SNR=5 | inside | 1.308e-6 m | yes |
+| 50.000000 | poly:4 | horizon SNR=1 | inside | 7.959e-7 m | yes |
+| 50.000000 | poly:4 | horizon SNR=5 | inside | 3.322e-7 m | yes |
+| 50.000000 | poly:4 | buffer SNR=1 | inside | 1.674e-6 m | yes |
+| 50.000000 | poly:4 | buffer SNR=5 | inside | 7.739e-7 m | yes |
+| 50.000000 | poly:5 | horizon SNR=1 | inside | 7.416e-7 m | yes |
+| 50.000000 | poly:5 | horizon SNR=5 | inside | 3.118e-7 m | yes |
+| 50.000000 | poly:5 | buffer SNR=1 | inside | 1.548e-6 m | yes |
+| 50.000000 | poly:5 | buffer SNR=5 | inside | 7.073e-7 m | yes |
+
+Control skies use the same smoothers. Their horizon SNR=1 allowances are calculated. They do not set the best-realistic choice.
+
+| Frequency (MHz) | Sky | Method | Status | Horizon SNR=1 sigma_u | Monotone in sigma |
+| --- | --- | --- | --- | --- | --- |
+| 5.000000 | one | delay:1.000000 | inside | 1.389e-6 m | yes |
+| 5.000000 | one | delay:1.500000 | inside | 5.454e-7 m | yes |
+| 5.000000 | one | delay:2.000000 | inside | 3.161e-7 m | yes |
+| 5.000000 | one | delay:3.000000 | inside | 3.402e-7 m | yes |
+| 5.000000 | one | delay:4.000000 | inside | 3.825e-7 m | yes |
+| 5.000000 | one | poly:1 | inside | 9.765e-6 m | yes |
+| 5.000000 | one | poly:2 | inside | 9.765e-6 m | yes |
+| 5.000000 | one | poly:3 | inside | 9.765e-6 m | yes |
+| 5.000000 | one | poly:4 | inside | 9.765e-6 m | yes |
+| 5.000000 | one | poly:5 | inside | 9.765e-6 m | yes |
+| 5.000000 | many | delay:1.000000 | inside | 4.339e-8 m | yes |
+| 5.000000 | many | delay:1.500000 | inside | 9.025e-9 m | yes |
+| 5.000000 | many | delay:2.000000 | inside | 3.480e-9 m | yes |
+| 5.000000 | many | delay:3.000000 | below | below 3.000e-9 m | yes |
+| 5.000000 | many | delay:4.000000 | below | below 3.000e-9 m | yes |
+| 5.000000 | many | poly:1 | inside | 2.306e-7 m | yes |
+| 5.000000 | many | poly:2 | inside | 1.092e-7 m | yes |
+| 5.000000 | many | poly:3 | inside | 5.550e-8 m | yes |
+| 5.000000 | many | poly:4 | inside | 2.296e-8 m | yes |
+| 5.000000 | many | poly:5 | inside | 1.366e-8 m | yes |
+| 17.000000 | one | delay:1.000000 | inside | 6.856e-6 m | yes |
+| 17.000000 | one | delay:1.500000 | inside | 3.870e-6 m | yes |
+| 17.000000 | one | delay:2.000000 | inside | 4.121e-6 m | yes |
+| 17.000000 | one | delay:3.000000 | inside | 0.001315 m | yes |
+| 17.000000 | one | delay:4.000000 | inside | 0.001315 m | yes |
+| 17.000000 | one | poly:1 | inside | 0.001315 m | yes |
+| 17.000000 | one | poly:2 | inside | 0.001315 m | yes |
+| 17.000000 | one | poly:3 | inside | 0.001315 m | yes |
+| 17.000000 | one | poly:4 | inside | 0.001315 m | yes |
+| 17.000000 | one | poly:5 | inside | 0.001315 m | yes |
+| 17.000000 | many | delay:1.000000 | inside | 9.017e-8 m | yes |
+| 17.000000 | many | delay:1.500000 | inside | 2.246e-8 m | yes |
+| 17.000000 | many | delay:2.000000 | inside | 1.802e-8 m | yes |
+| 17.000000 | many | delay:3.000000 | inside | 9.350e-9 m | yes |
+| 17.000000 | many | delay:4.000000 | inside | 9.350e-9 m | yes |
+| 17.000000 | many | poly:1 | inside | 2.373e-5 m | yes |
+| 17.000000 | many | poly:2 | inside | 5.328e-6 m | yes |
+| 17.000000 | many | poly:3 | inside | 3.083e-6 m | yes |
+| 17.000000 | many | poly:4 | inside | 1.666e-6 m | yes |
+| 17.000000 | many | poly:5 | inside | 5.654e-7 m | yes |
+| 27.315495 | one | delay:1.000000 | inside | 1.039e-5 m | yes |
+| 27.315495 | one | delay:1.500000 | inside | 1.149e-5 m | yes |
+| 27.315495 | one | delay:2.000000 | inside | 1.291e-5 m | yes |
+| 27.315495 | one | delay:3.000000 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | delay:4.000000 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | poly:1 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | poly:2 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | poly:3 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | poly:4 | inside | 9.483e-5 m | yes |
+| 27.315495 | one | poly:5 | inside | 9.483e-5 m | yes |
+| 27.315495 | many | delay:1.000000 | inside | 2.610e-8 m | yes |
+| 27.315495 | many | delay:1.500000 | inside | 1.756e-8 m | yes |
+| 27.315495 | many | delay:2.000000 | inside | 1.819e-8 m | yes |
+| 27.315495 | many | delay:3.000000 | inside | 5.843e-8 m | yes |
+| 27.315495 | many | delay:4.000000 | inside | 5.843e-8 m | yes |
+| 27.315495 | many | poly:1 | inside | 3.722e-7 m | yes |
+| 27.315495 | many | poly:2 | inside | 1.742e-7 m | yes |
+| 27.315495 | many | poly:3 | inside | 1.854e-7 m | yes |
+| 27.315495 | many | poly:4 | inside | 1.832e-7 m | yes |
+| 27.315495 | many | poly:5 | inside | 7.419e-8 m | yes |
+| 50.000000 | one | delay:1.000000 | inside | 2.176e-5 m | yes |
+| 50.000000 | one | delay:1.500000 | inside | 7.095e-5 m | yes |
+| 50.000000 | one | delay:2.000000 | inside | 3.362e-5 m | yes |
+| 50.000000 | one | delay:3.000000 | inside | 4.251e-5 m | yes |
+| 50.000000 | one | delay:4.000000 | inside | 4.264e-5 m | yes |
+| 50.000000 | one | poly:1 | inside | 4.264e-5 m | yes |
+| 50.000000 | one | poly:2 | inside | 4.264e-5 m | yes |
+| 50.000000 | one | poly:3 | inside | 4.264e-5 m | yes |
+| 50.000000 | one | poly:4 | inside | 4.264e-5 m | yes |
+| 50.000000 | one | poly:5 | inside | 4.264e-5 m | yes |
+| 50.000000 | many | delay:1.000000 | inside | 1.981e-7 m | yes |
+| 50.000000 | many | delay:1.500000 | inside | 9.146e-8 m | yes |
+| 50.000000 | many | delay:2.000000 | inside | 7.170e-8 m | yes |
+| 50.000000 | many | delay:3.000000 | inside | 7.395e-8 m | yes |
+| 50.000000 | many | delay:4.000000 | inside | 7.466e-8 m | yes |
+| 50.000000 | many | poly:1 | inside | 1.022e-6 m | yes |
+| 50.000000 | many | poly:2 | inside | 4.704e-7 m | yes |
+| 50.000000 | many | poly:3 | inside | 2.031e-7 m | yes |
+| 50.000000 | many | poly:4 | inside | 2.088e-7 m | yes |
+| 50.000000 | many | poly:5 | inside | 1.107e-7 m | yes |
+
+## Cost
+
+The summary sigma is 0.030000 m, the nearest computed smoother-grid point to 0.05 m (planning-estimate comparison point). RMS gain is the root mean square of |residual - 1| over antennas, channels, and realizations (calculated). Kept horizon and kept buffer are the mean delay power of (residual - 1) on bins with delay at or below the core horizon, and at or below the horizon plus the published buffer converted to delay, divided by the same power of the unsmoothed residual (calculated). Bias is the mean absolute fractional departure of the band-averaged gain-product amplitude from 1 (planning estimate). The flat-signal fraction is the share of that gain product's delay power beyond the core horizon (planning estimate). Mean |m|^2 is the mean squared gain-product amplitude. It is the first-order factor by which a residual gain multiplies visibility noise power (calculated). Values above 1 mean that factor increases the noise. Estimation noise gain is the smoother's mean leverage for independent per-channel gain noise, kept bins over 21 or (degree+1)/21 (calculated property; the sweep is noiseless). A value below 1 is a reduction of gain-estimation noise. Smoothing is applied to the gain solutions, not to the visibilities. The redundant solve can absorb a spectrally structured piece of the sky into the gains. This sweep does not draw a 21 cm sky, so that absorption is not quantified. The flat-signal numbers estimate only the multiplicative effect of the smoothed residual. The pre-registered cost limit is bias <= 0.010000 and flat-signal fraction <= 0.200000.
+
+| Frequency (MHz) | Method | RMS \|r-1\| | RMS / unsmoothed | Kept horizon / unsmoothed | Kept buffer / unsmoothed | Bias | Power beyond horizon | Mean \|m\|^2 | Estimation noise gain | \|m\|^2 increases noise |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.000000 | unsmoothed | 1.157e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 4.772e-4 | 1.070e-6 | 1.000e0 | 1.000e0 | no |
+| 5.000000 | delay:1.000000 | 9.139e-4 | 7.897e-1 | 1.000e0 | 6.721e-1 | 4.772e-4 | 2.425e-14 | 1.000e0 | 1.429e-1 | no |
+| 5.000000 | delay:1.500000 | 9.722e-4 | 8.401e-1 | 1.000e0 | 7.599e-1 | 4.772e-4 | 2.292e-7 | 1.000e0 | 2.381e-1 | no |
+| 5.000000 | delay:2.000000 | 1.014e-3 | 8.764e-1 | 1.000e0 | 8.267e-1 | 4.772e-4 | 4.048e-7 | 1.000e0 | 3.333e-1 | no |
+| 5.000000 | delay:3.000000 | 1.072e-3 | 9.266e-1 | 1.000e0 | 9.253e-1 | 4.772e-4 | 6.634e-7 | 1.000e0 | 5.238e-1 | no |
+| 5.000000 | delay:4.000000 | 1.094e-3 | 9.454e-1 | 1.000e0 | 9.640e-1 | 4.772e-4 | 7.637e-7 | 1.000e0 | 6.190e-1 | no |
+| 5.000000 | poly:1 | 9.025e-4 | 7.799e-1 | 8.953e-1 | 6.529e-1 | 4.772e-4 | 1.510e-7 | 1.000e0 | 9.524e-2 | no |
+| 5.000000 | poly:2 | 9.524e-4 | 8.230e-1 | 9.939e-1 | 7.243e-1 | 4.772e-4 | 1.647e-7 | 1.000e0 | 1.429e-1 | no |
+| 5.000000 | poly:3 | 1.000e-3 | 8.642e-1 | 9.951e-1 | 7.868e-1 | 4.772e-4 | 3.642e-7 | 1.000e0 | 1.905e-1 | no |
+| 5.000000 | poly:4 | 1.030e-3 | 8.898e-1 | 9.944e-1 | 8.351e-1 | 4.772e-4 | 4.940e-7 | 1.000e0 | 2.381e-1 | no |
+| 5.000000 | poly:5 | 1.055e-3 | 9.117e-1 | 9.988e-1 | 8.651e-1 | 4.772e-4 | 5.942e-7 | 1.000e0 | 2.857e-1 | no |
+| 17.000000 | unsmoothed | 1.758e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 6.658e-4 | 5.260e-7 | 1.000e0 | 1.000e0 | no |
+| 17.000000 | delay:1.000000 | 1.682e-3 | 9.565e-1 | 1.000e0 | 9.204e-1 | 6.658e-4 | 3.521e-13 | 1.000e0 | 3.333e-1 | no |
+| 17.000000 | delay:1.500000 | 1.728e-3 | 9.828e-1 | 1.000e0 | 9.709e-1 | 6.658e-4 | 3.155e-7 | 1.000e0 | 5.238e-1 | no |
+| 17.000000 | delay:2.000000 | 1.741e-3 | 9.901e-1 | 1.000e0 | 9.853e-1 | 6.658e-4 | 4.051e-7 | 1.000e0 | 6.190e-1 | no |
+| 17.000000 | delay:3.000000 | 1.758e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 6.658e-4 | 5.260e-7 | 1.000e0 | 1.000e0 | no |
+| 17.000000 | delay:4.000000 | 1.758e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 6.658e-4 | 5.260e-7 | 1.000e0 | 1.000e0 | no |
+| 17.000000 | poly:1 | 1.452e-3 | 8.260e-1 | 7.214e-1 | 6.863e-1 | 6.658e-4 | 1.534e-7 | 1.000e0 | 9.524e-2 | no |
+| 17.000000 | poly:2 | 1.547e-3 | 8.796e-1 | 8.192e-1 | 7.768e-1 | 6.658e-4 | 1.563e-7 | 1.000e0 | 1.429e-1 | no |
+| 17.000000 | poly:3 | 1.601e-3 | 9.105e-1 | 8.573e-1 | 8.302e-1 | 6.658e-4 | 2.847e-7 | 1.000e0 | 1.905e-1 | no |
+| 17.000000 | poly:4 | 1.636e-3 | 9.307e-1 | 8.948e-1 | 8.679e-1 | 6.658e-4 | 3.045e-7 | 1.000e0 | 2.381e-1 | no |
+| 17.000000 | poly:5 | 1.665e-3 | 9.468e-1 | 9.395e-1 | 8.989e-1 | 6.658e-4 | 2.314e-7 | 1.000e0 | 2.857e-1 | no |
+| 27.315495 | unsmoothed | 3.515e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 9.903e-4 | 3.196e-6 | 1.000e0 | 1.000e0 | no |
+| 27.315495 | delay:1.000000 | 3.284e-3 | 9.342e-1 | 1.000e0 | 8.972e-1 | 9.903e-4 | 4.450e-12 | 1.000e0 | 3.333e-1 | no |
+| 27.315495 | delay:1.500000 | 3.389e-3 | 9.640e-1 | 1.000e0 | 9.552e-1 | 9.903e-4 | 1.430e-6 | 1.000e0 | 5.238e-1 | no |
+| 27.315495 | delay:2.000000 | 3.418e-3 | 9.724e-1 | 1.000e0 | 9.718e-1 | 9.903e-4 | 1.836e-6 | 1.000e0 | 6.190e-1 | no |
+| 27.315495 | delay:3.000000 | 3.515e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 9.903e-4 | 3.196e-6 | 1.000e0 | 1.000e0 | no |
+| 27.315495 | delay:4.000000 | 3.515e-3 | 1.000e0 | 1.000e0 | 1.000e0 | 9.903e-4 | 3.196e-6 | 1.000e0 | 1.000e0 | no |
+| 27.315495 | poly:1 | 2.878e-3 | 8.187e-1 | 7.464e-1 | 6.860e-1 | 9.903e-4 | 4.882e-7 | 1.000e0 | 9.524e-2 | no |
+| 27.315495 | poly:2 | 3.060e-3 | 8.705e-1 | 8.460e-1 | 7.758e-1 | 9.903e-4 | 4.997e-7 | 1.000e0 | 1.429e-1 | no |
+| 27.315495 | poly:3 | 3.147e-3 | 8.954e-1 | 8.835e-1 | 8.184e-1 | 9.903e-4 | 7.699e-7 | 1.000e0 | 1.905e-1 | no |
+| 27.315495 | poly:4 | 3.226e-3 | 9.176e-1 | 9.243e-1 | 8.591e-1 | 9.903e-4 | 8.684e-7 | 1.000e0 | 2.381e-1 | no |
+| 27.315495 | poly:5 | 3.261e-3 | 9.276e-1 | 9.490e-1 | 8.784e-1 | 9.903e-4 | 7.905e-7 | 1.000e0 | 2.857e-1 | no |
+| 50.000000 | unsmoothed | 1.201e-2 | 1.000e0 | 1.000e0 | 1.000e0 | 3.290e-3 | 1.750e-4 | 1.000e0 | 1.000e0 | no |
+| 50.000000 | delay:1.000000 | 7.876e-3 | 6.560e-1 | 1.000e0 | 6.667e-1 | 3.290e-3 | 9.825e-10 | 1.000e0 | 1.429e-1 | no |
+| 50.000000 | delay:1.500000 | 8.854e-3 | 7.374e-1 | 1.000e0 | 8.446e-1 | 3.290e-3 | 3.377e-5 | 1.000e0 | 2.381e-1 | no |
+| 50.000000 | delay:2.000000 | 9.623e-3 | 8.015e-1 | 1.000e0 | 1.000e0 | 3.290e-3 | 6.358e-5 | 1.000e0 | 3.333e-1 | no |
+| 50.000000 | delay:3.000000 | 1.052e-2 | 8.759e-1 | 1.000e0 | 1.000e0 | 3.290e-3 | 1.019e-4 | 1.000e0 | 5.238e-1 | no |
+| 50.000000 | delay:4.000000 | 1.088e-2 | 9.065e-1 | 1.000e0 | 1.000e0 | 3.290e-3 | 1.187e-4 | 1.000e0 | 6.190e-1 | no |
+| 50.000000 | poly:1 | 5.936e-3 | 4.944e-1 | 4.710e-1 | 3.522e-1 | 3.290e-3 | 1.222e-5 | 1.000e0 | 9.524e-2 | no |
+| 50.000000 | poly:2 | 7.271e-3 | 6.056e-1 | 7.330e-1 | 5.397e-1 | 3.290e-3 | 1.481e-5 | 1.000e0 | 1.429e-1 | no |
+| 50.000000 | poly:3 | 7.765e-3 | 6.467e-1 | 8.976e-1 | 6.309e-1 | 3.290e-3 | 9.328e-6 | 1.000e0 | 1.905e-1 | no |
+| 50.000000 | poly:4 | 8.452e-3 | 7.039e-1 | 9.998e-1 | 7.448e-1 | 3.290e-3 | 1.947e-5 | 1.000e0 | 2.381e-1 | no |
+| 50.000000 | poly:5 | 8.754e-3 | 7.291e-1 | 1.000e0 | 7.973e-1 | 3.290e-3 | 3.005e-5 | 1.000e0 | 2.857e-1 | no |
+
+At 0.030000 m, mean |m|^2 rounds to 1.000 at four significant figures for every listed method. At that precision the residual gain does not increase visibility noise. The estimation noise gain is separate. A value below 1 reduces gain-estimation noise. It is not multiplied by |m|^2.
+
+The selected-allowance table uses each bracketing grid endpoint of the best-realistic horizon SNR=1 choice. The selection itself takes the greater bias and the greater flat-signal fraction of those two endpoints (planning estimate). Kept-mode ratios compare the smoothed residual with the unsmoothed residual at the same sigma_u (calculated).
+
+| Frequency (MHz) | Method | sigma_u (m) | RMS \|r-1\| | RMS / unsmoothed | Kept horizon / unsmoothed | Kept buffer / unsmoothed | Bias | Power beyond horizon | Mean \|m\|^2 | Estimation noise gain | \|m\|^2 increases noise |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.000000 | poly:1 | 3.000e-6 | 9.147e-8 | 7.529e-1 | 8.682e-1 | 6.130e-1 | 4.881e-8 | 1.400e-15 | 1.000e0 | 9.524e-2 | no |
+| 5.000000 | poly:1 | 1.000e-5 | 2.896e-7 | 7.628e-1 | 8.807e-1 | 6.263e-1 | 1.507e-7 | 1.455e-14 | 1.000e0 | 9.524e-2 | no |
+| 17.000000 | poly:1 | 0.003000 | 1.571e-4 | 8.391e-1 | 7.412e-1 | 7.080e-1 | 6.783e-5 | 1.836e-9 | 1.000e0 | 9.524e-2 | no |
+| 17.000000 | poly:1 | 0.010000 | 4.844e-4 | 8.379e-1 | 7.440e-1 | 7.093e-1 | 2.378e-4 | 1.786e-8 | 1.000e0 | 9.524e-2 | no |
+| 27.315495 | poly:1 | 3.000e-5 | 2.702e-6 | 8.157e-1 | 7.384e-1 | 6.824e-1 | 1.019e-6 | 4.399e-13 | 1.000e0 | 9.524e-2 | no |
+| 27.315495 | poly:1 | 1.000e-4 | 8.898e-6 | 8.091e-1 | 7.433e-1 | 6.775e-1 | 3.116e-6 | 5.093e-12 | 1.000e0 | 9.524e-2 | no |
+| 50.000000 | poly:1 | 3.000e-6 | 6.566e-7 | 4.978e-1 | 4.843e-1 | 3.732e-1 | 3.403e-7 | 1.626e-13 | 1.000e0 | 9.524e-2 | no |
+| 50.000000 | poly:1 | 1.000e-5 | 1.948e-6 | 4.913e-1 | 4.844e-1 | 3.620e-1 | 1.071e-6 | 1.273e-12 | 1.000e0 | 9.524e-2 | no |
+
+At the selected-allowance endpoints, mean |m|^2 rounds to 1.000 at four significant figures. At that precision the residual gain does not increase visibility noise. The estimation noise gain is the smoother's reduction of gain-estimation variance and is not multiplied by |m|^2.
+
+## Sky-model calibration
+
+The solve fits only antenna log-amplitudes and phases. log|V_obs / V_model| = eta_i + eta_j and arg(V_obs / V_model) = phi_i - phi_j. There is no free amplitude or phase for the 38 redundant groups. The comparison residual removes the redundant-calibration gauge: the common log-amplitude, the common phase, and the two planar phase gradients. The antenna-only phase normal matrix is degenerate only in the common phase. solve_normal sets that free variable to 0. The amplitude system is full rank. The extra amplitude and tip-tilt projections are applied after the solve so the residual sits in the same gauge as the redundant residual. V_model is the four-source sky at the nominal positions. Each source flux is multiplied by (1 + epsilon s_k) with the fixed signs +1, -1, +1, -1 (planning-estimate sweep). A common flux scale is not used. At shared positive sigmas, where the epsilon = 0 horizon-shell ratio exceeds 1.000e-6, that solve differs from redundant calibration by at most a relative 4.370e-1 (calculated). On those same points, epsilon = 0.010000 changes the epsilon = 0 ratio by at most a relative 8.100e13 (calculated). That relative change is largest at small sigma_u, where the flux error dominates placement error. Sigma = 0 is left out of the relative comparison when the epsilon = 0 ratio is at or below the floor. Sigma = 0 is the model-error floor with no placement error. If that horizon-shell ratio already exceeds 1, the catalogue error alone misses the horizon SNR=1 target and the placement allowance is below the computed grid. The positive sky-model sigmas are 1e-8, 1e-6, 1e-4, 1e-2, and 1 m. Allowances interpolate only those positive points and are not extrapolated.
+
+| Frequency (MHz) | Epsilon | sigma_u (m) | Horizon shell ratio | Buffer shell ratio |
+| --- | --- | --- | --- | --- |
+| 5.000000 | 0 | 0 | 1.371e-13 | 8.898e-14 |
+| 5.000000 | 0 | 1.000e-8 | 4.754e-1 | 2.646e-1 |
+| 5.000000 | 0 | 1.000e-6 | 5.199e3 | 2.945e3 |
+| 5.000000 | 0 | 1.000e-4 | 5.045e7 | 2.827e7 |
+| 5.000000 | 0 | 0.010000 | 4.589e11 | 2.571e11 |
+| 5.000000 | 0 | 1.000000 | 3.748e15 | 1.954e15 |
+| 5.000000 | 1.000e-8 | 0 | 4.264e1 | 2.072e1 |
+| 5.000000 | 1.000e-8 | 1.000e-8 | 4.343e1 | 2.119e1 |
+| 5.000000 | 1.000e-8 | 1.000e-6 | 5.247e3 | 2.976e3 |
+| 5.000000 | 1.000e-8 | 1.000e-4 | 5.045e7 | 2.827e7 |
+| 5.000000 | 1.000e-8 | 0.010000 | 4.589e11 | 2.571e11 |
+| 5.000000 | 1.000e-8 | 1.000000 | 3.748e15 | 1.954e15 |
+| 5.000000 | 1.000e-7 | 0 | 4.264e3 | 2.072e3 |
+| 5.000000 | 1.000e-7 | 1.000e-8 | 4.268e3 | 2.074e3 |
+| 5.000000 | 1.000e-7 | 1.000e-6 | 9.515e3 | 5.118e3 |
+| 5.000000 | 1.000e-7 | 1.000e-4 | 5.045e7 | 2.827e7 |
+| 5.000000 | 1.000e-7 | 0.010000 | 4.589e11 | 2.571e11 |
+| 5.000000 | 1.000e-7 | 1.000000 | 3.748e15 | 1.954e15 |
+| 5.000000 | 1.000e-6 | 0 | 4.264e5 | 2.072e5 |
+| 5.000000 | 1.000e-6 | 1.000e-8 | 4.265e5 | 2.072e5 |
+| 5.000000 | 1.000e-6 | 1.000e-6 | 4.321e5 | 2.111e5 |
+| 5.000000 | 1.000e-6 | 1.000e-4 | 5.087e7 | 2.844e7 |
+| 5.000000 | 1.000e-6 | 0.010000 | 4.589e11 | 2.571e11 |
+| 5.000000 | 1.000e-6 | 1.000000 | 3.748e15 | 1.954e15 |
+| 5.000000 | 1.000e-5 | 0 | 4.264e7 | 2.072e7 |
+| 5.000000 | 1.000e-5 | 1.000e-8 | 4.264e7 | 2.072e7 |
+| 5.000000 | 1.000e-5 | 1.000e-6 | 4.265e7 | 2.073e7 |
+| 5.000000 | 1.000e-5 | 1.000e-4 | 9.301e7 | 4.860e7 |
+| 5.000000 | 1.000e-5 | 0.010000 | 4.587e11 | 2.569e11 |
+| 5.000000 | 1.000e-5 | 1.000000 | 3.748e15 | 1.954e15 |
+| 5.000000 | 1.000e-4 | 0 | 4.258e9 | 2.067e9 |
+| 5.000000 | 1.000e-4 | 1.000e-8 | 4.258e9 | 2.067e9 |
+| 5.000000 | 1.000e-4 | 1.000e-6 | 4.258e9 | 2.067e9 |
+| 5.000000 | 1.000e-4 | 1.000e-4 | 4.308e9 | 2.092e9 |
+| 5.000000 | 1.000e-4 | 0.010000 | 4.603e11 | 2.571e11 |
+| 5.000000 | 1.000e-4 | 1.000000 | 3.746e15 | 1.953e15 |
+| 5.000000 | 0.001000 | 0 | 4.207e11 | 2.025e11 |
+| 5.000000 | 0.001000 | 1.000e-8 | 4.207e11 | 2.025e11 |
+| 5.000000 | 0.001000 | 1.000e-6 | 4.207e11 | 2.025e11 |
+| 5.000000 | 0.001000 | 1.000e-4 | 4.207e11 | 2.024e11 |
+| 5.000000 | 0.001000 | 0.010000 | 8.509e11 | 4.387e11 |
+| 5.000000 | 0.001000 | 1.000000 | 3.729e15 | 1.943e15 |
+| 5.000000 | 0.010000 | 0 | 3.850e13 | 1.694e13 |
+| 5.000000 | 0.010000 | 1.000e-8 | 3.850e13 | 1.694e13 |
+| 5.000000 | 0.010000 | 1.000e-6 | 3.850e13 | 1.694e13 |
+| 5.000000 | 0.010000 | 1.000e-4 | 3.850e13 | 1.694e13 |
+| 5.000000 | 0.010000 | 0.010000 | 3.872e13 | 1.701e13 |
+| 5.000000 | 0.010000 | 1.000000 | 3.613e15 | 1.871e15 |
+| 17.000000 | 0 | 0 | 3.026e-16 | 1.479e-16 |
+| 17.000000 | 0 | 1.000e-8 | 6.359e-4 | 1.527e-4 |
+| 17.000000 | 0 | 1.000e-6 | 6.547e0 | 1.651e0 |
+| 17.000000 | 0 | 1.000e-4 | 5.918e4 | 1.502e4 |
+| 17.000000 | 0 | 0.010000 | 4.785e8 | 1.219e8 |
+| 17.000000 | 0 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 1.000e-8 | 0 | 8.555e-3 | 2.067e-3 |
+| 17.000000 | 1.000e-8 | 1.000e-8 | 9.242e-3 | 2.232e-3 |
+| 17.000000 | 1.000e-8 | 1.000e-6 | 6.546e0 | 1.650e0 |
+| 17.000000 | 1.000e-8 | 1.000e-4 | 5.918e4 | 1.502e4 |
+| 17.000000 | 1.000e-8 | 0.010000 | 4.785e8 | 1.219e8 |
+| 17.000000 | 1.000e-8 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 1.000e-7 | 0 | 8.555e-1 | 2.067e-1 |
+| 17.000000 | 1.000e-7 | 1.000e-8 | 8.566e-1 | 2.070e-1 |
+| 17.000000 | 1.000e-7 | 1.000e-6 | 7.310e0 | 1.826e0 |
+| 17.000000 | 1.000e-7 | 1.000e-4 | 5.919e4 | 1.502e4 |
+| 17.000000 | 1.000e-7 | 0.010000 | 4.785e8 | 1.219e8 |
+| 17.000000 | 1.000e-7 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 1.000e-6 | 0 | 8.555e1 | 2.067e1 |
+| 17.000000 | 1.000e-6 | 1.000e-8 | 8.556e1 | 2.067e1 |
+| 17.000000 | 1.000e-6 | 1.000e-6 | 9.118e1 | 2.201e1 |
+| 17.000000 | 1.000e-6 | 1.000e-4 | 5.936e4 | 1.507e4 |
+| 17.000000 | 1.000e-6 | 0.010000 | 4.785e8 | 1.219e8 |
+| 17.000000 | 1.000e-6 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 1.000e-5 | 0 | 8.556e3 | 2.068e3 |
+| 17.000000 | 1.000e-5 | 1.000e-8 | 8.556e3 | 2.068e3 |
+| 17.000000 | 1.000e-5 | 1.000e-6 | 8.553e3 | 2.066e3 |
+| 17.000000 | 1.000e-5 | 1.000e-4 | 6.868e4 | 1.739e4 |
+| 17.000000 | 1.000e-5 | 0.010000 | 4.786e8 | 1.219e8 |
+| 17.000000 | 1.000e-5 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 1.000e-4 | 0 | 8.561e5 | 2.070e5 |
+| 17.000000 | 1.000e-4 | 1.000e-8 | 8.561e5 | 2.070e5 |
+| 17.000000 | 1.000e-4 | 1.000e-6 | 8.561e5 | 2.069e5 |
+| 17.000000 | 1.000e-4 | 1.000e-4 | 9.247e5 | 2.250e5 |
+| 17.000000 | 1.000e-4 | 0.010000 | 4.805e8 | 1.224e8 |
+| 17.000000 | 1.000e-4 | 1.000000 | 5.660e12 | 1.760e12 |
+| 17.000000 | 0.001000 | 0 | 8.621e7 | 2.092e7 |
+| 17.000000 | 0.001000 | 1.000e-8 | 8.621e7 | 2.092e7 |
+| 17.000000 | 0.001000 | 1.000e-6 | 8.621e7 | 2.092e7 |
+| 17.000000 | 0.001000 | 1.000e-4 | 8.636e7 | 2.096e7 |
+| 17.000000 | 0.001000 | 0.010000 | 5.770e8 | 1.457e8 |
+| 17.000000 | 0.001000 | 1.000000 | 5.661e12 | 1.760e12 |
+| 17.000000 | 0.010000 | 0 | 9.312e9 | 2.362e9 |
+| 17.000000 | 0.010000 | 1.000e-8 | 9.312e9 | 2.362e9 |
+| 17.000000 | 0.010000 | 1.000e-6 | 9.311e9 | 2.362e9 |
+| 17.000000 | 0.010000 | 1.000e-4 | 9.312e9 | 2.363e9 |
+| 17.000000 | 0.010000 | 0.010000 | 9.935e9 | 2.522e9 |
+| 17.000000 | 0.010000 | 1.000000 | 5.604e12 | 1.726e12 |
+| 27.315495 | 0 | 0 | 3.394e-17 | 1.835e-17 |
+| 27.315495 | 0 | 1.000e-8 | 5.586e-5 | 1.472e-5 |
+| 27.315495 | 0 | 1.000e-6 | 4.607e-1 | 1.211e-1 |
+| 27.315495 | 0 | 1.000e-4 | 5.923e3 | 1.683e3 |
+| 27.315495 | 0 | 0.010000 | 6.003e7 | 1.558e7 |
+| 27.315495 | 0 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 1.000e-8 | 0 | 7.653e-4 | 2.763e-4 |
+| 27.315495 | 1.000e-8 | 1.000e-8 | 8.252e-4 | 2.941e-4 |
+| 27.315495 | 1.000e-8 | 1.000e-6 | 4.622e-1 | 1.215e-1 |
+| 27.315495 | 1.000e-8 | 1.000e-4 | 5.923e3 | 1.683e3 |
+| 27.315495 | 1.000e-8 | 0.010000 | 6.003e7 | 1.558e7 |
+| 27.315495 | 1.000e-8 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 1.000e-7 | 0 | 7.653e-2 | 2.763e-2 |
+| 27.315495 | 1.000e-7 | 1.000e-8 | 7.662e-2 | 2.767e-2 |
+| 27.315495 | 1.000e-7 | 1.000e-6 | 5.455e-1 | 1.507e-1 |
+| 27.315495 | 1.000e-7 | 1.000e-4 | 5.922e3 | 1.684e3 |
+| 27.315495 | 1.000e-7 | 0.010000 | 6.003e7 | 1.558e7 |
+| 27.315495 | 1.000e-7 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 1.000e-6 | 0 | 7.653e0 | 2.763e0 |
+| 27.315495 | 1.000e-6 | 1.000e-8 | 7.653e0 | 2.763e0 |
+| 27.315495 | 1.000e-6 | 1.000e-6 | 8.196e0 | 2.904e0 |
+| 27.315495 | 1.000e-6 | 1.000e-4 | 5.915e3 | 1.689e3 |
+| 27.315495 | 1.000e-6 | 0.010000 | 6.003e7 | 1.558e7 |
+| 27.315495 | 1.000e-6 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 1.000e-5 | 0 | 7.653e2 | 2.763e2 |
+| 27.315495 | 1.000e-5 | 1.000e-8 | 7.653e2 | 2.763e2 |
+| 27.315495 | 1.000e-5 | 1.000e-6 | 7.666e2 | 2.766e2 |
+| 27.315495 | 1.000e-5 | 1.000e-4 | 6.526e3 | 1.987e3 |
+| 27.315495 | 1.000e-5 | 0.010000 | 6.003e7 | 1.558e7 |
+| 27.315495 | 1.000e-5 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 1.000e-4 | 0 | 7.651e4 | 2.761e4 |
+| 27.315495 | 1.000e-4 | 1.000e-8 | 7.651e4 | 2.761e4 |
+| 27.315495 | 1.000e-4 | 1.000e-6 | 7.652e4 | 2.761e4 |
+| 27.315495 | 1.000e-4 | 1.000e-4 | 8.081e4 | 2.957e4 |
+| 27.315495 | 1.000e-4 | 0.010000 | 6.014e7 | 1.562e7 |
+| 27.315495 | 1.000e-4 | 1.000000 | 5.221e11 | 1.517e11 |
+| 27.315495 | 0.001000 | 0 | 7.637e6 | 2.745e6 |
+| 27.315495 | 0.001000 | 1.000e-8 | 7.637e6 | 2.745e6 |
+| 27.315495 | 0.001000 | 1.000e-6 | 7.637e6 | 2.745e6 |
+| 27.315495 | 0.001000 | 1.000e-4 | 7.626e6 | 2.749e6 |
+| 27.315495 | 0.001000 | 0.010000 | 6.803e7 | 1.845e7 |
+| 27.315495 | 0.001000 | 1.000000 | 5.282e11 | 1.541e11 |
+| 27.315495 | 0.010000 | 0 | 7.471e8 | 2.568e8 |
+| 27.315495 | 0.010000 | 1.000e-8 | 7.471e8 | 2.568e8 |
+| 27.315495 | 0.010000 | 1.000e-6 | 7.471e8 | 2.568e8 |
+| 27.315495 | 0.010000 | 1.000e-4 | 7.469e8 | 2.568e8 |
+| 27.315495 | 0.010000 | 0.010000 | 8.114e8 | 2.738e8 |
+| 27.315495 | 0.010000 | 1.000000 | 5.255e11 | 1.650e11 |
+| 50.000000 | 0 | 0 | 4.067e-19 | 1.340e-19 |
+| 50.000000 | 0 | 1.000e-8 | 2.496e-4 | 6.543e-5 |
+| 50.000000 | 0 | 1.000e-6 | 2.050e0 | 5.418e-1 |
+| 50.000000 | 0 | 1.000e-4 | 2.359e4 | 6.405e3 |
+| 50.000000 | 0 | 0.010000 | 2.151e8 | 5.754e7 |
+| 50.000000 | 0 | 1.000000 | 3.668e11 | 9.207e10 |
+| 50.000000 | 1.000e-8 | 0 | 8.620e-4 | 2.513e-4 |
+| 50.000000 | 1.000e-8 | 1.000e-8 | 1.123e-3 | 3.213e-4 |
+| 50.000000 | 1.000e-8 | 1.000e-6 | 2.053e0 | 5.424e-1 |
+| 50.000000 | 1.000e-8 | 1.000e-4 | 2.359e4 | 6.405e3 |
+| 50.000000 | 1.000e-8 | 0.010000 | 2.151e8 | 5.754e7 |
+| 50.000000 | 1.000e-8 | 1.000000 | 3.668e11 | 9.207e10 |
+| 50.000000 | 1.000e-7 | 0 | 8.620e-2 | 2.513e-2 |
+| 50.000000 | 1.000e-7 | 1.000e-8 | 8.657e-2 | 2.524e-2 |
+| 50.000000 | 1.000e-7 | 1.000e-6 | 2.157e0 | 5.702e-1 |
+| 50.000000 | 1.000e-7 | 1.000e-4 | 2.359e4 | 6.405e3 |
+| 50.000000 | 1.000e-7 | 0.010000 | 2.151e8 | 5.754e7 |
+| 50.000000 | 1.000e-7 | 1.000000 | 3.668e11 | 9.207e10 |
+| 50.000000 | 1.000e-6 | 0 | 8.620e0 | 2.513e0 |
+| 50.000000 | 1.000e-6 | 1.000e-8 | 8.622e0 | 2.514e0 |
+| 50.000000 | 1.000e-6 | 1.000e-6 | 1.087e1 | 3.088e0 |
+| 50.000000 | 1.000e-6 | 1.000e-4 | 2.361e4 | 6.411e3 |
+| 50.000000 | 1.000e-6 | 0.010000 | 2.151e8 | 5.754e7 |
+| 50.000000 | 1.000e-6 | 1.000000 | 3.668e11 | 9.207e10 |
+| 50.000000 | 1.000e-5 | 0 | 8.620e2 | 2.513e2 |
+| 50.000000 | 1.000e-5 | 1.000e-8 | 8.620e2 | 2.513e2 |
+| 50.000000 | 1.000e-5 | 1.000e-6 | 8.661e2 | 2.522e2 |
+| 50.000000 | 1.000e-5 | 1.000e-4 | 2.461e4 | 6.692e3 |
+| 50.000000 | 1.000e-5 | 0.010000 | 2.152e8 | 5.754e7 |
+| 50.000000 | 1.000e-5 | 1.000000 | 3.668e11 | 9.207e10 |
+| 50.000000 | 1.000e-4 | 0 | 8.615e4 | 2.511e4 |
+| 50.000000 | 1.000e-4 | 1.000e-8 | 8.615e4 | 2.511e4 |
+| 50.000000 | 1.000e-4 | 1.000e-6 | 8.618e4 | 2.512e4 |
+| 50.000000 | 1.000e-4 | 1.000e-4 | 1.114e5 | 3.187e4 |
+| 50.000000 | 1.000e-4 | 0.010000 | 2.154e8 | 5.759e7 |
+| 50.000000 | 1.000e-4 | 1.000000 | 3.673e11 | 9.205e10 |
+| 50.000000 | 0.001000 | 0 | 8.572e6 | 2.496e6 |
+| 50.000000 | 0.001000 | 1.000e-8 | 8.572e6 | 2.496e6 |
+| 50.000000 | 0.001000 | 1.000e-6 | 8.572e6 | 2.496e6 |
+| 50.000000 | 0.001000 | 1.000e-4 | 8.612e6 | 2.506e6 |
+| 50.000000 | 0.001000 | 0.010000 | 2.253e8 | 6.025e7 |
+| 50.000000 | 0.001000 | 1.000000 | 3.678e11 | 9.224e10 |
+| 50.000000 | 0.010000 | 0 | 8.224e8 | 2.361e8 |
+| 50.000000 | 0.010000 | 1.000e-8 | 8.224e8 | 2.361e8 |
+| 50.000000 | 0.010000 | 1.000e-6 | 8.224e8 | 2.361e8 |
+| 50.000000 | 0.010000 | 1.000e-4 | 8.226e8 | 2.361e8 |
+| 50.000000 | 0.010000 | 0.010000 | 1.055e9 | 2.971e8 |
+| 50.000000 | 0.010000 | 1.000000 | 3.708e11 | 9.379e10 |
+
+| Frequency (MHz) | Epsilon | Horizon SNR=1 | Horizon SNR=5 | Buffer SNR=1 | Buffer SNR=5 |
+| --- | --- | --- | --- | --- | --- |
+| 5.000000 | 0 | inside 1.445e-8 m | below below 1.000e-8 m | inside 1.929e-8 m | below below 1.000e-8 m |
+| 5.000000 | 1.000e-8 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 1.000e-7 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 1.000e-6 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 1.000e-5 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 1.000e-4 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 0.001000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 5.000000 | 0.010000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 17.000000 | 0 | inside 3.920e-7 m | inside 1.757e-7 m | inside 7.800e-7 m | inside 3.512e-7 m |
+| 17.000000 | 1.000e-8 | inside 2.676e-7 m | inside 8.649e-8 m | inside 7.054e-7 m | inside 2.297e-7 m |
+| 17.000000 | 1.000e-7 | inside 1.394e-8 m | below below 1.000e-8 m | inside 2.799e-7 m | below below 1.000e-8 m |
+| 17.000000 | 1.000e-6 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 17.000000 | 1.000e-5 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 17.000000 | 1.000e-4 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 17.000000 | 0.001000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 17.000000 | 0.010000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 27.315495 | 0 | inside 1.458e-6 m | inside 6.531e-7 m | inside 2.771e-6 m | inside 1.274e-6 m |
+| 27.315495 | 1.000e-8 | inside 1.456e-6 m | inside 5.435e-7 m | inside 2.767e-6 m | inside 1.272e-6 m |
+| 27.315495 | 1.000e-7 | inside 1.350e-6 m | inside 9.498e-8 m | inside 2.547e-6 m | inside 1.150e-6 m |
+| 27.315495 | 1.000e-6 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 27.315495 | 1.000e-5 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 27.315495 | 1.000e-4 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 27.315495 | 0.001000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 27.315495 | 0.010000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 50.000000 | 0 | inside 6.929e-7 m | inside 3.045e-7 m | inside 1.351e-6 m | inside 6.013e-7 m |
+| 50.000000 | 1.000e-8 | inside 6.433e-7 m | inside 2.398e-7 m | inside 1.350e-6 m | inside 5.389e-7 m |
+| 50.000000 | 1.000e-7 | inside 3.326e-7 m | inside 3.318e-8 m | inside 1.320e-6 m | inside 2.127e-7 m |
+| 50.000000 | 1.000e-6 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 50.000000 | 1.000e-5 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 50.000000 | 1.000e-4 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 50.000000 | 0.001000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+| 50.000000 | 0.010000 | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m | below below 1.000e-8 m |
+
+## Achievability
+
+Best realistic is the pre-registered smoother rule: delay or polynomial only, four-source leakage at most the named target, bias at most 0.010000, and flat-signal power beyond the horizon at most 0.200000 (planning estimates). Horizon SNR=1 is the primary selection. The other three selections use the same cost limit. The sky-model rows are not part of that argmax. They assume epsilon = 0 or epsilon = 0.010000 with signs +1, -1, +1, -1 (planning estimates). A reference satisfies the allowance when its length is at or below the allowable sigma_u, so a placement error of that size meets the leakage target. The ratio is reference length divided by the allowable sigma_u (calculated). References: 50 MHz sensitivity 1.636429 m (calculated), re-placement 0.576400 m (calculated), DEC-009 0.050000-0.200000 m (planning estimate), DEX location 0.300000 m (published), HERA 0.004000, 0.020000, and 0.100000 m (published).
+
+| Frequency (MHz) | Kind | Method | Status | Allowable sigma_u | Bias | Power fraction | Within limit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.000000 | best_realistic | poly:1 | inside | 9.472e-6 m | 1.507e-7 | 1.455e-14 | yes |
+| 5.000000 | best_horizon_snr5 | poly:1 | inside | 4.141e-6 m | 1.507e-7 | 1.455e-14 | yes |
+| 5.000000 | best_buffer_snr1 | delay:1.000000 | inside | 7.362e-4 m | 1.765e-5 | 3.193e-20 | yes |
+| 5.000000 | best_buffer_snr5 | delay:1.000000 | inside | 3.314e-4 m | 1.765e-5 | 3.193e-20 | yes |
+| 17.000000 | best_realistic | poly:1 | inside | 0.003268 m | 2.378e-4 | 1.786e-8 | yes |
+| 17.000000 | best_horizon_snr5 | poly:1 | inside | 0.001566 m | 6.783e-5 | 1.836e-9 | yes |
+| 17.000000 | best_buffer_snr1 | poly:1 | inside | 0.009626 m | 2.378e-4 | 1.786e-8 | yes |
+| 17.000000 | best_buffer_snr5 | poly:1 | inside | 0.004099 m | 2.378e-4 | 1.786e-8 | yes |
+| 27.315495 | best_realistic | poly:1 | inside | 9.570e-5 m | 3.116e-6 | 5.093e-12 | yes |
+| 27.315495 | best_horizon_snr5 | poly:1 | inside | 4.252e-5 m | 3.116e-6 | 5.093e-12 | yes |
+| 27.315495 | best_buffer_snr1 | poly:1 | inside | 0.014905 m | 9.903e-4 | 4.882e-7 | yes |
+| 27.315495 | best_buffer_snr5 | poly:1 | inside | 0.006837 m | 3.171e-4 | 4.380e-8 | yes |
+| 50.000000 | best_realistic | poly:1 | inside | 3.239e-6 m | 1.071e-6 | 1.273e-12 | yes |
+| 50.000000 | best_horizon_snr5 | poly:1 | inside | 1.593e-6 m | 3.403e-7 | 1.626e-13 | yes |
+| 50.000000 | best_buffer_snr1 | poly:1 | inside | 8.889e-6 m | 1.071e-6 | 1.273e-12 | yes |
+| 50.000000 | best_buffer_snr5 | poly:1 | inside | 3.501e-6 m | 1.071e-6 | 1.273e-12 | yes |
+
+| Frequency (MHz) | Budget | Method | Reference | Reference (m) | Reference class | Reference / allowable | Reference satisfies allowance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.000000 | horizon SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.728e5 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 6.086e4 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 5.279e3 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 2.112e4 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | DEX location | 0.300000 | published | 3.167e4 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | HERA low | 0.004000 | published | 4.223e2 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 2.112e3 | no |
+| 5.000000 | horizon SNR=1 | poly:1 | HERA high | 0.100000 | published | 1.056e4 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 3.952e5 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 1.392e5 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.207e4 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 4.830e4 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | DEX location | 0.300000 | published | 7.245e4 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | HERA low | 0.004000 | published | 9.659e2 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 4.830e3 | no |
+| 5.000000 | horizon SNR=5 | poly:1 | HERA high | 0.100000 | published | 2.415e4 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | sensitivity 50 MHz | 1.636429 | calculated | 2.223e3 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | re-placement | 0.576400 | calculated | 7.830e2 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | DEC-009 low | 0.050000 | planning estimate | 6.792e1 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | DEC-009 high | 0.200000 | planning estimate | 2.717e2 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | DEX location | 0.300000 | published | 4.075e2 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | HERA low | 0.004000 | published | 5.434e0 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | HERA fiducial | 0.020000 | published | 2.717e1 | no |
+| 5.000000 | buffer SNR=1 | delay:1.000000 | HERA high | 0.100000 | published | 1.358e2 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | sensitivity 50 MHz | 1.636429 | calculated | 4.938e3 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | re-placement | 0.576400 | calculated | 1.739e3 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | DEC-009 low | 0.050000 | planning estimate | 1.509e2 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | DEC-009 high | 0.200000 | planning estimate | 6.035e2 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | DEX location | 0.300000 | published | 9.053e2 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | HERA low | 0.004000 | published | 1.207e1 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | HERA fiducial | 0.020000 | published | 6.035e1 | no |
+| 5.000000 | buffer SNR=5 | delay:1.000000 | HERA high | 0.100000 | published | 3.018e2 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 1.132e8 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 3.988e7 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 3.460e6 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 1.384e7 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEX location | 0.300000 | published | 2.076e7 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA low | 0.004000 | published | 2.768e5 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 1.384e6 | no |
+| 5.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA high | 0.100000 | published | 6.919e6 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 8.483e7 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 2.988e7 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 2.592e6 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 1.037e7 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEX location | 0.300000 | published | 1.555e7 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA low | 0.004000 | published | 2.074e5 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 1.037e6 | no |
+| 5.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA high | 0.100000 | published | 5.184e6 | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 5.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 17.000000 | horizon SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 5.007e2 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 1.764e2 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.530e1 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 6.120e1 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | DEX location | 0.300000 | published | 9.179e1 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | HERA low | 0.004000 | published | 1.224e0 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 6.120e0 | no |
+| 17.000000 | horizon SNR=1 | poly:1 | HERA high | 0.100000 | published | 3.060e1 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.045e3 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 3.681e2 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 3.193e1 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 1.277e2 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | DEX location | 0.300000 | published | 1.916e2 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | HERA low | 0.004000 | published | 2.554e0 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 1.277e1 | no |
+| 17.000000 | horizon SNR=5 | poly:1 | HERA high | 0.100000 | published | 6.386e1 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.700e2 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 5.988e1 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 5.194e0 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 2.078e1 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | DEX location | 0.300000 | published | 3.116e1 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | HERA low | 0.004000 | published | 4.155e-1 | yes |
+| 17.000000 | buffer SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 2.078e0 | no |
+| 17.000000 | buffer SNR=1 | poly:1 | HERA high | 0.100000 | published | 1.039e1 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 3.992e2 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 1.406e2 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.220e1 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 4.879e1 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | DEX location | 0.300000 | published | 7.318e1 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | HERA low | 0.004000 | published | 9.757e-1 | yes |
+| 17.000000 | buffer SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 4.879e0 | no |
+| 17.000000 | buffer SNR=5 | poly:1 | HERA high | 0.100000 | published | 2.439e1 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 4.175e6 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 1.470e6 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 1.276e5 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 5.102e5 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEX location | 0.300000 | published | 7.653e5 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA low | 0.004000 | published | 1.020e4 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 5.102e4 | no |
+| 17.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA high | 0.100000 | published | 2.551e5 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 2.098e6 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 7.390e5 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 6.410e4 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 2.564e5 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEX location | 0.300000 | published | 3.846e5 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA low | 0.004000 | published | 5.128e3 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 2.564e4 | no |
+| 17.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA high | 0.100000 | published | 1.282e5 | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 17.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 27.315495 | horizon SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.710e4 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 6.023e3 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 5.225e2 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 2.090e3 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | DEX location | 0.300000 | published | 3.135e3 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | HERA low | 0.004000 | published | 4.180e1 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 2.090e2 | no |
+| 27.315495 | horizon SNR=1 | poly:1 | HERA high | 0.100000 | published | 1.045e3 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 3.848e4 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 1.355e4 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.176e3 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 4.703e3 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | DEX location | 0.300000 | published | 7.055e3 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | HERA low | 0.004000 | published | 9.406e1 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 4.703e2 | no |
+| 27.315495 | horizon SNR=5 | poly:1 | HERA high | 0.100000 | published | 2.352e3 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.098e2 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 3.867e1 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 3.355e0 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 1.342e1 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | DEX location | 0.300000 | published | 2.013e1 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | HERA low | 0.004000 | published | 2.684e-1 | yes |
+| 27.315495 | buffer SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 1.342e0 | no |
+| 27.315495 | buffer SNR=1 | poly:1 | HERA high | 0.100000 | published | 6.709e0 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 2.394e2 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 8.431e1 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 7.314e0 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 2.925e1 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | DEX location | 0.300000 | published | 4.388e1 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | HERA low | 0.004000 | published | 5.851e-1 | yes |
+| 27.315495 | buffer SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 2.925e0 | no |
+| 27.315495 | buffer SNR=5 | poly:1 | HERA high | 0.100000 | published | 1.463e1 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 1.122e6 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 3.953e5 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 3.429e4 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 1.371e5 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | DEX location | 0.300000 | published | 2.057e5 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA low | 0.004000 | published | 2.743e3 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 1.371e4 | no |
+| 27.315495 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA high | 0.100000 | published | 6.857e4 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 5.905e5 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 2.080e5 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 1.804e4 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 7.217e4 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | DEX location | 0.300000 | published | 1.083e5 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA low | 0.004000 | published | 1.443e3 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 7.217e3 | no |
+| 27.315495 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA high | 0.100000 | published | 3.609e4 | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 27.315495 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 50.000000 | horizon SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 5.052e5 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 1.779e5 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.544e4 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 6.174e4 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | DEX location | 0.300000 | published | 9.261e4 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | HERA low | 0.004000 | published | 1.235e3 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 6.174e3 | no |
+| 50.000000 | horizon SNR=1 | poly:1 | HERA high | 0.100000 | published | 3.087e4 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.028e6 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 3.619e5 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 3.140e4 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 1.256e5 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | DEX location | 0.300000 | published | 1.884e5 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | HERA low | 0.004000 | published | 2.512e3 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 1.256e4 | no |
+| 50.000000 | horizon SNR=5 | poly:1 | HERA high | 0.100000 | published | 6.279e4 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 1.841e5 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | re-placement | 0.576400 | calculated | 6.484e4 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 5.625e3 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 2.250e4 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | DEX location | 0.300000 | published | 3.375e4 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | HERA low | 0.004000 | published | 4.500e2 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | HERA fiducial | 0.020000 | published | 2.250e3 | no |
+| 50.000000 | buffer SNR=1 | poly:1 | HERA high | 0.100000 | published | 1.125e4 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | sensitivity 50 MHz | 1.636429 | calculated | 4.675e5 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | re-placement | 0.576400 | calculated | 1.647e5 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | DEC-009 low | 0.050000 | planning estimate | 1.428e4 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | DEC-009 high | 0.200000 | planning estimate | 5.713e4 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | DEX location | 0.300000 | published | 8.570e4 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | HERA low | 0.004000 | published | 1.143e3 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | HERA fiducial | 0.020000 | published | 5.713e3 | no |
+| 50.000000 | buffer SNR=5 | poly:1 | HERA high | 0.100000 | published | 2.857e4 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 2.362e6 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 8.318e5 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 7.216e4 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 2.886e5 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | DEX location | 0.300000 | published | 4.330e5 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA low | 0.004000 | published | 5.773e3 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 2.886e4 | no |
+| 50.000000 | sky epsilon 0 horizon SNR=1 | sky:0 | HERA high | 0.100000 | published | 1.443e5 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | sensitivity 50 MHz | 1.636429 | calculated | 1.211e6 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | re-placement | 0.576400 | calculated | 4.266e5 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 low | 0.050000 | planning estimate | 3.701e4 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEC-009 high | 0.200000 | planning estimate | 1.480e5 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | DEX location | 0.300000 | published | 2.220e5 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA low | 0.004000 | published | 2.960e3 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA fiducial | 0.020000 | published | 1.480e4 | no |
+| 50.000000 | sky epsilon 0 buffer SNR=1 | sky:0 | HERA high | 0.100000 | published | 7.401e4 | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 horizon SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | sensitivity 50 MHz | 1.636429 | calculated | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | re-placement | 0.576400 | calculated | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 low | 0.050000 | planning estimate | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEC-009 high | 0.200000 | planning estimate | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | DEX location | 0.300000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA low | 0.004000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA fiducial | 0.020000 | published | no allowance | no |
+| 50.000000 | sky epsilon 0.010000 buffer SNR=1 | sky:0.010000 | HERA high | 0.100000 | published | no allowance | no |
+
+At 5.000000 MHz the buffer SNR=1 selection is delay:1.000000, and the horizon SNR=1 selection is poly:1.
+
+At 5.000000 MHz the best realistic setting is poly:1, allowance 9.472e-6 m (calculated). Unknown placement error remains a driver at this frequency: the best-realistic allowance is below 0.05 m. The unconstrained best is poly:1, allowance 9.472e-6 m, bias 1.507e-7, flat-signal fraction 1.455e-14 (planning estimate of the cost).
+
+At 17.000000 MHz the best realistic setting is poly:1, allowance 0.003268 m (calculated). Unknown placement error remains a driver at this frequency: the best-realistic allowance is below 0.05 m. The unconstrained best is poly:1, allowance 0.003268 m, bias 2.378e-4, flat-signal fraction 1.786e-8 (planning estimate of the cost).
+
+At 27.315495 MHz the best realistic setting is poly:1, allowance 9.570e-5 m (calculated). Unknown placement error remains a driver at this frequency: the best-realistic allowance is below 0.05 m. The unconstrained best is poly:1, allowance 9.570e-5 m, bias 3.116e-6, flat-signal fraction 5.093e-12 (planning estimate of the cost).
+
+At 50.000000 MHz the best realistic setting is poly:1, allowance 3.239e-6 m (calculated). Unknown placement error remains a driver at this frequency: the best-realistic allowance is below 0.05 m. The unconstrained best is poly:1, allowance 3.239e-6 m, bias 1.071e-6, flat-signal fraction 1.273e-12 (planning estimate of the cost).
+
+## Placement classes
+
+Classes use the same names as the foreground-wedge note. Only the unknown-offset row is retold from this sweep. The other rows are copied from that note and are not re-decided.
+
+| Mode | Class | Threshold |
+| --- | --- | --- |
+| unknown core horizontal offset | tolerate | Unknown offset may remain unknown while leakage stays at or below the signal. 5.000000 MHz sigma_u at or below 9.472e-6 m (poly:1); 17.000000 MHz sigma_u at or below 0.003268 m (poly:1); 27.315495 MHz sigma_u at or below 9.570e-5 m (poly:1); 50.000000 MHz sigma_u at or below 3.239e-6 m (poly:1). Thresholds are the calculated four-source horizon SNR=1 allowances. Best realistic smoothing was fixed before the sweep: bias at most 0.010000 and flat-signal power beyond the horizon at most 0.200000 (planning estimates). The survey-and-model ceiling is the antenna-only sky model at epsilon = 0, a perfect four-source catalogue at the nominal positions (planning estimate of a known sky). Epsilon = 0.010000 with signs +1,-1,+1,-1 is the stressed catalogue and is not this ceiling. Unsmoothed horizon SNR=1 allowance remains 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m (calculated). DEC-009 0.05-0.20 m is a reference (planning estimate). This table does not edit DEC-009. |
+| unknown core horizontal offset | survey-and-model | Survey the position and calibrate with the four-source model at the nominal coordinates. 5.000000 MHz no interval; epsilon = 0 sky-model allowance 1.445e-8 m does not exceed smoothing; 17.000000 MHz no interval; epsilon = 0 sky-model allowance 3.920e-7 m does not exceed smoothing; 27.315495 MHz no interval; epsilon = 0 sky-model allowance 1.458e-6 m does not exceed smoothing; 50.000000 MHz no interval; epsilon = 0 sky-model allowance 6.929e-7 m does not exceed smoothing. Thresholds are the calculated four-source horizon SNR=1 allowances. Best realistic smoothing was fixed before the sweep: bias at most 0.010000 and flat-signal power beyond the horizon at most 0.200000 (planning estimates). The survey-and-model ceiling is the antenna-only sky model at epsilon = 0, a perfect four-source catalogue at the nominal positions (planning estimate of a known sky). Epsilon = 0.010000 with signs +1,-1,+1,-1 is the stressed catalogue and is not this ceiling. Unsmoothed horizon SNR=1 allowance remains 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m (calculated). DEC-009 0.05-0.20 m is a reference (planning estimate). This table does not edit DEC-009. |
+| unknown core horizontal offset | must correct | Reduce the physical offset. Smoothing and a perfect four-source model both miss the leakage target. 5.000000 MHz above 9.472e-6 m (epsilon = 0.010000 sky-model allowance below 1.000e-8 m, reported separately); 17.000000 MHz above 0.003268 m (epsilon = 0.010000 sky-model allowance below 1.000e-8 m, reported separately); 27.315495 MHz above 9.570e-5 m (epsilon = 0.010000 sky-model allowance below 1.000e-8 m, reported separately); 50.000000 MHz above 3.239e-6 m (epsilon = 0.010000 sky-model allowance below 1.000e-8 m, reported separately). Thresholds are the calculated four-source horizon SNR=1 allowances. Best realistic smoothing was fixed before the sweep: bias at most 0.010000 and flat-signal power beyond the horizon at most 0.200000 (planning estimates). The survey-and-model ceiling is the antenna-only sky model at epsilon = 0, a perfect four-source catalogue at the nominal positions (planning estimate of a known sky). Epsilon = 0.010000 with signs +1,-1,+1,-1 is the stressed catalogue and is not this ceiling. Unsmoothed horizon SNR=1 allowance remains 5.000000 MHz 1.496e-8 m; 17.000000 MHz 3.795e-7 m; 27.315495 MHz 1.587e-6 m; 50.000000 MHz 6.599e-7 m (calculated). DEC-009 0.05-0.20 m is a reference (planning estimate). This table does not edit DEC-009. |
+| known core horizontal offset | survey-and-model | Model the surveyed position. Re-place (must correct) when the spacing rule or the beam rule fails. mean minimum nearest neighbour stays at or above 15.300000 m (0.90 of 17 m, planning estimate); the mean minimum first drops below that at the 1.000000 m grid point, between 0.500000 m and 1.000000 m; a linear interpolation in sigma crosses 15.300000 m at 0.576400 m (calculated). core natural FWHM changes by at most 10 percent and the peak sidelobe rises by at most 1 dB (planning estimates) through the 2.00 m PSF grid (calculated). Calibration residual after the visibility correction is numerical (calculated). |
+| height and planarity | survey-and-model | Zenith height phase is a per-antenna phase and is absorbed by the gain phase. Off-zenith height phase is modeled once the height is surveyed. Re-level (must correct) when a planarity survey exceeds the published DEX 0.19 m figure. ISAEV slope-implied neighbour height 0.186309 m is under 0.19 m; MARE_MOSCOVIENSE slope-implied neighbour height 0.104679 m is under 0.19 m; TSIOLKOVSKY slope-implied neighbour height 0.135894 m is under 0.19 m (calculated from the 500 m mean slope; that baseline does not resolve 17 m). |
+| dipole orientation | tolerate / must correct | Tolerate while sin(alpha) <= 0.05 (planning estimate). Must correct (re-align) above that cross-polar fraction. A scalar co-polar factor cos(alpha) is antenna-based and is absorbed by the redundant amplitude solution. |
+| halo radial | survey-and-model | A known radial offset is removed by using the surveyed halo coordinate in the tie-in. An unknown radial offset leaves a core-halo phase. Compare the ring-radius error with the published DEX 0.30 m location figure. Re-place when that location figure is the requirement being applied and the radial error exceeds it. |
+| halo azimuthal | survey-and-model | Same known-versus-unknown split as the radial error for the tie-in phase. The 500 m ring radius changes only at second order in an azimuthal offset (calculated). |
+
+## Checks
+
+All 11 of 11 checks passed.
+
+| Check | Status | Detail |
+| --- | --- | --- |
+| true_gain_constant | pass | max true-gain span across the band is 0 (calculated) |
+| delay_roundtrip | pass | keeping every delay bin restores a probe to 1.088e-14 (calculated) |
+| poly_line | pass | order-1 fit reproduces a straight line to 2.220e-16 (calculated) |
+| unsmoothed_pr24 | pass | unsmoothed rows match foreground_wedge_v1.csv |
+| bias_limit_fixed | pass | bias <= 0.010000 and flat-signal fraction <= 0.200000 (planning estimate) |
+| slope_window | pass | four-source log-log slopes between 1e-8 m and 1e-6 m lie in [1.500000, 2.500000] when both ratios exceed 1.000e-6 (calculated) |
+| poly_order_monotone | pass | four-source horizon and buffer leakage are nondecreasing in polynomial order on the core sigmas (calculated) |
+| delay_leak_pinned | pass | 18 delay-leakage decreases match the pinned rectangular-cut list (calculated) |
+| delay_retained_power | pass | retained gain-error power of (residual - 1) is nondecreasing in tau_cut (calculated) |
+| sky_solver_rank | pass | antenna-only amplitude rank 24 of 24, phase rank 23 (calculated). The comparison residual removes the redundant-calibration gauge: the common log-amplitude, the common phase, and the two planar phase gradients. The antenna-only phase normal matrix is degenerate only in the common phase. solve_normal sets that free variable to 0. The amplitude system is full rank. The extra amplitude and tip-tilt projections are applied after the solve so the residual sits in the same gauge as the redundant residual. |
+| sky_source_epsilon | pass | source-flux epsilon 0.010000 moves the horizon-shell ratio by a relative 8.100e13 (calculated) |
+
+Four-source leakage is required to be nondecreasing in polynomial degree on the horizon shell and on the horizon-plus-buffer shell at sigma_u of 1e-8, 1e-6, and 1e-4 m (calculated). A hard rectangular delay cutoff rings. Widening the cut can remove shell power that the narrower cutoff placed in the shell, so the horizon-shell ratio and the buffer-shell ratio can fall as tau_cut grows. Those decreases are an explicit pinned list. A decrease that is not on the list fails the check. The rectangular bins are the requested sweep. A tapered delay window was not substituted. The retained delay power of the unsmoothed residual minus one, summed independently on each cut's kept bins and averaged over antennas, is nondecreasing in tau_cut (calculated). That retained power, not the shell ratio, is the monotone delay-filter quantity.
+
+Reported smoothing exceptions: delay-horizon 27.315495 MHz sigma 1.000e-8 delay:1.500000 5.273e-5 then delay:2.000000 4.956e-5; delay-horizon 27.315495 MHz sigma 1.000e-8 delay:2.000000 4.956e-5 then delay:3.000000 3.980e-5; delay-buffer 27.315495 MHz sigma 1.000e-8 delay:2.000000 1.181e-5 then delay:3.000000 9.513e-6; delay-horizon 27.315495 MHz sigma 1.000e-6 delay:2.000000 0.430924 then delay:3.000000 0.369450; delay-buffer 27.315495 MHz sigma 1.000e-6 delay:2.000000 0.099778 then delay:3.000000 0.090215; delay-horizon 27.315495 MHz sigma 1.000e-4 delay:1.500000 5438.804727 then delay:2.000000 5301.816137; delay-horizon 27.315495 MHz sigma 1.000e-4 delay:2.000000 5301.816137 then delay:3.000000 4365.848285; delay-buffer 27.315495 MHz sigma 1.000e-4 delay:2.000000 1293.918222 then delay:3.000000 1172.092663; delay-horizon 50.000000 MHz sigma 1.000e-8 delay:2.000000 3.082e-4 then delay:3.000000 2.664e-4; delay-horizon 50.000000 MHz sigma 1.000e-8 delay:3.000000 2.664e-4 then delay:4.000000 2.662e-4; delay-buffer 50.000000 MHz sigma 1.000e-8 delay:2.000000 8.800e-5 then delay:3.000000 6.986e-5; delay-buffer 50.000000 MHz sigma 1.000e-8 delay:3.000000 6.986e-5 then delay:4.000000 6.985e-5; delay-horizon 50.000000 MHz sigma 1.000e-6 delay:2.000000 2.546743 then delay:3.000000 2.214252; delay-horizon 50.000000 MHz sigma 1.000e-6 delay:3.000000 2.214252 then delay:4.000000 2.212692; delay-buffer 50.000000 MHz sigma 1.000e-6 delay:2.000000 0.734803 then delay:3.000000 0.586882; delay-horizon 50.000000 MHz sigma 1.000e-4 delay:2.000000 29658.216453 then delay:3.000000 25492.938034; delay-horizon 50.000000 MHz sigma 1.000e-4 delay:3.000000 25492.938034 then delay:4.000000 25480.195924; delay-buffer 50.000000 MHz sigma 1.000e-4 delay:2.000000 8813.437758 then delay:3.000000 6974.730960.
+
+Regenerate the tables with `python3 -m sim.cal_smoothing`.
