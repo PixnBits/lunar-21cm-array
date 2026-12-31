@@ -22556,3 +22556,51 @@ check,crlb_scales,,status,pass,text,calculated
 check,crlb_scales,,detail,CRLB position RMS scales as 1/sqrt(hours),text,calculated
 check,identity_pin,,status,pass,text,calculated
 check,identity_pin,,detail,5 MHz sigma 1e-10 horizon ratio is 4.709e-5,text,calculated
+check,joint_crlb_tighter,,status,pass,text,calculated
+check,joint_crlb_tighter,,detail,joint multi-band CRLB is no larger than the best per-band CRLB,text,calculated
+check,joint_crlb_scales,,status,pass,text,calculated
+check,joint_crlb_scales,,detail,joint multi-band CRLB scales as 1/sqrt(hours),text,calculated
+check,joint_crlb_flags,,status,pass,text,calculated
+check,joint_crlb_flags,,detail,reported meets flags match the PR #25 allowances,text,calculated
+joint_crlb,shared,hours=1000.000000,position_rms_m,1.348e-6,m,calculated
+joint_crlb,per_band,f=5.000000;hours=1000.000000,position_rms_m,1.179e-5,m,calculated
+joint_crlb,per_band,f=5.000000;hours=1000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,shared,f=5.000000;hours=1000.000000,position_rms_m,1.348e-6,m,calculated
+joint_crlb,shared,f=5.000000;hours=1000.000000,allowance_m,1.053e-7,m,calculated
+joint_crlb,shared,f=5.000000;hours=1000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,per_band,f=17.000000;hours=1000.000000,position_rms_m,3.620e-6,m,calculated
+joint_crlb,per_band,f=17.000000;hours=1000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,shared,f=17.000000;hours=1000.000000,position_rms_m,1.348e-6,m,calculated
+joint_crlb,shared,f=17.000000;hours=1000.000000,allowance_m,1.451e-6,m,calculated
+joint_crlb,shared,f=17.000000;hours=1000.000000,meets_pr25,meets,text,calculated
+joint_crlb,per_band,f=27.315495;hours=1000.000000,position_rms_m,2.127e-6,m,calculated
+joint_crlb,per_band,f=27.315495;hours=1000.000000,meets_pr25,meets,text,calculated
+joint_crlb,shared,f=27.315495;hours=1000.000000,position_rms_m,1.348e-6,m,calculated
+joint_crlb,shared,f=27.315495;hours=1000.000000,allowance_m,2.994e-6,m,calculated
+joint_crlb,shared,f=27.315495;hours=1000.000000,meets_pr25,meets,text,calculated
+joint_crlb,per_band,f=50.000000;hours=1000.000000,position_rms_m,2.194e-6,m,calculated
+joint_crlb,per_band,f=50.000000;hours=1000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,shared,f=50.000000;hours=1000.000000,position_rms_m,1.348e-6,m,calculated
+joint_crlb,shared,f=50.000000;hours=1000.000000,allowance_m,2.067e-6,m,calculated
+joint_crlb,shared,f=50.000000;hours=1000.000000,meets_pr25,meets,text,calculated
+joint_crlb,shared,hours=10000.000000,position_rms_m,4.263e-7,m,calculated
+joint_crlb,per_band,f=5.000000;hours=10000.000000,position_rms_m,3.727e-6,m,calculated
+joint_crlb,per_band,f=5.000000;hours=10000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,shared,f=5.000000;hours=10000.000000,position_rms_m,4.263e-7,m,calculated
+joint_crlb,shared,f=5.000000;hours=10000.000000,allowance_m,1.053e-7,m,calculated
+joint_crlb,shared,f=5.000000;hours=10000.000000,meets_pr25,does not meet,text,calculated
+joint_crlb,per_band,f=17.000000;hours=10000.000000,position_rms_m,1.145e-6,m,calculated
+joint_crlb,per_band,f=17.000000;hours=10000.000000,meets_pr25,meets,text,calculated
+joint_crlb,shared,f=17.000000;hours=10000.000000,position_rms_m,4.263e-7,m,calculated
+joint_crlb,shared,f=17.000000;hours=10000.000000,allowance_m,1.451e-6,m,calculated
+joint_crlb,shared,f=17.000000;hours=10000.000000,meets_pr25,meets,text,calculated
+joint_crlb,per_band,f=27.315495;hours=10000.000000,position_rms_m,6.727e-7,m,calculated
+joint_crlb,per_band,f=27.315495;hours=10000.000000,meets_pr25,meets,text,calculated
+joint_crlb,shared,f=27.315495;hours=10000.000000,position_rms_m,4.263e-7,m,calculated
+joint_crlb,shared,f=27.315495;hours=10000.000000,allowance_m,2.994e-6,m,calculated
+joint_crlb,shared,f=27.315495;hours=10000.000000,meets_pr25,meets,text,calculated
+joint_crlb,per_band,f=50.000000;hours=10000.000000,position_rms_m,6.937e-7,m,calculated
+joint_crlb,per_band,f=50.000000;hours=10000.000000,meets_pr25,meets,text,calculated
+joint_crlb,shared,f=50.000000;hours=10000.000000,position_rms_m,4.263e-7,m,calculated
+joint_crlb,shared,f=50.000000;hours=10000.000000,allowance_m,2.067e-6,m,calculated
+joint_crlb,shared,f=50.000000;hours=10000.000000,meets_pr25,meets,text,calculated

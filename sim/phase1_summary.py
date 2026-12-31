@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Sequence
 
 from sim import adopted_ranking, beamformer_cal, cal_smoothing, delivery_relay, dipole_em_fullwave, dipole_regolith
-from sim import emissions_budget, foreground_wedge, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, placement_tolerance, relay_orbit
+from sim import emissions_budget, foreground_wedge, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, placement_tolerance, position_cal, relay_orbit
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
 
@@ -2296,6 +2296,284 @@ def _calibration_introduction() -> str:
     )
 
 
+def _position():
+    return _once("position", position_cal.evaluate_study)
+
+
+def _pc_index() -> dict[tuple[str, str, str, str], str]:
+    return {(row[0], row[1], row[2], row[3]): row[4] for row in _position().rows}
+
+
+def _pc(idx: dict[tuple[str, str, str, str], str], record: str, item: str, case: str, quantity: str) -> str:
+    key = (record, item, case, quantity)
+    try:
+        return idx[key]
+    except KeyError as exc:
+        raise RuntimeError(f"position_cal row is missing: {key}") from exc
+
+
+def _printed_meets(value_text: str, allowance_text: str) -> str:
+    if float(value_text) <= float(allowance_text):
+        return "meets"
+    return "does not meet"
+
+
+def _position_checks() -> list[Check]:
+    """Compare the position study with the smoothing headlines and with its own verdict."""
+
+    checks: list[Check] = []
+    idx = _pc_index()
+    hours_rows: list[tuple[str, bool]] = []
+    flag_rows: list[tuple[str, bool]] = []
+    tight_rows: list[tuple[str, bool]] = []
+    scale_rows: list[tuple[str, bool]] = []
+    for frequency in _clock_hz():
+        mhz = _mhz(frequency)
+        token = _freq_token(frequency)
+        case = f"f={mhz}"
+        headline = _cs_headline(frequency, cal_smoothing._poly_method(1), foreground_wedge.BUDGET_H1)
+        sigma = _inside_sigma(headline.view, f"poly:1 horizon SNR=1 {mhz}")
+        allowance = _pc(idx, "verdict", "joint", case, "pr25_poly1_h1_m")
+        checks.append(_published_check(
+            f"pc_pr25_{token}_vs_headline",
+            "sim.position_cal verdict PR #25 degree-1 horizon SNR=1",
+            float(allowance),
+            "sim.cal_smoothing poly:1 horizon SNR=1 headline",
+            sigma,
+        ))
+        per_1000 = _pc(idx, "joint_crlb", "per_band", f"f={mhz};hours={_num(1000.0)}", "position_rms_m")
+        verdict_1000 = _pc(idx, "verdict", "crlb", case, "rms_1000h_m")
+        checks.append(Check(
+            f"pc_crlb1000_{token}_vs_verdict",
+            "sim.position_cal per-band CRLB at 1000 h",
+            per_1000,
+            "sim.position_cal verdict CRLB at 1000 h",
+            verdict_1000,
+            per_1000 == verdict_1000,
+        ))
+        expected = "none"
+        for hours in position_cal.INTEGRATION_H:
+            thermal = _pc(
+                idx,
+                "thermal",
+                "crlb",
+                f"f={mhz};sigma={_num(0.05)};hours={_num(hours)}",
+                "position_rms_m",
+            )
+            if float(thermal) <= float(allowance):
+                expected = _num(hours)
+                break
+        reported_hours = _pc(idx, "verdict", "crlb", case, "hours_below_pr25")
+        hours_rows.append((mhz, reported_hours == expected))
+        per_10000 = _pc(idx, "joint_crlb", "per_band", f"f={mhz};hours={_num(10000.0)}", "position_rms_m")
+        scaled = float(per_1000) / math.sqrt(10.0)
+        scale_rows.append((mhz, abs(float(per_10000) - scaled) <= 2.0e-3 * scaled))
+        for hours in position_cal.JOINT_HOURS:
+            hour_case = f"f={mhz};hours={_num(hours)}"
+            shared = _pc(idx, "joint_crlb", "shared", hour_case, "position_rms_m")
+            per_band = _pc(idx, "joint_crlb", "per_band", hour_case, "position_rms_m")
+            allow_text = _pc(idx, "joint_crlb", "shared", hour_case, "allowance_m")
+            for kind, value in (("per_band", per_band), ("shared", shared)):
+                reported = _pc(idx, "joint_crlb", kind, hour_case, "meets_pr25")
+                flag_rows.append((f"{mhz} {int(hours)} {kind}", reported == _printed_meets(value, allow_text)))
+    for hours in position_cal.JOINT_HOURS:
+        joint = float(_pc(idx, "joint_crlb", "shared", f"hours={_num(hours)}", "position_rms_m"))
+        best = min(
+            float(_pc(idx, "joint_crlb", "per_band", f"f={_mhz(frequency)};hours={_num(hours)}", "position_rms_m"))
+            for frequency in _clock_hz()
+        )
+        tight_rows.append((str(int(hours)), joint <= best))
+    checks.append(_count_check(
+        "pc_hours_vs_thermal",
+        "sim.position_cal verdict hours under the PR #25 allowance",
+        "first thermal CRLB hour at or below that allowance",
+        hours_rows,
+    ))
+    checks.append(_count_check(
+        "pc_meets_flags",
+        "sim.position_cal reported meets flags",
+        "printed bound compared with the printed PR #25 allowance",
+        flag_rows,
+    ))
+    checks.append(_count_check(
+        "pc_joint_crlb_tighter",
+        "hours where the joint CRLB is no larger than the best per-band CRLB",
+        "hours on the joint grid",
+        tight_rows,
+    ))
+    checks.append(_count_check(
+        "pc_per_band_crlb_scales",
+        "per-band CRLB rows that scale as 1/sqrt(hours) from 1000 h to 10000 h",
+        "clock frequencies",
+        scale_rows,
+    ))
+    text_1000 = _pc(idx, "joint_crlb", "shared", f"hours={_num(1000.0)}", "position_rms_m")
+    text_10000 = _pc(idx, "joint_crlb", "shared", f"hours={_num(10000.0)}", "position_rms_m")
+    scaled_joint = pathfinder_ref.format_sci(float(text_1000) / math.sqrt(10.0))
+    rel = abs(float(text_10000) - float(scaled_joint)) / float(scaled_joint)
+    checks.append(Check(
+        "pc_joint_crlb_scales",
+        "sim.position_cal joint CRLB at 10000 h",
+        text_10000,
+        "sim.position_cal joint CRLB at 1000 h divided by sqrt(10)",
+        scaled_joint,
+        text_10000 == scaled_joint or rel <= 2.0e-3,
+    ))
+    return checks
+
+
+def _position_introduction() -> str:
+    idx = _pc_index()
+    recovered: list[tuple[float, str]] = []
+    horizon: list[str] = []
+    stricter: list[str] = []
+    for frequency in _clock_hz():
+        mhz = _mhz(frequency)
+        case = f"f={mhz}"
+        rms = _pc(idx, "verdict", "joint", case, "recovered_0.20_m")
+        recovered.append((float(rms), rms))
+        horizon.append(f"{mhz} MHz {_pc(idx, 'verdict', 'joint', case, 'eps_meets_0.05m')}")
+        stricter.append(f"{mhz} MHz {_pc(idx, 'verdict', 'joint', case, 'eps_meets_all_0.05m')}")
+    recovered.sort()
+    joint_1000 = _pc(idx, "joint_crlb", "shared", f"hours={_num(1000.0)}", "position_rms_m")
+    joint_10000 = _pc(idx, "joint_crlb", "shared", f"hours={_num(10000.0)}", "position_rms_m")
+    return (
+        "Joint solution of element positions and degree-1 log-gains on the diffuse sky, "
+        "from sim.position_cal (calculated). "
+        "The solver treats each clock band separately. "
+        "A joint multi-band Cramér-Rao bound shares the element positions and keeps a degree-1 log-gain in each band. "
+        "The bands are independent, so the shared-position information is the sum of the per-band position information "
+        "after those gains are marginalized (calculated). "
+        "That bound is not a demonstrated solver result. "
+        f"At epsilon = 0 the joint solve recovers a {_num(0.20)} m start to {recovered[0][1]} m through {recovered[-1][1]} m (calculated). "
+        + position_cal._cap_residual_sentence(idx)
+        + " The largest fractional sky-model error that still lets the joint horizon SNR = 1 allowance reach 0.050000 m is "
+        + "; ".join(horizon)
+        + " (calculated). The stricter figure, horizon and buffer at SNR = 1 and SNR = 5, is "
+        + "; ".join(stricter)
+        + " (calculated). "
+        + position_cal._epsilon_grid_sentence()
+        + " "
+        + position_cal._per_band_meet_sentence(idx)
+        + " "
+        f"The shared-position bound is {joint_1000} m at 1000 h and {joint_10000} m at 10000 h (calculated). "
+        + position_cal._joint_change_sentence(idx)
+        + " DEC-011 is proposed and awaiting N Oliver's acceptance. DEC-009 and DEC-010 remain accepted."
+    )
+
+
+def _append_position_quantities(rows: list[Quantity]) -> None:
+    idx = _pc_index()
+    for frequency in _clock_hz():
+        mhz = _mhz(frequency)
+        token = _freq_token(frequency)
+        case = f"f={mhz}"
+        recovery = position_cal._case_sigma(frequency, 0.20, 0.0, "joint")
+        rows.append(_qty(
+            f"pc_rms020_{token}",
+            "Position calibration",
+            f"{mhz} MHz, joint solve, epsilon = 0, start sigma {_num(0.20)} m",
+            "recovered position RMS",
+            _pc(idx, "recovery", "joint", recovery, "position_rms_m"),
+            "m",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+        rows.append(_qty(
+            f"pc_eps_h1_{token}",
+            "Position calibration",
+            f"{mhz} MHz, largest epsilon with joint horizon SNR = 1 allowance at 0.050000 m; decade grid",
+            "fractional sky-model error",
+            _pc(idx, "verdict", "joint", case, "eps_meets_0.05m"),
+            "1",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+        rows.append(_qty(
+            f"pc_eps_all_{token}",
+            "Position calibration",
+            f"{mhz} MHz, largest epsilon with all four joint budgets at 0.050000 m; decade grid",
+            "fractional sky-model error",
+            _pc(idx, "verdict", "joint", case, "eps_meets_all_0.05m"),
+            "1",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+        rows.append(_qty(
+            f"pc_pr25_{token}",
+            "Position calibration",
+            f"{mhz} MHz, PR #25 degree-1 conservative horizon SNR = 1",
+            "allowance",
+            _pc(idx, "verdict", "joint", case, "pr25_poly1_h1_m"),
+            "m",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+        rows.append(_qty(
+            f"pc_hours_pr25_{token}",
+            "Position calibration",
+            f"{mhz} MHz, first grid hour whose per-band CRLB is at or below the PR #25 allowance",
+            "integration",
+            _pc(idx, "verdict", "crlb", case, "hours_below_pr25"),
+            "h",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+        for hours in position_cal.JOINT_HOURS:
+            hour_token = str(int(hours))
+            hour_case = f"f={mhz};hours={_num(hours)}"
+            rows.append(_qty(
+                f"pc_crlb_{hour_token}_{token}",
+                "Position calibration",
+                f"{mhz} MHz, per-band Cramér-Rao bound at {hour_token} h",
+                "position RMS",
+                _pc(idx, "joint_crlb", "per_band", hour_case, "position_rms_m"),
+                "m",
+                "calculated",
+                "sim.position_cal",
+                "DEC-011",
+            ))
+            rows.append(_qty(
+                f"pc_band_meets_{hour_token}_{token}",
+                "Position calibration",
+                f"{mhz} MHz, per-band bound against the PR #25 allowance at {hour_token} h",
+                "comparison",
+                _pc(idx, "joint_crlb", "per_band", hour_case, "meets_pr25"),
+                "text",
+                "calculated",
+                "sim.position_cal",
+                "DEC-011",
+            ))
+            rows.append(_qty(
+                f"pc_joint_meets_{hour_token}_{token}",
+                "Position calibration",
+                f"{mhz} MHz, joint multi-band bound against the PR #25 allowance at {hour_token} h",
+                "comparison",
+                _pc(idx, "joint_crlb", "shared", hour_case, "meets_pr25"),
+                "text",
+                "calculated",
+                "sim.position_cal",
+                "DEC-011",
+            ))
+    for hours in position_cal.JOINT_HOURS:
+        hour_token = str(int(hours))
+        rows.append(_qty(
+            f"pc_joint_crlb_{hour_token}",
+            "Position calibration",
+            f"shared positions, degree-1 log-gain in each band, {hour_token} h; Cramér-Rao bound, not a solver result",
+            "position RMS",
+            _pc(idx, "joint_crlb", "shared", f"hours={_num(hours)}", "position_rms_m"),
+            "m",
+            "calculated",
+            "sim.position_cal",
+            "DEC-011",
+        ))
+
 
 def _cheap_checks() -> list[Check]:
     checks: list[Check] = []
@@ -2558,6 +2836,7 @@ def _derived_checks() -> list[Check]:
     checks.extend(_placement_checks())
     checks.extend(_wedge_checks())
     checks.extend(_calibration_checks())
+    checks.extend(_position_checks())
     return checks
 
 
@@ -2794,6 +3073,7 @@ def build_quantities() -> tuple[Quantity, ...]:
     _append_placement_quantities(rows)
     _append_wedge_quantities(rows)
     _append_calibration_quantities(rows)
+    _append_position_quantities(rows)
     return tuple(rows)
 
 
@@ -2933,6 +3213,7 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Placement tolerance": _placement_introduction(),
         "Foreground wedge": _wedge_introduction(),
         "Calibration smoothing": _calibration_introduction(),
+        "Position calibration": _position_introduction(),
     }
     for section in seen:
         body = [

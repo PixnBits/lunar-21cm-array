@@ -1135,7 +1135,7 @@ def test_rollup_quantities_match_the_study_ledgers() -> None:
     assert f"{ratio_hi[3]} MHz" in qty["cs_span_h1_ratio_max"]["item"]
     ledger = SUMMARY_MD.read_text(encoding="utf-8")
     source = MODULE.read_text(encoding="utf-8")
-    for name in ("placement_tolerance", "foreground_wedge", "cal_smoothing"):
+    for name in ("placement_tolerance", "foreground_wedge", "cal_smoothing", "position_cal"):
         assert source.count(f"{name}.evaluate_study") == 1
         assert f"{name}_v1" not in source
     assert "intercluster_scaling_v1" not in source
@@ -1194,7 +1194,16 @@ def test_rollup_checks_pass_and_name_distinct_sources() -> None:
         "cs_headline_is_grid_minimum",
         "cs_achieve_matches_headline",
         "cs_allowance_below_reference",
+        "pc_hours_vs_thermal",
+        "pc_meets_flags",
+        "pc_joint_crlb_tighter",
+        "pc_per_band_crlb_scales",
+        "pc_joint_crlb_scales",
     }
+    for frequency in _clocks():
+        token = _freq_token(frequency)
+        names.add(f"pc_pr25_{token}_vs_headline")
+        names.add(f"pc_crlb1000_{token}_vs_verdict")
     for sigma in (0.05, 0.20, 1.0):
         names.add(f"pt_phase_rms_{format_fixed(sigma, 2).replace('.', 'p')}_vs_beamformer")
     for frequency in _clocks():
@@ -1268,7 +1277,7 @@ def test_program_records_calibration_as_the_lead_risk() -> None:
     assert "mutual coupling" in document.lower()
     assert "topography" in document.lower()
     assert "backhaul" in document.lower()
-    in_solve = (
+    stale = (
         "An in-solve position-calibration study is in progress as the mitigation under evaluation, "
         "and no result from that study is claimed."
     )
@@ -1276,8 +1285,10 @@ def test_program_records_calibration_as_the_lead_risk() -> None:
         "calibration must determine the actual antenna positions, "
         "or a stronger calibration constraint is required"
     )
-    assert in_solve in executive
-    assert in_solve in risk
+    proposed = "DEC-011 is proposed and awaiting N Oliver's acceptance."
+    assert stale not in document
+    assert proposed in executive
+    assert proposed in risk
     assert consequence in executive
     assert consequence in risk
     assert "six-point" not in executive
@@ -1285,11 +1296,20 @@ def test_program_records_calibration_as_the_lead_risk() -> None:
     assert "The nominal smoothed 17 MHz allowance is not the headline." in document
     assert "depended strongly on the shell edge and window" in document
     assert "A measured core position that replaces the calculated allowance would reopen DEC-009." not in document
-    assert "A reported result from the in-solve position-calibration study reopens DEC-009." in risk
+    assert "A reported result from the in-solve position-calibration study reopens DEC-009." not in document
+    assert "not a demonstrated solver result" in executive
+    assert "decade-spaced" in executive
+    assert "5 MHz does not close" in executive
+    assert "5 MHz does not close" in risk
+    qty = _quantities()
+    assert qty["pc_joint_crlb_1000"]["value"] in executive
+    assert qty["pc_joint_crlb_10000"]["value"] in executive
+    assert qty["pc_joint_crlb_1000"]["value"] in risk
+    assert qty["pc_rms020_5p000000"]["value"] in executive
+    assert qty["pc_rms020_50p000000"]["value"] in executive
     for banned in ("0.003268", "3.268e-3", "1e-7 to 1.7e-5"):
         assert banned not in document
         assert banned not in ledger
-    qty = _quantities()
     for quantity_id in (
         "cs_span_snr1_min",
         "cs_span_snr1_max",
