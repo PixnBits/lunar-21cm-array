@@ -4,19 +4,26 @@ from __future__ import annotations
 
 import ast
 import csv
+import dataclasses
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from sim import delivery_relay, night_power_sizing
+from sim import delivery_relay, dipole_em_fullwave, night_power_sizing
 from sim.emissions_budget import format_mk
+from sim.intercluster_scaling import ANALYTIC_E1, COMPACT, FULLWAVE, INCOHERENT, PLACEHOLDER, VISIBILITY
 from sim.pathfinder_ref import format_fixed
 from sim.phase1_summary import (
     CSV_NAME,
     MD_NAME,
     _ALLOWED_CLASSES,
+    _IC_BASELINES,
+    _IC_CORR_COUNTS,
+    _IC_HOURS,
+    _IC_SNRS,
+    _IC_THRESHOLD_METRICS,
     _RELAY_JOINT_CASES,
     _RELAY_LEDGER_ORBITS,
     _RELAY_SANITY_NAMES,
@@ -569,3 +576,198 @@ def test_program_embeds_summary_and_keeps_relay_decision_open() -> None:
     assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
     assert "peak running-balance buffer" in ledger
     assert "joint Earth/site duty" in ledger
+
+
+def _ic_quantity_ids() -> list[str]:
+    ids: list[str] = []
+    for token in ("lin", "inc"):
+        for baseline in _IC_BASELINES:
+            for hours in _IC_HOURS:
+                for kind in _IC_SNRS:
+                    for metric, _label in _IC_THRESHOLD_METRICS:
+                        ids.append(f"ic_{token}_{baseline}_{int(hours)}_{kind}_{metric}")
+    for count in _IC_CORR_COUNTS:
+        ids.append(f"ic_compact_corr_{count}")
+    ids.append(f"ic_penalty_{FULLWAVE}")
+    ids.append(f"ic_penalty_{ANALYTIC_E1}")
+    return ids
+
+
+def _ic_csv_row(
+    rows: list[dict[str, str]],
+    architecture: str,
+    baseline: str,
+    hours: float,
+    kind: str,
+    n_clusters: int | None = None,
+) -> dict[str, str]:
+    matches = [
+        row
+        for row in rows
+        if row["architecture"] == architecture
+        and row["element_baseline"] == baseline
+        and float(row["t_int_h"]) == hours
+        and row["row_kind"] == kind
+        and (n_clusters is None or int(row["n_clusters"]) == n_clusters)
+    ]
+    assert len(matches) == 1
+    return matches[0]
+
+
+_IC_CHECK_NAMES = {
+    "ic_p32_ratio_vs_pathfinder",
+    "ic_frequency_vs_pathfinder",
+    "ic_mass_low_vs_delivery",
+    "ic_mass_high_vs_delivery",
+    "ic_landings_low_vs_delivery",
+    "ic_landings_high_vs_delivery",
+    "ic_threshold_mass_low_vs_delivery",
+    "ic_threshold_landings_low_vs_delivery",
+    "ic_fw_aeff_vs_fullwave",
+    "ic_fw_tsys_vs_fullwave",
+    "ic_e1_aeff_vs_dipole",
+    "ic_e1_tsys_vs_dipole",
+    "ic_rate_p32_vs_pathfinder",
+    "ic_compact_rate_10_vs_pathfinder",
+    "ic_compact_rate_100_vs_pathfinder",
+    "ic_compact_rate_1000_vs_pathfinder",
+    "ic_visibility_thresholds_vs_compact",
+    "ic_incoherent_nc_exceeds_linear",
+}
+
+
+def test_intercluster_quantities_match_the_scaling_ledger() -> None:
+    qty = _quantities()
+    scaling = _read_csv(RESULTS / "intercluster_scaling_v1.csv")
+    expected = _ic_quantity_ids()
+    assert [row["quantity_id"] for row in qty.values() if row["quantity_id"].startswith("ic_")] == expected
+    assert len(expected) == 149
+    for token, architecture in (("lin", VISIBILITY), ("inc", INCOHERENT)):
+        for baseline in _IC_BASELINES:
+            for hours in _IC_HOURS:
+                for kind in _IC_SNRS:
+                    source = _ic_csv_row(scaling, architecture, baseline, hours, kind)
+                    if token == "lin":
+                        compact = _ic_csv_row(scaling, COMPACT, baseline, hours, kind)
+                        assert source["n_clusters"] == compact["n_clusters"]
+                        assert source["n_elements"] == compact["n_elements"]
+                        assert source["landings_low_100t"] == compact["landings_low_100t"]
+                        assert source["landings_high_100t"] == compact["landings_high_100t"]
+                    values = {
+                        "nc": source["n_clusters"],
+                        "elements": source["n_elements"],
+                        "land_low": source["landings_low_100t"],
+                        "land_high": source["landings_high_100t"],
+                    }
+                    for metric, _label in _IC_THRESHOLD_METRICS:
+                        row = qty[f"ic_{token}_{baseline}_{int(hours)}_{kind}_{metric}"]
+                        assert row["section"] == "Inter-cluster scaling"
+                        assert row["result_class"] == "calculated"
+                        assert row["source_module"] == "sim.intercluster_scaling"
+                        assert row["unit"] == "count"
+                        assert row["value"] == values[metric]
+                        assert row["value"].isdigit()
+                        assert "e" not in row["value"].lower()
+                        if metric in ("land_low", "land_high"):
+                            assert row["source_decision"] == "DEC-010"
+                        elif baseline == PLACEHOLDER:
+                            assert row["source_decision"] == "DEC-005"
+                        else:
+                            assert row["source_decision"] == "DEC-008"
+    for count in _IC_CORR_COUNTS:
+        source = _ic_csv_row(scaling, COMPACT, PLACEHOLDER, 1000.0, "grid", count)
+        row = qty[f"ic_compact_corr_{count}"]
+        assert row["value"] == format_fixed(float(source["correlator_mbit_s"]), 6)
+        assert row["unit"] == "Mbit/s"
+        assert row["result_class"] == "calculated"
+        assert row["source_decision"] == "DEC-005"
+        assert "e" not in row["value"].lower()
+        other = _ic_csv_row(scaling, COMPACT, ANALYTIC_E1, 1000.0, "grid", count)
+        assert source["correlator_mbit_s"] == other["correlator_mbit_s"]
+    reference = _ic_csv_row(scaling, VISIBILITY, PLACEHOLDER, 1000.0, "snr_1")
+    for baseline, expected_text in ((FULLWAVE, "5.42"), (ANALYTIC_E1, "14.17")):
+        other = _ic_csv_row(scaling, VISIBILITY, baseline, 1000.0, "snr_1")
+        row = qty[f"ic_penalty_{baseline}"]
+        ratio = int(other["n_clusters"]) / int(reference["n_clusters"])
+        assert row["value"] == format_fixed(ratio, 2) == expected_text
+        assert row["quantity"] == "cluster-count penalty"
+        assert row["result_class"] == "calculated"
+        assert row["source_decision"] == "DEC-008"
+    source = MODULE.read_text(encoding="utf-8")
+    assert source.count("intercluster_scaling.evaluate_study") == 1
+    assert "intercluster_scaling_v1" not in source
+    assert "foreground wedge" in SUMMARY_MD.read_text(encoding="utf-8").lower()
+
+
+def test_intercluster_checks_pass_and_name_distinct_sources() -> None:
+    checks = {row["quantity_id"]: row for row in _checks()}
+    ic_names = {name for name in checks if name.startswith("ic_")}
+    assert ic_names == _IC_CHECK_NAMES
+    ratio = checks["ic_p32_ratio_vs_pathfinder"]
+    assert ratio["value"] == ratio["source_module"] == format_fixed(128953.93981858244, 6)
+    assert ratio["item"] != ratio["quantity"]
+    assert checks["ic_mass_low_vs_delivery"]["value"] == format_fixed(755.8592481203008, 6)
+    assert checks["ic_mass_high_vs_delivery"]["value"] == format_fixed(2593.5284210526315, 6)
+    assert checks["ic_landings_low_vs_delivery"]["value"] == "1"
+    assert checks["ic_landings_high_vs_delivery"]["value"] == "1"
+    assert checks["ic_rate_p32_vs_pathfinder"]["value"] == "7.936000"
+    assert checks["ic_rate_p32_vs_pathfinder"]["quantity"] == "sim.pathfinder_ref.correlator_mbit_s(32)"
+    assert int(checks["ic_incoherent_nc_exceeds_linear"]["value"]) == 18
+    assert checks["ic_visibility_thresholds_vs_compact"]["value"] == checks["ic_visibility_thresholds_vs_compact"]["source_module"]
+    assert ":" in checks["ic_visibility_thresholds_vs_compact"]["value"]
+    for name in _IC_CHECK_NAMES:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+
+
+def test_intercluster_area_mismatch_aborts_without_writes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    original = dipole_em_fullwave.baseline_point
+
+    def shifted(frequency_hz: float, n_seg: int = dipole_em_fullwave.N_BASELINE):
+        point = original(frequency_hz, n_seg)
+        return dataclasses.replace(point, a_eff_sky_m2=point.a_eff_sky_m2 + 1.0)
+
+    monkeypatch.setattr(dipole_em_fullwave, "baseline_point", shifted)
+    out = tmp_path / "blocked"
+    out.mkdir()
+    sentinel = out / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    clear_cache()
+    try:
+        code = main(["--output-dir", str(out)])
+    finally:
+        clear_cache()
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "ic_fw_aeff_vs_fullwave" in captured.err
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+    assert list(out.iterdir()) == [sentinel]
+
+
+def test_program_records_intercluster_scaling_and_keeps_decisions_open() -> None:
+    document = DOC.read_text(encoding="utf-8")
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    assert ledger in document
+    assert "Inter-cluster performance: not modeled." not in document
+    assert "intercluster-scaling-v1.md" in document
+    assert "5.42x" in document
+    assert "14.17x" in document
+    assert "Package 3" in document
+    assert "foreground wedge" in document.lower()
+    assert "horizon-limit" in document.lower()
+    assert "mutual coupling" in document.lower()
+    assert "topography" in document.lower()
+    assert "backhaul" in document.lower()
+    assert "Inter-cluster calibration remains unmodeled." in document
+    assert "Issues #4, #6, #8, #10, #11, and #13: open." in document
+    assert "The DEC-005 30 m^2 placeholder is unchanged" in document
+    assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
+    assert "One Starship-class landing, a utility rover, and a high-duty store-and-forward relay" in document
