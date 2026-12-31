@@ -1,0 +1,14 @@
+site_id,b_nt,b_nearest_nt,nearest_lat_deg,nearest_lon_deg,b_sigma_nt,sample_method
+PAULI,1.5419,1.39,-44.0,137.5,999.00,bilinear_f
+ISAEV,1.0170,1.05,-18.0,147.5,999.00,bilinear_f
+CROCCO,3.9290,3.59,-47.0,150.5,999.00,bilinear_f
+KOHLSCHUTTER,1.5216,1.71,14.0,153.5,999.00,bilinear_f
+VAN_DE_GRAAFF,10.7403,11.79,-25.0,173.5,999.00,bilinear_f
+LACUS_LUXURIAE,0.9896,1.04,19.0,175.5,999.00,bilinear_f
+VON_KARMAN,1.0596,1.02,-46.0,177.5,999.00,bilinear_f
+UNNAMED_SMALL_CRATER,0.4400,0.43,23.0,-178.5,999.00,bilinear_f
+TSIOLKOVSKY,0.8895,0.87,-22.0,128.5,999.00,bilinear_f
+MARE_MOSCOVIENSE,0.9924,0.78,28.0,151.5,999.00,bilinear_f
+THOMSON_MARE_INGENII,4.3182,3.90,-33.0,167.5,999.00,bilinear_f
+LEIBNITZ,2.6280,2.75,-36.0,179.5,999.00,bilinear_f
+SOUTHERN_APOLLO,0.6710,0.73,-42.0,-156.5,999.00,bilinear_f

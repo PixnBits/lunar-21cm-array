@@ -27,3 +27,15 @@ Elevation windows downloaded by `sim.extract_sites` are cached under `data/raw/`
 ## `magnetic_flags_v2.csv`
 
 Unscored qualitative flags for the same 13 sites. A flag is a published basin-scale description, not a field sampled on the footprint. The adopted ranking copies `magnetic_flag` and does not score it. `not_identified` does not establish a weak field. The v2 note is [`docs/site-ranking-v2.md`](../docs/site-ranking-v2.md).
+
+## `site_access_v3.csv`
+
+Terrain access for the same 13 sites, calculated from SLDEM2015 512 px/deg windows. Variant A and variant B share the best 500 m patch inside 1 km, the DEC-005 maximum baseline (calculated), on a 250 m lattice (assumption). The 500 m disk and the 5 deg slope limit are assumptions. The 10 deg sweep limit is an assumption. The 15 deg slope figure and the 20 m roughness limit are planning estimates, not a Starship specification. The 20 m limit is applied to the 1000 m disk; that scale mismatch is an assumption. Fractions at 5, 10, and 15 deg are reported and are not in the score. The centred 500 m disk is kept for comparison. A 5 km search on a 500 m lattice is a reported diagnostic (both assumptions) and is not ranked. That 250 m lattice is not a subset of the 500 m lattice, so the diagnostic score can fall below the 1 km score. The latitude choice between the two variants is open. The note is [`docs/site-ranking-v3.md`](../docs/site-ranking-v3.md).
+
+## `magnetic_samples_v3.csv`
+
+Bilinear total intensity from JAXA/PDS product MA_GDOP_001 at each candidate. The grid is at 30 km altitude. `b_sigma_nt` is 999.00 where the label says the error was not estimated. The proposed ranking reports the column and does not score it.
+
+## `extraction_manifest_v3.json`
+
+PDS tile identity, the Chang'e-4 elevation check, the byte ranges and SHA-256 of each 512 px/deg window, and the JAXA magnetic product URL and SHA-256. The windows and the magnetic grid stay in `data/raw/` and are not part of the source tree. The file has no timestamps other than the retrieval date of this study.
