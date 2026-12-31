@@ -6,7 +6,7 @@ The funding brief that gathers DEC-001 through DEC-010 is [`docs/phase1-program-
 
 The adopted far-side site ranking is [`results/ranking_adopted.md`](results/ranking_adopted.md) (DEC-003, accepted). It keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
 
-A proposed terrain-access ranking is [`results/site_fom_v3.md`](results/site_fom_v3.md) (DEC-012, proposed, not accepted). The headline access score is the best 500 m patch inside a 5 km search on SLDEM2015 at 512 px/deg. The centred 500 m disk and the latitude proxy stay in the comparison. A 30 km magnetic sample is reported and is not scored. DEC-003 remains the accepted ranking. Regenerate with `python3 -m sim.site_fom_v3`.
+A proposed terrain-access ranking is [`results/site_fom_v3.md`](results/site_fom_v3.md) (DEC-012, proposed, not accepted). Variant A and variant B are equal alternatives and neither is selected. Both use the best 500 m patch inside the DEC-005 1 km maximum baseline on SLDEM2015 at 512 px/deg. The centred 500 m disk stays for comparison, and a 5 km search is reported as a diagnostic. A 30 km magnetic sample is reported and is not scored. DEC-003 remains the accepted ranking. Regenerate with `python3 -m sim.site_fom_v3`.
 
 The lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night-power-trade-v1.md) (DEC-004 accepted, 2026-12-29).
 

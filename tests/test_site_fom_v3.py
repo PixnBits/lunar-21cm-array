@@ -15,15 +15,17 @@ from sim.site_fom import Site, load_sites
 from sim.site_fom_v3 import (
     CHANGE4_LAT_DEG,
     CHANGE4_LON_DEG,
+    DIAGNOSTIC_LATTICE_SPACING_M,
+    DIAGNOSTIC_SEARCH_RADIUS_M,
     DISK_RADIUS_M,
-    HEADLINE_SLOPE_LIMIT_DEG,
-    LATTICE_SPACING_M,
+    FOOTPRINT_LATTICE_SPACING_M,
+    FOOTPRINT_RADIUS_M,
     MAG_DAT_SHA256,
     MAG_F_MAX_NT,
     MAG_LBL_SHA256,
     RESULT_COLUMNS,
-    SEARCH_RADIUS_M,
     SENSITIVITY_COLUMNS,
+    SLOPE_LIMIT_DEG,
     PatchScore,
     SiteRecord,
     TileGeometry,
@@ -147,9 +149,10 @@ def _record(site: Site, access: float, b_nt: float = 1.0) -> SiteRecord:
         theta_deg=theta,
         kept=screen_keeps(theta),
         centred=patch,
-        best5=patch,
-        best10=patch,
-        best15=patch,
+        foot5=patch,
+        foot10=patch,
+        foot15=patch,
+        diag5=patch,
         terrain_access_score=access,
         magnetic_flag="not_identified",
         b_nt=b_nt,
@@ -198,6 +201,8 @@ def test_component_scores_and_magnetic_anchor() -> None:
     assert access == pytest.approx(0.5)
     _slope, _frac, _rough, access = component_scores(7.5, 0.5, 10.0, slope_limit_deg=15.0)
     assert access == pytest.approx(0.5)
+    slope, frac, rough, access = component_scores(0.0, 0.0, 0.0)
+    assert (slope, frac, rough, access) == (1.0, 0.0, 1.0, 1.0)
     assert magnetic_score(0.0) == 1.0
     assert magnetic_score(MAG_F_MAX_NT) == 0.0
     assert magnetic_score(MAG_F_MAX_NT + 5.0) == 0.0
@@ -232,17 +237,20 @@ def test_flat_disk_and_north_ramp() -> None:
     assert tilted.roughness_m == pytest.approx(0.0, abs=1e-4)
     assert tilted.frac_le_5 == pytest.approx(0.0, abs=1e-8)
     assert tilted.frac_le_15 == pytest.approx(1.0, abs=1e-8)
-    assert tilted.access_score == pytest.approx(1.0 / 3.0, abs=1e-5)
+    assert tilted.access_score == pytest.approx(0.5, abs=1e-5)
     tilted_15 = disk_metrics(
         geo, lat0, lon0, 100.0, _elevations(geo, lat0, lon0, 100.0, ramp), slope_limit_deg=15.0
     )
-    assert tilted_15.access_score == pytest.approx((5.0 / 15.0 + 1.0 + 1.0) / 3.0, abs=1e-5)
+    assert tilted_15.access_score == pytest.approx((5.0 / 15.0 + 1.0) / 2.0, abs=1e-5)
 
 
-def test_lattice_includes_the_origin_and_counts_317() -> None:
-    offsets = lattice_offsets(SEARCH_RADIUS_M, LATTICE_SPACING_M)
+def test_lattice_includes_the_origin_and_counts_the_footprint() -> None:
+    offsets = lattice_offsets(FOOTPRINT_RADIUS_M, FOOTPRINT_LATTICE_SPACING_M)
     assert offsets[0] == (0.0, 0.0)
-    assert len(offsets) == 317
+    assert len(offsets) == 49
+    diagnostic = lattice_offsets(DIAGNOSTIC_SEARCH_RADIUS_M, DIAGNOSTIC_LATTICE_SPACING_M)
+    assert diagnostic[0] == (0.0, 0.0)
+    assert len(diagnostic) == 317
     assert offsets == tuple(sorted(offsets, key=lambda en: (math.hypot(en[0], en[1]), math.degrees(math.atan2(en[0], en[1])) % 360.0 if en != (0.0, 0.0) else 0.0, en[0], en[1])))
 
 
@@ -292,7 +300,7 @@ def test_screen_drops_the_sub_earth_point() -> None:
     assert not screen_keeps(114.0)
     kept = Site("KEPT", 0.0, 180.0, 1.0, 1.0, 0.5, 0.5)
     dropped = Site("DROP", 0.0, 0.0, 0.1, 0.1, 1.0, 1.0)
-    ranked = rank_records([_record(kept, 0.2), _record(dropped, 1.0)], baseline_weight_values(), access_attr="terrain")
+    ranked = rank_records([_record(kept, 0.2), _record(dropped, 1.0)], baseline_weight_values(), access_attr="A")
     assert [item.site_id for item in ranked] == ["KEPT"]
 
 
@@ -332,31 +340,41 @@ def test_outputs_match_the_renderer_and_baseline_is_stable() -> None:
         SENSITIVITY_COLUMNS, sensitivity_rows(study)
     )
     baseline = [item for item in study.scenarios if item.is_baseline]
-    assert len(baseline) == 1
-    assert baseline[0].access_kind == "terrain"
-    assert baseline[0].slope_limit_deg == HEADLINE_SLOPE_LIMIT_DEG
-    assert baseline[0].spearman_vs_baseline == pytest.approx(1.0)
-    weight_rows = [
-        item
-        for item in study.scenarios
-        if item.access_kind == "terrain" and item.slope_limit_deg == HEADLINE_SLOPE_LIMIT_DEG
-    ]
-    assert len(weight_rows) == 35
-    assert any(item.access_kind == "blend" for item in study.scenarios)
-    assert any(item.access_kind == "latitude" for item in study.scenarios)
+    assert len(baseline) == 2
+    assert {item.access_kind for item in baseline} == {"A", "B"}
+    assert all(item.slope_limit_deg == SLOPE_LIMIT_DEG for item in baseline)
+    assert all(item.spearman_vs_baseline == pytest.approx(1.0) for item in baseline)
+    for variant in ("A", "B"):
+        weight_rows = [
+            item
+            for item in study.scenarios
+            if item.access_kind == variant and item.slope_limit_deg == SLOPE_LIMIT_DEG
+        ]
+        assert len(weight_rows) == 35
+    assert any(item.access_kind == "v2" for item in study.scenarios)
+    assert any(item.access_kind == "centred" for item in study.scenarios)
     definition = manifest["access_definition"]
     assert definition["disk_radius_m"] == DISK_RADIUS_M
-    assert definition["search_radius_m"] == SEARCH_RADIUS_M
-    assert definition["lattice_spacing_m"] == LATTICE_SPACING_M
-    assert definition["headline_slope_limit_deg"] == HEADLINE_SLOPE_LIMIT_DEG
+    assert definition["footprint_radius_m"] == FOOTPRINT_RADIUS_M
+    assert definition["footprint_lattice_spacing_m"] == FOOTPRINT_LATTICE_SPACING_M
+    assert definition["diagnostic_search_radius_m"] == DIAGNOSTIC_SEARCH_RADIUS_M
+    assert definition["slope_limit_deg"] == SLOPE_LIMIT_DEG
+    assert definition["fraction_in_score"] is False
+    doc = (REPO / "docs" / "site-ranking-v3.md").read_text(encoding="utf-8")
+    assert "open sub-decision" in doc
+    assert "does not select" in doc
+    assert "Proposed order" not in doc
     centred_fracs = [rec.centred.frac_le_5 for rec in study.records if rec.kept]
     assert centred_fracs
     assert not all(abs(value - 1.0) <= 1e-9 for value in centred_fracs)
     for rec in study.records:
-        assert rec.best5.access_5 + 1e-9 >= rec.centred.access_5
-        assert rec.best5.offset_m <= SEARCH_RADIUS_M + 1e-6
+        assert rec.foot5.access_5 + 1e-9 >= rec.centred.access_5
+        assert rec.foot5.offset_m <= FOOTPRINT_RADIUS_M + 1e-6
+        assert rec.diag5.offset_m <= DIAGNOSTIC_SEARCH_RADIUS_M + 1e-6
         blend = 0.5 * rec.site.starship_access_score + 0.5 * rec.terrain_access_score
-        assert rec.blend_access_score() == pytest.approx(blend)
+        assert rec.variant_b_access() == pytest.approx(blend)
+        scored = (rec.foot5.slope_score_5 + rec.foot5.rough_score_5) / 2.0
+        assert rec.terrain_access_score == pytest.approx(round(scored, 6))
     magnetic = manifest["magnetic"]
     assert magnetic["data_sha256"] == MAG_DAT_SHA256
     assert magnetic["label_sha256"] == MAG_LBL_SHA256
