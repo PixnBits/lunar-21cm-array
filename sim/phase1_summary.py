@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-from sim import adopted_ranking, beamformer_cal, delivery_relay, dipole_em_fullwave, dipole_regolith
-from sim import emissions_budget, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, relay_orbit
+from sim import adopted_ranking, beamformer_cal, cal_smoothing, delivery_relay, dipole_em_fullwave, dipole_regolith
+from sim import emissions_budget, foreground_wedge, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, placement_tolerance, relay_orbit
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
 
@@ -1177,15 +1177,1129 @@ def _intercluster_introduction() -> str:
         "The visibility stack assumes identical clusters, perfect redundant alignment, "
         "and zero inter-cluster calibration loss (planning assumptions). "
         "Inter-cluster calibration remains unmodeled. "
-        "The compact core is one filled 17 m grid, not a dispersed layout. "
-        "Foreground wedge and horizon-limit loss, mutual coupling, topography, "
-        "and inter-cluster backhaul mass remain unmodeled. "
+        "The compact core in this thermal-noise law is one filled 17 m grid, not a dispersed layout. "
+        "Foreground wedge and horizon-limit loss for the visibility stack and the compact core "
+        "are calculated in the Foreground wedge section. "
+        "Mutual coupling, topography, and inter-cluster backhaul mass remain unmodeled. "
         "DEC-005, DEC-008, and DEC-010 are unchanged. Issues #4, #10, and #13 remain open."
     )
 
 
+_CHROMATIC_BUDGETS: tuple[tuple[str, str, str], ...] = (
+    (foreground_wedge.BUDGET_H1, "horizon SNR = 1", "h1"),
+    (foreground_wedge.BUDGET_H5, "horizon SNR = 5", "h5"),
+    (foreground_wedge.BUDGET_B1, "buffer SNR = 1", "b1"),
+    (foreground_wedge.BUDGET_B5, "buffer SNR = 5", "b5"),
+)
+_COST_KINDS: tuple[tuple[str, str, str, str], ...] = (
+    ("best_realistic", foreground_wedge.BUDGET_H1, "horizon SNR = 1", "real"),
+    ("best_horizon_snr5", foreground_wedge.BUDGET_H5, "horizon SNR = 5", "h5"),
+    ("best_buffer_snr1", foreground_wedge.BUDGET_B1, "buffer SNR = 1", "b1"),
+    ("best_buffer_snr5", foreground_wedge.BUDGET_B5, "buffer SNR = 5", "b5"),
+)
+_PT_BUDGETS: tuple[tuple[str, str, str], ...] = (
+    (placement_tolerance.BUDGET_SNR, "10 percent SNR loss", "snr"),
+    (placement_tolerance.BUDGET_L1, "first-order leakage proxy at SNR = 1", "l1"),
+    (placement_tolerance.BUDGET_L5, "first-order leakage proxy at SNR = 5", "l5"),
+)
+_PHASE_SIGMAS: tuple[float, ...] = (0.05, 0.20, 1.0)
+_SNR1_BUDGETS = (foreground_wedge.BUDGET_H1, foreground_wedge.BUDGET_B1)
+
+
+@dataclass(frozen=True)
+class _Allow:
+    sigma: float
+    frequency_hz: float
+    budget: str
+    method: str
+    kind: str
+    label: str
+
+
+@dataclass(frozen=True)
+class _RatioPoint:
+    value: float
+    frequency_hz: float
+
+
+def _clock_hz() -> tuple[float, ...]:
+    return tuple(beamformer_cal.clock_frequencies_hz())
+
+
+def _mhz(frequency_hz: float) -> str:
+    return foreground_wedge._mhz(frequency_hz)
+
+
+def _num(value: float) -> str:
+    return foreground_wedge._num(value)
+
+
+def _freq_token(frequency_hz: float) -> str:
+    return _mhz(frequency_hz).replace(".", "p")
+
+
+def _hz_list(values: Sequence[float]) -> str:
+    return ",".join(_mhz(float(item)) for item in values)
+
+
+def _only(rows: Sequence[object], label: str):
+    if len(rows) != 1:
+        raise RuntimeError(f"expected one {label}, found {len(rows)}")
+    return rows[0]
+
+
+def _count_check(name: str, left_source: str, right_source: str, rows: Sequence[tuple[str, bool]]) -> Check:
+    if not rows:
+        raise RuntimeError(f"{name} compared no rows")
+    bad = next((label for label, ok in rows if not ok), None)
+    count = len(rows)
+    if bad is None:
+        return _check(name, left_source, count, right_source, count)
+    return Check(name, f"{left_source}; first mismatch {bad}", "0", right_source, str(count), False)
+
+
+def _num_check(name: str, left_source: str, left: float, right_source: str, right: float) -> Check:
+    return Check(name, left_source, _num(float(left)), right_source, _num(float(right)), _same(left, right))
+
+
+def _published_check(name: str, left_source: str, left: float, right_source: str, right: float) -> Check:
+    """Pass when both sides publish the same numeral.
+
+    Foreground wedge and calibration parse placement CSV text. That float is
+    the rounded numeral, so a raw tolerance can fail after the text matches.
+    """
+    left_text = _num(float(left))
+    right_text = _num(float(right))
+    return Check(name, left_source, left_text, right_source, right_text, left_text == right_text)
+
+
+def _below_check(name: str, left_source: str, left: float, right_source: str, right: float) -> Check:
+    passed = math.isfinite(left) and math.isfinite(right) and float(left) < float(right)
+    return Check(name, left_source, _num(float(left)), right_source, _num(float(right)), passed)
+
+
+def _sigma_or_none(row) -> float | None:
+    if row.status != "inside" or row.sigma_m is None:
+        return None
+    return float(row.sigma_m)
+
+
+def _view_same(left, right) -> bool:
+    if left.status != right.status:
+        return False
+    if left.sigma_m is None or right.sigma_m is None:
+        return left.sigma_m is None and right.sigma_m is None
+    return _same(left.sigma_m, right.sigma_m)
+
+
+def _sigma_pair_check(name: str, left_source: str, left_row, right_source: str, right_row) -> Check:
+    left = _sigma_or_none(left_row)
+    right = _sigma_or_none(right_row)
+    left_text = left_row.status if left is None else _num(left)
+    right_text = right_row.status if right is None else _num(right)
+    passed = left is not None and right is not None and _same(left, right)
+    return Check(name, left_source, left_text, right_source, right_text, passed)
+
+
+def _inside_sigma(row, label: str) -> float:
+    sigma = _sigma_or_none(row)
+    if sigma is None:
+        raise RuntimeError(f"{label} status is {row.status}")
+    return sigma
+
+
+def _require_count(value: int | None, label: str) -> int:
+    if value is None:
+        raise RuntimeError(f"{label} is missing")
+    return value
+
+
+def _wedge_level(name: str) -> float:
+    for key, value, _klass in foreground_wedge._REFERENCE_LEVELS:
+        if key == name:
+            return float(value)
+    raise RuntimeError(f"wedge reference length {name} is missing")
+
+
+def _window_token(window: str) -> str:
+    if window == cal_smoothing.WINDOW_BH:
+        return "bh"
+    if window == cal_smoothing.WINDOW_MIXED:
+        return "mx"
+    raise RuntimeError(f"unknown sensitivity window {window}")
+
+
+def _half_token(half: float) -> str:
+    return _num(half).replace(".", "p")
+
+
+def _placement():
+    return _once("placement", placement_tolerance.evaluate_study)
+
+
+def _wedge():
+    return _once("wedge", foreground_wedge.evaluate_study)
+
+
+def _cal():
+    return _once("cal", cal_smoothing.evaluate_study)
+
+
+def _pt_budget(frequency_hz: float, name: str):
+    return placement_tolerance._budget_lookup(_placement(), frequency_hz, name)
+
+
+def _wdg_budget(frequency_hz: float, name: str):
+    return foreground_wedge._budget_lookup(_wedge(), frequency_hz, name)
+
+
+def _re_place_m() -> float:
+    study = _placement()
+    _failing, interpolated, _last = placement_tolerance._spacing_cross(study.geometry, study.spacing_limit_m)
+    if interpolated is None:
+        raise RuntimeError("re-placement crossing is missing")
+    return float(interpolated)
+
+
+def _pt_unknown(frequency_hz: float, sigma_m: float):
+    found = [
+        row
+        for row in _placement().unknown
+        if math.isclose(row.frequency_hz, frequency_hz, rel_tol=0.0, abs_tol=1.0)
+        and math.isclose(row.sigma_m, sigma_m, rel_tol=0.0, abs_tol=1.0e-12)
+    ]
+    return _only(found, f"placement unknown row at {_mhz(frequency_hz)} MHz and sigma {_num(sigma_m)} m")
+
+
+def _wdg_threshold(architecture: str, baseline: str, hours: float, kind: str, line: str):
+    found = [
+        row
+        for row in _wedge().thresholds
+        if row.architecture == architecture
+        and row.element_baseline == baseline
+        and row.t_int_h == hours
+        and row.snr_name == kind
+        and row.line == line
+    ]
+    return _only(found, f"wedge threshold {architecture} {baseline} {hours} {kind} {line}")
+
+
+def _wdg_retention(line: str):
+    z_hz = pathfinder_ref.observed_frequency_hz(pathfinder_ref.Z_EVAL)
+    found = [
+        row
+        for row in _wedge().retention
+        if row.line == line
+        and math.isclose(row.frequency_hz, z_hz, rel_tol=0.0, abs_tol=1.0)
+        and math.isclose(row.k_mpc, pathfinder_ref.K_PER_MPC, rel_tol=0.0, abs_tol=1.0e-12)
+    ]
+    return _only(found, f"wedge retention {line} at z=51 and k=0.1")
+
+
+def _wdg_none_signature(architecture: str) -> str:
+    parts: list[str] = []
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                row = _wdg_threshold(architecture, baseline, hours, kind, foreground_wedge.LINE_NONE)
+                clusters = _require_count(row.n_clusters, "no-wedge cluster count")
+                low = _require_count(row.landings_low, "no-wedge low landings")
+                high = _require_count(row.landings_high, "no-wedge high landings")
+                parts.append(f"{clusters}:{low}:{high}")
+    return ",".join(parts)
+
+
+def _ic_landing_signature(architecture: str) -> str:
+    parts: list[str] = []
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                row = _ic_row(architecture, baseline, hours, kind)
+                parts.append(f"{row.n_clusters}:{row.landings_low_100t}:{row.landings_high_100t}")
+    return ",".join(parts)
+
+
+def _cs_nominal(frequency_hz: float, budget: str):
+    found = [
+        row
+        for row in _cal().budgets
+        if row.sky == cal_smoothing.SKY_FOUR
+        and row.frequency_hz == frequency_hz
+        and row.method == cal_smoothing.METHOD_NONE
+        and row.budget == budget
+    ]
+    return _only(found, f"unsmoothed budget {_mhz(frequency_hz)} {budget}")
+
+
+def _cs_headline(frequency_hz: float, method: str, budget: str):
+    found = [
+        item
+        for item in _cal().headlines
+        if item.view.sky == cal_smoothing.SKY_FOUR
+        and item.view.frequency_hz == frequency_hz
+        and item.view.method == method
+        and item.view.budget == budget
+    ]
+    return _only(found, f"headline {_mhz(frequency_hz)} {method} {budget}")
+
+
+def _grid_cell(frequency_hz: float, method: str, budget: str, half: float, window: str):
+    found = []
+    for item in _cal().grid_budgets:
+        view = item.view
+        if view.sky != cal_smoothing.SKY_FOUR or view.frequency_hz != frequency_hz:
+            continue
+        if view.method != method or view.budget != budget or item.window != window:
+            continue
+        if math.isclose(item.half_width, half, rel_tol=0.0, abs_tol=0.0):
+            found.append(item)
+    return _only(found, f"grid cell {_mhz(frequency_hz)} {method} {budget} {_num(half)} {window}")
+
+
+def _sensitivity_methods() -> tuple[str, ...]:
+    methods = [cal_smoothing.METHOD_NONE]
+    methods.extend(cal_smoothing._delay_method(factor) for factor in cal_smoothing.DELAY_FACTORS)
+    methods.extend(cal_smoothing._poly_method(order) for order in cal_smoothing.POLY_ORDERS)
+    methods.append(cal_smoothing._sky_method(0.0))
+    return tuple(methods)
+
+
+def _achieve_row(frequency_hz: float, kind: str):
+    found = [row for row in _cal().achieve if row.frequency_hz == frequency_hz and row.kind == kind]
+    return _only(found, f"achieve {_mhz(frequency_hz)} {kind}")
+
+
+def _nominal_wedge_pairs() -> list[tuple[str, bool]]:
+    pairs: list[tuple[str, bool]] = []
+    for frequency in _clock_hz():
+        for budget, _label, _token in _CHROMATIC_BUDGETS:
+            left = _sigma_or_none(_cs_nominal(frequency, budget))
+            right = _sigma_or_none(_wdg_budget(frequency, budget))
+            ok = left is not None and right is not None and _same(left, right)
+            pairs.append((f"{_mhz(frequency)} {budget}", ok))
+    return pairs
+
+
+def _shell_identity_pairs() -> list[tuple[str, bool]]:
+    pairs: list[tuple[str, bool]] = []
+    for frequency in _clock_hz():
+        for budget, _label, _token in _CHROMATIC_BUDGETS:
+            nominal = _cs_nominal(frequency, budget)
+            cell = _grid_cell(
+                frequency,
+                cal_smoothing.METHOD_NONE,
+                budget,
+                cal_smoothing.SHELL_HALF,
+                cal_smoothing.WINDOW_BH,
+            )
+            pairs.append((f"{_mhz(frequency)} {budget}", _view_same(nominal, cell.view)))
+    return pairs
+
+
+def _headline_min_pairs() -> list[tuple[str, bool]]:
+    pairs: list[tuple[str, bool]] = []
+    for frequency in _clock_hz():
+        for method in _sensitivity_methods():
+            for budget, _label, _token in _CHROMATIC_BUDGETS:
+                group = [
+                    _grid_cell(frequency, method, budget, half, window)
+                    for half in cal_smoothing.SHELL_HALVES
+                    for window in cal_smoothing.SENSITIVITY_WINDOWS
+                ]
+                winner = min(
+                    range(len(group)),
+                    key=lambda index: (cal_smoothing._allowance_key(group[index].view), index),
+                )
+                chosen = group[winner]
+                headline = _cs_headline(frequency, method, budget)
+                same_shell = math.isclose(headline.half_width, chosen.half_width, rel_tol=0.0, abs_tol=0.0)
+                ok = same_shell and headline.window == chosen.window and _view_same(headline.view, chosen.view)
+                pairs.append((f"{_mhz(frequency)} {method} {budget}", ok))
+    return pairs
+
+
+def _achieve_pairs() -> list[tuple[str, bool]]:
+    pairs: list[tuple[str, bool]] = []
+    for frequency in _clock_hz():
+        for kind, budget, _label, _token in _COST_KINDS:
+            row = _achieve_row(frequency, kind)
+            tag = f"{_mhz(frequency)} {kind}"
+            if row.sigma_m is None or row.status != "inside" or not row.within_limit or row.method == "none":
+                pairs.append((tag, False))
+                continue
+            headline = _sigma_or_none(_cs_headline(frequency, row.method, budget).view)
+            pairs.append((tag, headline is not None and _same(headline, row.sigma_m)))
+    return pairs
+
+
+def _unsmoothed_allowances() -> list[_Allow]:
+    rows: list[_Allow] = []
+    for frequency in _clock_hz():
+        for budget, label, _token in _CHROMATIC_BUDGETS:
+            headline = _cs_headline(frequency, cal_smoothing.METHOD_NONE, budget)
+            sigma = _inside_sigma(headline.view, f"unsmoothed headline {_mhz(frequency)} {budget}")
+            rows.append(_Allow(sigma, frequency, budget, cal_smoothing.METHOD_NONE, "unsmoothed conservative", label))
+    return rows
+
+
+def _cost_allowances() -> list[_Allow]:
+    rows: list[_Allow] = []
+    for frequency in _clock_hz():
+        for kind, budget, label, _token in _COST_KINDS:
+            row = _achieve_row(frequency, kind)
+            if row.sigma_m is None or row.status != "inside" or not row.within_limit:
+                raise RuntimeError(f"cost-limited allowance is not inside the limit at {_mhz(frequency)} {kind}")
+            rows.append(_Allow(float(row.sigma_m), frequency, budget, row.method, "cost-limited", label))
+    return rows
+
+
+def _extreme(items: Sequence[_Allow], choose_max: bool) -> _Allow:
+    if not items:
+        raise RuntimeError("allowance span is empty")
+
+    def key(item: _Allow) -> tuple[float, float, str, str, str]:
+        return (item.sigma, item.frequency_hz, item.budget, item.method, item.kind)
+
+    return (max if choose_max else min)(items, key=key)
+
+
+def _h1_ratios() -> list[_RatioPoint]:
+    rows: list[_RatioPoint] = []
+    for frequency in _clock_hz():
+        headline = _inside_sigma(
+            _cs_headline(frequency, cal_smoothing.METHOD_NONE, foreground_wedge.BUDGET_H1).view,
+            f"horizon SNR=1 headline {_mhz(frequency)}",
+        )
+        nominal = _inside_sigma(_wdg_budget(frequency, foreground_wedge.BUDGET_H1), f"PR #24 horizon SNR=1 {_mhz(frequency)}")
+        if nominal == 0.0:
+            raise RuntimeError(f"PR #24 horizon SNR=1 allowance is zero at {_mhz(frequency)} MHz")
+        rows.append(_RatioPoint(headline / nominal, frequency))
+    return rows
+
+
+def _ratio_extreme(items: Sequence[_RatioPoint], choose_max: bool) -> _RatioPoint:
+    if not items:
+        raise RuntimeError("ratio span is empty")
+    return (max if choose_max else min)(items, key=lambda item: (item.value, item.frequency_hz))
+
+
+def _reference_lengths() -> list[tuple[str, float, str]]:
+    return [
+        ("HERA low level", float(cal_smoothing.HERA_LOW_M), "published"),
+        ("HERA fiducial level", float(cal_smoothing.HERA_MID_M), "published"),
+        ("HERA high level", float(cal_smoothing.HERA_HIGH_M), "published"),
+        ("DEC-009 low edge", float(cal_smoothing.DEC009_LOW_M), "planning estimate"),
+        ("DEC-009 high edge", float(cal_smoothing.DEC009_HIGH_M), "planning estimate"),
+        ("DEX location", float(_placement().dex_horizontal_m), "published"),
+        ("DEX planarity", float(_placement().dex_planarity_m), "published"),
+    ]
+
+
+def _shortest_reference() -> tuple[str, float, str]:
+    return min(_reference_lengths(), key=lambda item: (item[1], item[0]))
+
+
+def _largest_allowance() -> _Allow:
+    return _extreme([*_unsmoothed_allowances(), *_cost_allowances()], True)
+
+
+def _case_phrase(item: _Allow) -> str:
+    return f"{_mhz(item.frequency_hz)} MHz, {item.label}, {item.kind}, method {item.method}"
+
+
+def _rollup_constant_checks() -> list[Check]:
+    checks: list[Check] = []
+    checks.append(_check(
+        "spacing_placement_vs_pathfinder",
+        "sim.placement_tolerance.SPACING_M",
+        placement_tolerance.SPACING_M,
+        "sim.pathfinder_ref.SPACING_M",
+        pathfinder_ref.SPACING_M,
+    ))
+    checks.append(_check(
+        "spacing_placement_vs_beamformer",
+        "sim.placement_tolerance.SPACING_M",
+        placement_tolerance.SPACING_M,
+        "sim.beamformer_cal.SPACING_M",
+        beamformer_cal.SPACING_M,
+    ))
+    checks.append(_num_check(
+        "shell_half_cal_vs_wedge",
+        "sim.cal_smoothing.SHELL_HALF",
+        cal_smoothing.SHELL_HALF,
+        "sim.foreground_wedge.SHELL_HALF",
+        foreground_wedge.SHELL_HALF,
+    ))
+    checks.append(_check(
+        "n_chan_cal_vs_wedge",
+        "sim.cal_smoothing.N_CHAN",
+        cal_smoothing.N_CHAN,
+        "sim.foreground_wedge.N_CHAN",
+        foreground_wedge.N_CHAN,
+    ))
+    checks.append(_num_check(
+        "scale_lo_cal_vs_wedge",
+        "sim.cal_smoothing.SCALE_LO_M",
+        cal_smoothing.SCALE_LO_M,
+        "sim.foreground_wedge.SCALE_LO_M",
+        foreground_wedge.SCALE_LO_M,
+    ))
+    checks.append(_num_check(
+        "scale_hi_cal_vs_wedge",
+        "sim.cal_smoothing.SCALE_HI_M",
+        cal_smoothing.SCALE_HI_M,
+        "sim.foreground_wedge.SCALE_HI_M",
+        foreground_wedge.SCALE_HI_M,
+    ))
+    for name, left, right in (
+        ("budget_h1_name_cal_vs_wedge", cal_smoothing.BUDGET_H1, foreground_wedge.BUDGET_H1),
+        ("budget_h5_name_cal_vs_wedge", cal_smoothing.BUDGET_H5, foreground_wedge.BUDGET_H5),
+        ("budget_b1_name_cal_vs_wedge", cal_smoothing.BUDGET_B1, foreground_wedge.BUDGET_B1),
+        ("budget_b5_name_cal_vs_wedge", cal_smoothing.BUDGET_B5, foreground_wedge.BUDGET_B5),
+    ):
+        checks.append(_check(name, "sim.cal_smoothing", left, "sim.foreground_wedge", right))
+    checks.append(_check(
+        "k_per_mpc_wedge_vs_pathfinder",
+        "sim.foreground_wedge.K_PER_MPC",
+        foreground_wedge.K_PER_MPC,
+        "sim.pathfinder_ref.K_PER_MPC",
+        pathfinder_ref.K_PER_MPC,
+    ))
+    checks.append(_check(
+        "d2s_wedge_vs_pathfinder",
+        "sim.foreground_wedge.D2S_MK2",
+        foreground_wedge.D2S_MK2,
+        "sim.pathfinder_ref.D2S_MK2",
+        pathfinder_ref.D2S_MK2,
+    ))
+    checks.append(_check(
+        "n_real_placement_vs_beamformer",
+        "sim.placement_tolerance.N_REALIZATIONS",
+        placement_tolerance.N_REALIZATIONS,
+        "sim.beamformer_cal.N_REALIZATIONS",
+        beamformer_cal.N_REALIZATIONS,
+    ))
+    checks.append(_check(
+        "n_real_wedge_vs_beamformer",
+        "sim.foreground_wedge.N_REALIZATIONS",
+        foreground_wedge.N_REALIZATIONS,
+        "sim.beamformer_cal.N_REALIZATIONS",
+        beamformer_cal.N_REALIZATIONS,
+    ))
+    checks.append(_check(
+        "n_real_cal_vs_wedge",
+        "sim.cal_smoothing.N_REALIZATIONS",
+        cal_smoothing.N_REALIZATIONS,
+        "sim.foreground_wedge.N_REALIZATIONS",
+        foreground_wedge.N_REALIZATIONS,
+    ))
+    checks.append(_check(
+        "clock_frequencies_emissions_vs_beamformer",
+        "sim.emissions_budget.study_frequencies_hz",
+        _hz_list(emissions_budget.study_frequencies_hz()),
+        "sim.beamformer_cal.clock_frequencies_hz",
+        _hz_list(_clock_hz()),
+    ))
+    for name, cal_value, wedge_name in (
+        ("hera_low_cal_vs_wedge", cal_smoothing.HERA_LOW_M, "hera_low"),
+        ("hera_mid_cal_vs_wedge", cal_smoothing.HERA_MID_M, "hera_fiducial"),
+        ("hera_high_cal_vs_wedge", cal_smoothing.HERA_HIGH_M, "hera_high"),
+        ("dec009_low_cal_vs_wedge", cal_smoothing.DEC009_LOW_M, "dec009_low"),
+        ("dec009_high_cal_vs_wedge", cal_smoothing.DEC009_HIGH_M, "dec009_high"),
+    ):
+        checks.append(_num_check(
+            name,
+            f"sim.cal_smoothing.{name}",
+            cal_value,
+            f"sim.foreground_wedge reference {wedge_name}",
+            _wedge_level(wedge_name),
+        ))
+    return checks
+
+
+def _placement_checks() -> list[Check]:
+    checks: list[Check] = []
+    study = _placement()
+    limit = placement_tolerance.SPACING_KEEP_FRACTION * pathfinder_ref.SPACING_M
+    checks.append(_num_check(
+        "pt_spacing_limit_vs_pathfinder",
+        "sim.placement_tolerance.spacing_limit_m",
+        study.spacing_limit_m,
+        "sim.placement_tolerance.SPACING_KEEP_FRACTION * sim.pathfinder_ref.SPACING_M",
+        limit,
+    ))
+    checks.append(_check(
+        "pt_frequencies_vs_clock",
+        "sim.placement_tolerance.frequencies_hz",
+        _hz_list(study.frequencies_hz),
+        "sim.beamformer_cal.clock_frequencies_hz",
+        _hz_list(_clock_hz()),
+    ))
+    for sigma in _PHASE_SIGMAS:
+        unknown = _pt_unknown(halo_link.NU_TIMING_HZ, sigma)
+        placed = _position_row(sigma)
+        token = _fixed(sigma, 2).replace(".", "p")
+        checks.append(_check(
+            f"pt_phase_rms_{token}_vs_beamformer",
+            f"sim.placement_tolerance unknown rms_phase_deg at {_num(sigma)} m",
+            unknown.rms_phase_deg,
+            "sim.beamformer_cal noiseless position rms_phase_deg",
+            placed.rms_phase_deg,
+        ))
+    return checks
+
+
+def _wedge_checks() -> list[Check]:
+    checks: list[Check] = []
+    study = _wedge()
+    placement = _placement()
+    checks.append(_published_check(
+        "wdg_replace_vs_placement",
+        "sim.foreground_wedge.re_place_m",
+        study.re_place_m,
+        "sim.placement_tolerance spacing crossing",
+        _re_place_m(),
+    ))
+    checks.append(_num_check(
+        "wdg_dex_horizontal_vs_placement",
+        "sim.foreground_wedge.dex_horizontal_m",
+        study.dex_horizontal_m,
+        "sim.placement_tolerance.dex_horizontal_m",
+        placement.dex_horizontal_m,
+    ))
+    checks.append(_num_check(
+        "wdg_dex_planarity_vs_placement",
+        "sim.foreground_wedge.dex_planarity_m",
+        study.dex_planarity_m,
+        "sim.placement_tolerance.dex_planarity_m",
+        placement.dex_planarity_m,
+    ))
+    checks.append(_num_check(
+        "wdg_signal_vs_placement",
+        "sim.foreground_wedge.signal_mK",
+        study.signal_mK,
+        "sim.placement_tolerance.signal_mK",
+        placement.signal_mK,
+    ))
+    sens_left = ",".join(_num(_inside_sigma(_pt_budget(frequency, placement_tolerance.BUDGET_SNR), f"placement sensitivity {_mhz(frequency)}")) for frequency in _clock_hz())
+    sens_right = ",".join(study.sensitivity_sigma[_mhz(frequency)] for frequency in _clock_hz())
+    checks.append(_check(
+        "wdg_sensitivity_vs_placement",
+        "sim.placement_tolerance snr_loss_10 sigma_m",
+        sens_left,
+        "sim.foreground_wedge.sensitivity_sigma",
+        sens_right,
+    ))
+    checks.append(_check(
+        "wdg_none_visibility_vs_intercluster",
+        "sim.foreground_wedge line=none visibility N_c and landings",
+        _wdg_none_signature(_IC_LINEAR),
+        "sim.intercluster_scaling visibility N_c and landings",
+        _ic_landing_signature(_IC_LINEAR),
+    ))
+    checks.append(_check(
+        "wdg_none_compact_vs_intercluster",
+        "sim.foreground_wedge line=none compact N_c and landings",
+        _wdg_none_signature(_IC_COMPACT),
+        "sim.intercluster_scaling compact N_c and landings",
+        _ic_landing_signature(_IC_COMPACT),
+    ))
+    checks.append(_check(
+        "wdg_none_incoherent_vs_intercluster",
+        "sim.foreground_wedge line=none incoherent N_c and landings",
+        _wdg_none_signature(_IC_INCOHERENT),
+        "sim.intercluster_scaling incoherent N_c and landings",
+        _ic_landing_signature(_IC_INCOHERENT),
+    ))
+    checks.append(_check(
+        "wdg_p32_ratio_vs_pathfinder",
+        "sim.foreground_wedge.p32_ratio",
+        study.p32_ratio,
+        "sim.pathfinder_ref.P32.d2n_over_d2s",
+        _p32_row().d2n_over_d2s,
+    ))
+    geometry = beamformer_cal.build_geometry()
+    checks.append(_check(
+        "wdg_core_baselines_vs_beamformer",
+        "sim.foreground_wedge.n_core_baselines",
+        study.n_core_baselines,
+        "sim.beamformer_cal.geometry.n_core_baselines",
+        geometry.n_core_baselines,
+    ))
+    checks.append(_check(
+        "wdg_groups_vs_beamformer",
+        "sim.foreground_wedge.n_groups",
+        study.n_groups,
+        "sim.beamformer_cal.geometry.n_unique_core",
+        geometry.n_unique_core,
+    ))
+    checks.append(_check(
+        "wdg_frequencies_vs_clock",
+        "sim.foreground_wedge.geometry.frequency_hz",
+        _hz_list(row.frequency_hz for row in study.geometry),
+        "sim.beamformer_cal.clock_frequencies_hz",
+        _hz_list(_clock_hz()),
+    ))
+    larger = 0
+    expected = len(_IC_BASELINES) * len(_IC_HOURS) * len(_IC_SNRS)
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                horizon = _wdg_threshold(_IC_COMPACT, baseline, hours, kind, foreground_wedge.LINE_HORIZON)
+                plain = _ic_row(_IC_COMPACT, baseline, hours, kind)
+                if _require_count(horizon.n_clusters, "compact horizon cluster count") > plain.n_clusters:
+                    larger += 1
+    checks.append(_check(
+        "wdg_compact_horizon_exceeds_intercluster",
+        "sim.foreground_wedge compact horizon rows with N_c above the no-wedge count",
+        larger,
+        "sim.intercluster_scaling compact threshold grid size",
+        expected,
+    ))
+    return checks
+
+
+def _calibration_checks() -> list[Check]:
+    checks: list[Check] = []
+    study = _cal()
+    placement = _placement()
+    checks.append(_published_check(
+        "cs_replace_vs_placement",
+        "sim.cal_smoothing.re_place_m",
+        study.re_place_m,
+        "sim.placement_tolerance spacing crossing",
+        _re_place_m(),
+    ))
+    checks.append(_num_check(
+        "cs_dex_horizontal_vs_placement",
+        "sim.cal_smoothing.dex_horizontal_m",
+        study.dex_horizontal_m,
+        "sim.placement_tolerance.dex_horizontal_m",
+        placement.dex_horizontal_m,
+    ))
+    fifty = [frequency for frequency in _clock_hz() if math.isclose(frequency, 50.0e6, rel_tol=0.0, abs_tol=1.0)]
+    if len(fifty) != 1:
+        raise RuntimeError("clock frequencies do not contain 50 MHz once")
+    sensitivity = _inside_sigma(
+        _pt_budget(fifty[0], placement_tolerance.BUDGET_SNR),
+        "placement 50 MHz sensitivity",
+    )
+    checks.append(_published_check(
+        "cs_sensitivity_50_vs_placement",
+        "sim.cal_smoothing.sensitivity_50_m",
+        study.sensitivity_50_m,
+        "sim.placement_tolerance snr_loss_10 at the last clock frequency",
+        sensitivity,
+    ))
+    checks.append(_check(
+        "cs_n_core_vs_beamformer",
+        "sim.cal_smoothing.n_core",
+        study.n_core,
+        "sim.beamformer_cal.geometry.n_core",
+        beamformer_cal.build_geometry().n_core,
+    ))
+    checks.append(_count_check(
+        "cs_nominal_unsmoothed_vs_wedge",
+        "sim.cal_smoothing unsmoothed four-source allowances",
+        "sim.foreground_wedge chromatic budgets",
+        _nominal_wedge_pairs(),
+    ))
+    for frequency in _clock_hz():
+        checks.append(_sigma_pair_check(
+            f"cs_h1_nominal_{_freq_token(frequency)}_vs_wedge",
+            "sim.cal_smoothing unsmoothed horizon SNR=1",
+            _cs_nominal(frequency, foreground_wedge.BUDGET_H1),
+            "sim.foreground_wedge chromatic_horizon_snr1",
+            _wdg_budget(frequency, foreground_wedge.BUDGET_H1),
+        ))
+    checks.append(_count_check(
+        "cs_shell_identity_vs_nominal",
+        "sim.cal_smoothing nominal shell grid cell",
+        "sim.cal_smoothing unsmoothed budget",
+        _shell_identity_pairs(),
+    ))
+    checks.append(_count_check(
+        "cs_headline_is_grid_minimum",
+        "sim.cal_smoothing.headlines",
+        "sim.cal_smoothing first minimum of the shell and window grid",
+        _headline_min_pairs(),
+    ))
+    checks.append(_count_check(
+        "cs_achieve_matches_headline",
+        "sim.cal_smoothing.achieve cost-limited sigma",
+        "sim.cal_smoothing headline for the selected method",
+        _achieve_pairs(),
+    ))
+    largest = _largest_allowance()
+    ref_name, ref_value, _ref_class = _shortest_reference()
+    checks.append(_below_check(
+        "cs_allowance_below_reference",
+        f"largest calculated allowance, {_case_phrase(largest)}",
+        largest.sigma,
+        f"shortest reference placement length, {ref_name}",
+        ref_value,
+    ))
+    return checks
+
+
+def _append_placement_quantities(rows: list[Quantity]) -> None:
+    study = _placement()
+    rows.append(_qty(
+        "pt_spacing_limit_m",
+        "Placement tolerance",
+        f"mean nearest-neighbour limit, {_num(placement_tolerance.SPACING_KEEP_FRACTION)} of the core spacing (planning estimate)",
+        "spacing limit",
+        _num(study.spacing_limit_m),
+        "m",
+        "planning estimate",
+        "sim.placement_tolerance",
+        "DEC-010",
+    ))
+    rows.append(_qty(
+        "pt_re_place_m",
+        "Placement tolerance",
+        "linear crossing of the mean nearest-neighbour distance through the spacing limit",
+        "re-placement sigma",
+        _num(_re_place_m()),
+        "m",
+        "calculated",
+        "sim.placement_tolerance",
+        "DEC-010",
+    ))
+    for frequency in _clock_hz():
+        for budget, label, token in _PT_BUDGETS:
+            row = _pt_budget(frequency, budget)
+            sigma = _inside_sigma(row, f"placement {label} {_mhz(frequency)}")
+            item = f"{_mhz(frequency)} MHz, {label}"
+            if budget != placement_tolerance.BUDGET_SNR:
+                item += "; first-order proxy, not the chromatic specification"
+            rows.append(_qty(
+                f"pt_{token}_{_freq_token(frequency)}",
+                "Placement tolerance",
+                item,
+                "allowance",
+                _num(sigma),
+                "m",
+                "calculated",
+                "sim.placement_tolerance",
+                "DEC-009",
+            ))
+
+
+def _append_wedge_quantities(rows: list[Quantity]) -> None:
+    for line in foreground_wedge.WEDGE_LINES:
+        row = _wdg_retention(line)
+        rows.append(_qty(
+            f"wdg_fcore_{line}",
+            "Foreground wedge",
+            f"z = 51, k = 0.1 Mpc^-1, line {line}, single-cluster core",
+            "core retention",
+            _sci(row.f_core),
+            "1",
+            "calculated",
+            "sim.foreground_wedge",
+            "DEC-009",
+        ))
+    half = _num(foreground_wedge.SHELL_HALF)
+    for frequency in _clock_hz():
+        for budget, label, token in _CHROMATIC_BUDGETS:
+            sigma = _inside_sigma(_wdg_budget(frequency, budget), f"wedge {budget} {_mhz(frequency)}")
+            rows.append(_qty(
+                f"wdg_nominal_{token}_{_freq_token(frequency)}",
+                "Foreground wedge",
+                (
+                    f"{_mhz(frequency)} MHz, {label}, PR #24 nominal, "
+                    f"half-width {half} Mpc^-1, Blackman-Harris, not the headline"
+                ),
+                "PR #24 nominal allowance",
+                _num(sigma),
+                "m",
+                "calculated",
+                "sim.foreground_wedge",
+                "DEC-009",
+            ))
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                row = _wdg_threshold(_IC_COMPACT, baseline, hours, kind, foreground_wedge.LINE_HORIZON)
+                clusters = _require_count(row.n_clusters, "compact horizon clusters")
+                low = _require_count(row.landings_low, "compact horizon low landings")
+                high = _require_count(row.landings_high, "compact horizon high landings")
+                if row.f_sampled is None:
+                    raise RuntimeError(f"compact horizon sampled fraction is missing for {baseline} {hours} {kind}")
+                item = (
+                    f"compact core, horizon line, {_IC_BASELINE_LABELS[baseline]}, "
+                    f"{_ic_hours_phrase(hours)}, {_IC_SNR_LABELS[kind]}"
+                )
+                stem = f"wdg_hz_{baseline}_{int(hours)}_{kind}"
+                rows.append(_qty(f"{stem}_nc", "Foreground wedge", item, "cluster threshold", str(clusters), "count", "calculated", "sim.foreground_wedge", _ic_decision(baseline, "nc")))
+                rows.append(_qty(f"{stem}_land_low", "Foreground wedge", item, "low-battery Starship 100 t landings", str(low), "count", "calculated", "sim.foreground_wedge", "DEC-010"))
+                rows.append(_qty(f"{stem}_land_high", "Foreground wedge", item, "high-battery Starship 100 t landings", str(high), "count", "calculated", "sim.foreground_wedge", "DEC-010"))
+                rows.append(_qty(f"{stem}_f", "Foreground wedge", item, "sampled shell fraction", _num(row.f_sampled), "1", "calculated", "sim.foreground_wedge", _ic_decision(baseline, "nc")))
+
+
+def _span_row(rows: list[Quantity], quantity_id: str, item: str, value: str, unit: str) -> None:
+    rows.append(_qty(
+        quantity_id,
+        "Calibration smoothing",
+        item,
+        "span endpoint",
+        value,
+        unit,
+        "calculated",
+        "sim.cal_smoothing",
+        "DEC-009",
+    ))
+
+
+def _append_calibration_quantities(rows: list[Quantity]) -> None:
+    for half, token in (
+        (cal_smoothing.SHELL_HALF, "half"),
+        (cal_smoothing.SHELL_HALF_MID, "mid"),
+        (cal_smoothing.SHELL_HALF_WIDE, "wide"),
+    ):
+        rows.append(_qty(
+            f"cs_shell_{token}",
+            "Calibration smoothing",
+            "shell and window grid half-width",
+            "half-width",
+            _num(half),
+            "Mpc^-1",
+            "planning estimate",
+            "sim.cal_smoothing",
+            "DEC-009",
+        ))
+    rows.append(_qty("cs_window_bh", "Calibration smoothing", "nominal delay window", "window", cal_smoothing.WINDOW_BH, "1", "planning estimate", "sim.cal_smoothing", "DEC-009"))
+    rows.append(_qty(
+        "cs_window_mixed",
+        "Calibration smoothing",
+        (
+            "mixed delay window, "
+            f"{_num(cal_smoothing.MIXED_BH_WEIGHT)} Blackman-Harris plus "
+            f"{_num(cal_smoothing.MIXED_RECT_WEIGHT)} rectangular, "
+            "RMS-normalized again"
+        ),
+        "window",
+        cal_smoothing.WINDOW_MIXED,
+        "1",
+        "planning estimate",
+        "sim.cal_smoothing",
+        "DEC-009",
+    ))
+    rows.append(_qty("cs_mixed_bh_weight", "Calibration smoothing", "mixed-window Blackman-Harris weight before the second RMS normalization", "weight", _num(cal_smoothing.MIXED_BH_WEIGHT), "1", "planning estimate", "sim.cal_smoothing", "DEC-009"))
+    rows.append(_qty("cs_mixed_rect_weight", "Calibration smoothing", "mixed-window rectangular weight before the second RMS normalization", "weight", _num(cal_smoothing.MIXED_RECT_WEIGHT), "1", "planning estimate", "sim.cal_smoothing", "DEC-009"))
+    rows.append(_qty("cs_bias_limit", "Calibration smoothing", "cost-limited smoother, absolute signal-amplitude bias", "limit", _num(cal_smoothing.BIAS_LIMIT), "1", "planning estimate", "sim.cal_smoothing", "DEC-009"))
+    rows.append(_qty("cs_power_limit", "Calibration smoothing", "cost-limited smoother, flat-signal power beyond the horizon", "limit", _num(cal_smoothing.POWER_LIMIT), "1", "planning estimate", "sim.cal_smoothing", "DEC-009"))
+    for quantity_id, name, value, result_class in (
+        ("cs_hera_low", "HERA low level", cal_smoothing.HERA_LOW_M, "published"),
+        ("cs_hera_mid", "HERA fiducial level", cal_smoothing.HERA_MID_M, "published"),
+        ("cs_hera_high", "HERA high level", cal_smoothing.HERA_HIGH_M, "published"),
+        ("cs_dec009_low", "DEC-009 low edge", cal_smoothing.DEC009_LOW_M, "planning estimate"),
+        ("cs_dec009_high", "DEC-009 high edge", cal_smoothing.DEC009_HIGH_M, "planning estimate"),
+    ):
+        rows.append(_qty(quantity_id, "Calibration smoothing", name, "reference placement length", _num(value), "m", result_class, "sim.cal_smoothing", "DEC-009"))
+    rows.append(_qty("cs_dex_horizontal", "Calibration smoothing", "DEX location", "reference placement length", _num(_placement().dex_horizontal_m), "m", "published", "sim.placement_tolerance", "DEC-009"))
+    rows.append(_qty("cs_dex_planarity", "Calibration smoothing", "DEX planarity", "reference placement length", _num(_placement().dex_planarity_m), "m", "published", "sim.placement_tolerance", "DEC-009"))
+    for item in _unsmoothed_allowances():
+        headline = _cs_headline(item.frequency_hz, cal_smoothing.METHOD_NONE, item.budget)
+        _token = next(token for budget, _label, token in _CHROMATIC_BUDGETS if budget == item.budget)
+        rows.append(_qty(
+            f"cs_head_{_token}_{_freq_token(item.frequency_hz)}",
+            "Calibration smoothing",
+            (
+                f"{_mhz(item.frequency_hz)} MHz, {item.label}, unsmoothed conservative minimum, headline, "
+                f"half-width {_num(headline.half_width)} Mpc^-1, {headline.window}"
+            ),
+            "conservative allowance",
+            _num(item.sigma),
+            "m",
+            "calculated",
+            "sim.cal_smoothing",
+            "DEC-009",
+        ))
+    for point in _h1_ratios():
+        rows.append(_qty(
+            f"cs_ratio_h1_{_freq_token(point.frequency_hz)}",
+            "Calibration smoothing",
+            f"{_mhz(point.frequency_hz)} MHz, horizon SNR = 1, conservative unsmoothed / PR #24 nominal",
+            "ratio to PR #24 nominal",
+            _sci(point.value),
+            "1",
+            "calculated",
+            "sim.cal_smoothing",
+            "DEC-009",
+        ))
+    for frequency in _clock_hz():
+        for kind, _budget, label, token in _COST_KINDS:
+            row = _achieve_row(frequency, kind)
+            sigma = _inside_sigma(row, f"achieve {_mhz(frequency)} {kind}")
+            rows.append(_qty(
+                f"cs_ach_{token}_{_freq_token(frequency)}",
+                "Calibration smoothing",
+                f"{_mhz(frequency)} MHz, {label}, cost-limited, method {row.method}",
+                "cost-limited allowance",
+                _num(sigma),
+                "m",
+                "calculated",
+                "sim.cal_smoothing",
+                "DEC-009",
+            ))
+    cost_lo = _extreme(_cost_allowances(), False)
+    cost_hi = _extreme(_cost_allowances(), True)
+    snr1 = [item for item in _cost_allowances() if item.budget in _SNR1_BUDGETS]
+    snr1_lo = _extreme(snr1, False)
+    snr1_hi = _extreme(snr1, True)
+    raw_lo = _extreme(_unsmoothed_allowances(), False)
+    raw_hi = _extreme(_unsmoothed_allowances(), True)
+    ratio_lo = _ratio_extreme(_h1_ratios(), False)
+    ratio_hi = _ratio_extreme(_h1_ratios(), True)
+    all_lo = _extreme([*_unsmoothed_allowances(), *_cost_allowances()], False)
+    all_hi = _largest_allowance()
+    _span_row(rows, "cs_span_cost_min", f"smallest cost-limited four-source allowance; {_case_phrase(cost_lo)}", _sci(cost_lo.sigma), "m")
+    _span_row(rows, "cs_span_cost_max", f"largest cost-limited four-source allowance; {_case_phrase(cost_hi)}", _sci(cost_hi.sigma), "m")
+    _span_row(rows, "cs_span_snr1_min", f"smallest cost-limited horizon or buffer SNR = 1 allowance; {_case_phrase(snr1_lo)}", _sci(snr1_lo.sigma), "m")
+    _span_row(rows, "cs_span_snr1_max", f"largest cost-limited horizon or buffer SNR = 1 allowance; {_case_phrase(snr1_hi)}", _sci(snr1_hi.sigma), "m")
+    _span_row(rows, "cs_span_raw_min", f"smallest unsmoothed conservative allowance; {_case_phrase(raw_lo)}", _sci(raw_lo.sigma), "m")
+    _span_row(rows, "cs_span_raw_max", f"largest unsmoothed conservative allowance; {_case_phrase(raw_hi)}", _sci(raw_hi.sigma), "m")
+    _span_row(rows, "cs_span_all_min", f"smallest of the cost-limited and unsmoothed conservative allowances; {_case_phrase(all_lo)}", _sci(all_lo.sigma), "m")
+    _span_row(rows, "cs_span_all_max", f"largest of the cost-limited and unsmoothed conservative allowances; {_case_phrase(all_hi)}", _sci(all_hi.sigma), "m")
+    _span_row(rows, "cs_span_h1_ratio_min", f"smallest horizon SNR = 1 conservative / PR #24 ratio at {_mhz(ratio_lo.frequency_hz)} MHz", _sci(ratio_lo.value), "1")
+    _span_row(rows, "cs_span_h1_ratio_max", f"largest horizon SNR = 1 conservative / PR #24 ratio at {_mhz(ratio_hi.frequency_hz)} MHz", _sci(ratio_hi.value), "1")
+    for frequency in _clock_hz():
+        for budget, label, token in _CHROMATIC_BUDGETS:
+            for half in cal_smoothing.SHELL_HALVES:
+                for window in cal_smoothing.SENSITIVITY_WINDOWS:
+                    cell = _grid_cell(frequency, cal_smoothing.METHOD_NONE, budget, half, window)
+                    sigma = _inside_sigma(cell.view, f"grid {_mhz(frequency)} {budget} {_num(half)} {window}")
+                    nominal = (
+                        math.isclose(half, cal_smoothing.SHELL_HALF, rel_tol=0.0, abs_tol=0.0)
+                        and window == cal_smoothing.WINDOW_BH
+                    )
+                    if nominal:
+                        role = (
+                            f"PR #24 nominal shell (half-width {_num(half)} Mpc^-1, Blackman-Harris), not the headline"
+                        )
+                    else:
+                        role = f"sensitivity grid point, half-width {_num(half)} Mpc^-1, {window}"
+                    rows.append(_qty(
+                        f"cs_grid_{token}_{_freq_token(frequency)}_{_half_token(half)}_{_window_token(window)}",
+                        "Calibration smoothing",
+                        f"{_mhz(frequency)} MHz, {label}, unsmoothed, {role}",
+                        "grid allowance",
+                        _num(sigma),
+                        "m",
+                        "calculated",
+                        "sim.cal_smoothing",
+                        "DEC-009",
+                    ))
+
+
+def _placement_introduction() -> str:
+    study = _placement()
+    return (
+        "Unknown-position sensitivity and first-order leakage proxies for the wired core, "
+        "from sim.placement_tolerance (calculated). "
+        f"The spacing limit is {_num(placement_tolerance.SPACING_KEEP_FRACTION)} of the core spacing, "
+        f"{_num(study.spacing_limit_m)} m (planning estimate). "
+        f"The re-placement crossing is {_num(_re_place_m())} m (calculated). "
+        "Leakage proxies are first-order and are not the chromatic specification. "
+        "Chromatic allowances are in the Calibration smoothing section. "
+        "DEC-009 and DEC-010 are unchanged."
+    )
+
+
+def _horizon_penalty(baseline: str) -> float:
+    reference = _wdg_threshold(
+        _IC_COMPACT,
+        intercluster_scaling.PLACEHOLDER,
+        1000.0,
+        "snr_1",
+        foreground_wedge.LINE_HORIZON,
+    )
+    other = _wdg_threshold(_IC_COMPACT, baseline, 1000.0, "snr_1", foreground_wedge.LINE_HORIZON)
+    base = _require_count(reference.n_clusters, "placeholder horizon clusters")
+    count = _require_count(other.n_clusters, "horizon clusters")
+    if base <= 0:
+        raise RuntimeError("placeholder horizon cluster count is not positive")
+    return count / base
+
+
+def _wedge_introduction() -> str:
+    horizon = _wdg_retention(foreground_wedge.LINE_HORIZON)
+    sample = _wdg_threshold(
+        _IC_COMPACT,
+        intercluster_scaling.PLACEHOLDER,
+        1000.0,
+        "snr_1",
+        foreground_wedge.LINE_HORIZON,
+    )
+    clusters = _require_count(sample.n_clusters, "placeholder horizon clusters")
+    low = _require_count(sample.landings_low, "placeholder horizon low landings")
+    high = _require_count(sample.landings_high, "placeholder horizon high landings")
+    if sample.f_sampled is None:
+        raise RuntimeError("placeholder horizon sampled fraction is missing")
+    package = _fixed(_horizon_penalty(intercluster_scaling.FULLWAVE), 2)
+    analytic = _fixed(_horizon_penalty(intercluster_scaling.ANALYTIC_E1), 2)
+    package_nowedge = _fixed(_ic_penalty(intercluster_scaling.FULLWAVE), 2)
+    analytic_nowedge = _fixed(_ic_penalty(intercluster_scaling.ANALYTIC_E1), 2)
+    if package == package_nowedge and analytic == analytic_nowedge:
+        penalty = (
+            "At 1000 h and SNR = 1 the compact-core horizon-avoidance cluster-count penalty "
+            f"matches the no-wedge penalty: {package}x for Package 1 and {analytic}x for DEC-008 E1 (calculated)."
+        )
+    else:
+        penalty = (
+            "At 1000 h and SNR = 1 the compact-core horizon-avoidance cluster-count penalty "
+            f"is {package}x for Package 1 and {analytic}x for DEC-008 E1 (calculated). "
+            f"The no-wedge penalties are {package_nowedge}x and {analytic_nowedge}x (calculated)."
+        )
+    core_sentence = (
+        f"At z = 51 and k = 0.1 Mpc^-1 the horizon-line core retention is {_sci(horizon.f_core)} (calculated). "
+    )
+    if horizon.f_core == 1.0:
+        core_sentence += "The single-cluster core is outside the horizon wedge on that shell (calculated). "
+    return (
+        "Foreground wedge and horizon-limit loss, from sim.foreground_wedge (calculated). "
+        + core_sentence
+        + "The compact core is a filled layout, so horizon avoidance removes modes the single cluster still samples. "
+        f"On the DEC-005 placeholder at 1000 h and SNR = 1 the compact-core horizon line keeps "
+        f"a sampled shell fraction {_num(sample.f_sampled)} and needs {clusters} clusters, "
+        f"with Starship landings {low} to {high} (calculated). "
+        + penalty
+        + " "
+        f"PR #24 nominal chromatic allowances use half-width {_num(foreground_wedge.SHELL_HALF)} Mpc^-1 "
+        "and the Blackman-Harris window (planning estimates). They are not the conservative headlines. "
+        "Those headlines are in the Calibration smoothing section. "
+        "DEC-005, DEC-008, DEC-009, and DEC-010 are unchanged."
+    )
+
+
+def _calibration_introduction() -> str:
+    halves = ", ".join(_num(half) for half in cal_smoothing.SHELL_HALVES)
+    ratio_lo = _ratio_extreme(_h1_ratios(), False)
+    ratio_hi = _ratio_extreme(_h1_ratios(), True)
+    low_x = f"{_fixed(ratio_lo.value, 2)}x"
+    high_x = f"{_fixed(ratio_hi.value, 2)}x"
+    return (
+        "Headline allowances are the minima of the six-point shell and window grid "
+        f"(half-widths {halves} Mpc^-1; {cal_smoothing.WINDOW_BH} and {cal_smoothing.WINDOW_MIXED} windows; "
+        "planning estimates). Equal allowances keep the first grid point. "
+        "The nominal smoothed 17 MHz allowance is not the headline. "
+        "The PR #25 review found that it depended strongly on the shell edge and window. "
+        "A cost-limited smoother is retained only when the absolute signal-amplitude bias is at most "
+        f"{_num(cal_smoothing.BIAS_LIMIT)} and the super-horizon flat-signal fraction is at most "
+        f"{_num(cal_smoothing.POWER_LIMIT)} (planning estimates). "
+        "On the horizon SNR = 1 budget (planning estimate), the unsmoothed conservative allowance is "
+        f"{low_x} the PR #24 nominal at {_mhz(ratio_lo.frequency_hz)} MHz and {high_x} at "
+        f"{_mhz(ratio_hi.frequency_hz)} MHz (calculated ratios, shown to two decimal places). "
+        "DEC-009 is unchanged. Issues #11 and #13 remain open."
+    )
+
+
+
 def _cheap_checks() -> list[Check]:
     checks: list[Check] = []
+    checks.extend(_rollup_constant_checks())
     pf = _config("sim.pathfinder_ref", pathfinder_ref.CONFIGURATIONS)
     halo_cfg = _config("sim.halo_link", halo_link.CONFIGURATIONS)
     dipole_cfg = _config("sim.dipole_regolith", dipole_regolith.CONFIGURATIONS)
@@ -1437,6 +2551,13 @@ def _derived_checks() -> list[Check]:
     checks.append(_check("fw_two_layer_frequency_pair", "sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency", high.frequency_hz, "sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency", low.frequency_hz))
     checks.extend(_relay_checks())
     checks.extend(_intercluster_checks())
+    # Placement, wedge, and calibration evaluations are expensive. A failure already
+    # recorded above rejects the ledger, so those studies stay unrun.
+    if any(not item.passed for item in checks):
+        return checks
+    checks.extend(_placement_checks())
+    checks.extend(_wedge_checks())
+    checks.extend(_calibration_checks())
     return checks
 
 
@@ -1670,6 +2791,9 @@ def build_quantities() -> tuple[Quantity, ...]:
             rows.append(_qty(f"{tag}_fraction", "Scaling", item, "fraction of 100 t", _fixed(fraction, 6), "1", "calculated", "sim.delivery_relay", "DEC-010"))
             rows.append(_qty(f"{tag}_landings", "Scaling", item, "landings at 100 t", str(landings), "count", "calculated", "sim.delivery_relay", "DEC-010"))
     _append_intercluster_quantities(rows)
+    _append_placement_quantities(rows)
+    _append_wedge_quantities(rows)
+    _append_calibration_quantities(rows)
     return tuple(rows)
 
 
@@ -1801,9 +2925,14 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Scaling": (
             "Linear replication of one cluster for delivered mass, landing count, and element headcount. "
             "Inter-cluster sensitivity and the compact-core correlator rate are in the Inter-cluster scaling section (calculated). "
-            "Inter-cluster calibration remains unmodeled."
+            "Foreground-wedge compact-core horizon-avoidance cluster counts are in the Foreground wedge section (calculated). "
+            "Inter-cluster calibration remains unmodeled. "
+            "Mutual coupling, topography, and inter-cluster backhaul mass remain unmodeled."
         ),
         "Inter-cluster scaling": _intercluster_introduction(),
+        "Placement tolerance": _placement_introduction(),
+        "Foreground wedge": _wedge_introduction(),
+        "Calibration smoothing": _calibration_introduction(),
     }
     for section in seen:
         body = [
@@ -1844,7 +2973,11 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "DEC-010 also uses that length as the deployment-time comparison window.",
         "",
     ]
-    return "\n".join(preamble) + "\n" + "\n".join(section + "\n" for section in sections)
+    text = "\n".join(preamble) + "\n" + "\n".join(section + "\n" for section in sections)
+    for banned in ("0.003268", "3.268e-3", "1e-7 to 1.7e-5"):
+        if banned in text:
+            raise RuntimeError(f"ledger text includes a superseded headline: {banned}")
+    return text
 
 
 def prepare_output_dir(output_dir: str | Path) -> Path:

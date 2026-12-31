@@ -11,10 +11,19 @@ from pathlib import Path
 
 import pytest
 
-from sim import delivery_relay, dipole_em_fullwave, night_power_sizing
+from sim import (
+    beamformer_cal,
+    cal_smoothing,
+    delivery_relay,
+    dipole_em_fullwave,
+    foreground_wedge,
+    intercluster_scaling,
+    night_power_sizing,
+    placement_tolerance,
+)
 from sim.emissions_budget import format_mk
 from sim.intercluster_scaling import ANALYTIC_E1, COMPACT, FULLWAVE, INCOHERENT, PLACEHOLDER, VISIBILITY
-from sim.pathfinder_ref import format_fixed
+from sim.pathfinder_ref import Z_EVAL, format_fixed, observed_frequency_hz
 from sim.phase1_summary import (
     CSV_NAME,
     MD_NAME,
@@ -771,3 +780,553 @@ def test_program_records_intercluster_scaling_and_keeps_decisions_open() -> None
     assert "The DEC-005 30 m^2 placeholder is unchanged" in document
     assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
     assert "One Starship-class landing, a utility rover, and a high-duty store-and-forward relay" in document
+
+
+def _one(rows: list[dict[str, str]], **wanted: str) -> dict[str, str]:
+    prefix = wanted.pop("case_prefix", None)
+    matches = [row for row in rows if all(row.get(key) == value for key, value in wanted.items())]
+    if prefix is not None:
+        matches = [row for row in matches if row["case"].startswith(prefix)]
+    assert len(matches) == 1, (wanted, prefix, len(matches))
+    return matches[0]
+
+
+def _mhz(frequency_hz: float) -> str:
+    return format_fixed(frequency_hz / 1.0e6, 6)
+
+
+def _freq_token(frequency_hz: float) -> str:
+    return _mhz(frequency_hz).replace(".", "p")
+
+
+def _half_token(half: float) -> str:
+    return foreground_wedge._num(half).replace(".", "p")
+
+
+def _window_token(window: str) -> str:
+    if window == cal_smoothing.WINDOW_BH:
+        return "bh"
+    if window == cal_smoothing.WINDOW_MIXED:
+        return "mx"
+    raise AssertionError(window)
+
+
+def _clocks() -> tuple[float, ...]:
+    return tuple(beamformer_cal.clock_frequencies_hz())
+
+
+def _rollup_ids() -> list[str]:
+    expected: list[str] = ["pt_spacing_limit_m", "pt_re_place_m"]
+    for frequency in _clocks():
+        for _budget, token in (
+            (placement_tolerance.BUDGET_SNR, "snr"),
+            (placement_tolerance.BUDGET_L1, "l1"),
+            (placement_tolerance.BUDGET_L5, "l5"),
+        ):
+            expected.append(f"pt_{token}_{_freq_token(frequency)}")
+    for line in foreground_wedge.WEDGE_LINES:
+        expected.append(f"wdg_fcore_{line}")
+    chromatic = (
+        (foreground_wedge.BUDGET_H1, "h1"),
+        (foreground_wedge.BUDGET_H5, "h5"),
+        (foreground_wedge.BUDGET_B1, "b1"),
+        (foreground_wedge.BUDGET_B5, "b5"),
+    )
+    for frequency in _clocks():
+        for _budget, token in chromatic:
+            expected.append(f"wdg_nominal_{token}_{_freq_token(frequency)}")
+    baselines = (PLACEHOLDER, FULLWAVE, ANALYTIC_E1)
+    for baseline in baselines:
+        for hours in intercluster_scaling.INTEGRATION_H:
+            for kind, _limit in intercluster_scaling.THRESHOLDS:
+                stem = f"wdg_hz_{baseline}_{int(hours)}_{kind}"
+                expected.extend((f"{stem}_nc", f"{stem}_land_low", f"{stem}_land_high", f"{stem}_f"))
+    expected.extend(("cs_shell_half", "cs_shell_mid", "cs_shell_wide", "cs_window_bh", "cs_window_mixed"))
+    expected.extend(("cs_mixed_bh_weight", "cs_mixed_rect_weight", "cs_bias_limit", "cs_power_limit"))
+    expected.extend(("cs_hera_low", "cs_hera_mid", "cs_hera_high", "cs_dec009_low", "cs_dec009_high"))
+    expected.extend(("cs_dex_horizontal", "cs_dex_planarity"))
+    for frequency in _clocks():
+        for _budget, token in chromatic:
+            expected.append(f"cs_head_{token}_{_freq_token(frequency)}")
+    for frequency in _clocks():
+        expected.append(f"cs_ratio_h1_{_freq_token(frequency)}")
+    for frequency in _clocks():
+        for token in ("real", "h5", "b1", "b5"):
+            expected.append(f"cs_ach_{token}_{_freq_token(frequency)}")
+    expected.extend(
+        (
+            "cs_span_cost_min",
+            "cs_span_cost_max",
+            "cs_span_snr1_min",
+            "cs_span_snr1_max",
+            "cs_span_raw_min",
+            "cs_span_raw_max",
+            "cs_span_all_min",
+            "cs_span_all_max",
+            "cs_span_h1_ratio_min",
+            "cs_span_h1_ratio_max",
+        )
+    )
+    for frequency in _clocks():
+        for _budget, token in chromatic:
+            for half in cal_smoothing.SHELL_HALVES:
+                for window in cal_smoothing.SENSITIVITY_WINDOWS:
+                    expected.append(
+                        f"cs_grid_{token}_{_freq_token(frequency)}_{_half_token(half)}_{_window_token(window)}"
+                    )
+    return expected
+
+
+def _case_parts(case: str) -> dict[str, str]:
+    return dict(piece.split("=", 1) for piece in case.split(";") if piece)
+
+
+def _hz_for_mhz(mhz: str) -> float:
+    found = [frequency for frequency in _clocks() if _mhz(frequency) == mhz]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_rollup_quantities_match_the_study_ledgers() -> None:
+    qty = _quantities()
+    ordered = [
+        row["quantity_id"]
+        for row in _read_csv(SUMMARY_CSV)
+        if row["record"] == "quantity" and row["quantity_id"].startswith(("pt_", "wdg_", "cs_"))
+    ]
+    expected = _rollup_ids()
+    assert ordered == expected
+    placement = _read_csv(RESULTS / "placement_tolerance_v1.csv")
+    wedge = _read_csv(RESULTS / "foreground_wedge_v1.csv")
+    calibration = _read_csv(RESULTS / "cal_smoothing_v1.csv")
+    assert qty["pt_spacing_limit_m"]["value"] == foreground_wedge._num(
+        placement_tolerance.SPACING_KEEP_FRACTION * placement_tolerance.SPACING_M
+    )
+    assert qty["pt_spacing_limit_m"]["result_class"] == "planning estimate"
+    assert qty["pt_spacing_limit_m"]["source_decision"] == "DEC-010"
+    replace = _one(wedge, record="anchor", item="re_place", quantity="sigma_m")["value"]
+    assert replace == _one(calibration, record="anchor", item="re_place", quantity="sigma_m")["value"]
+    assert qty["pt_re_place_m"]["value"] == replace
+    assert qty["pt_re_place_m"]["result_class"] == "calculated"
+    assert qty["pt_re_place_m"]["source_decision"] == "DEC-010"
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        for budget, token in (
+            (placement_tolerance.BUDGET_SNR, "snr"),
+            (placement_tolerance.BUDGET_L1, "l1"),
+            (placement_tolerance.BUDGET_L5, "l5"),
+        ):
+            source = _one(
+                placement,
+                record="budget",
+                item=budget,
+                quantity="sigma_m",
+                case=f"f={mhz};budget={budget}",
+            )
+            row = qty[f"pt_{token}_{_freq_token(frequency)}"]
+            assert row["value"] == source["value"]
+            assert row["section"] == "Placement tolerance"
+            assert row["result_class"] == "calculated"
+            assert row["source_module"] == "sim.placement_tolerance"
+            assert row["source_decision"] == "DEC-009"
+            if budget == placement_tolerance.BUDGET_SNR:
+                assert "not the chromatic specification" not in row["item"]
+            else:
+                assert "not the chromatic specification" in row["item"]
+    z_mhz = _mhz(observed_frequency_hz(Z_EVAL))
+    k_text = foreground_wedge._num(foreground_wedge.K_PER_MPC)
+    for line in foreground_wedge.WEDGE_LINES:
+        source = _one(
+            wedge,
+            record="retention",
+            item=line,
+            quantity="f_core",
+            case=f"f={z_mhz};line={line};k={k_text}",
+        )
+        row = qty[f"wdg_fcore_{line}"]
+        assert row["value"] == source["value"]
+        assert row["section"] == "Foreground wedge"
+        assert row["source_module"] == "sim.foreground_wedge"
+        assert row["source_decision"] == "DEC-009"
+    chromatic = (
+        (foreground_wedge.BUDGET_H1, "h1"),
+        (foreground_wedge.BUDGET_H5, "h5"),
+        (foreground_wedge.BUDGET_B1, "b1"),
+        (foreground_wedge.BUDGET_B5, "b5"),
+    )
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        for budget, token in chromatic:
+            source = _one(
+                wedge,
+                record="budget",
+                item=budget,
+                quantity="sigma_m",
+                case=f"f={mhz};budget={budget}",
+            )
+            row = qty[f"wdg_nominal_{token}_{_freq_token(frequency)}"]
+            assert row["value"] == source["value"]
+            assert "PR #24 nominal" in row["item"]
+            assert "not the headline" in row["item"]
+            assert row["quantity"] == "PR #24 nominal allowance"
+            assert row["source_module"] == "sim.foreground_wedge"
+            assert row["source_decision"] == "DEC-009"
+    for baseline in (PLACEHOLDER, FULLWAVE, ANALYTIC_E1):
+        for hours in intercluster_scaling.INTEGRATION_H:
+            for kind, _limit in intercluster_scaling.THRESHOLDS:
+                case = (
+                    f"baseline={baseline};t={format_fixed(hours, 0)};snr={kind};"
+                    f"arch={COMPACT};line={foreground_wedge.LINE_HORIZON}"
+                )
+                stem = f"wdg_hz_{baseline}_{int(hours)}_{kind}"
+                clusters = _one(wedge, record="threshold", item=COMPACT, case=case, quantity="n_clusters")
+                low = _one(wedge, record="threshold", item=COMPACT, case=case, quantity="landings_low")
+                high = _one(wedge, record="threshold", item=COMPACT, case=case, quantity="landings_high")
+                sampled = _one(wedge, record="threshold", item=COMPACT, case=case, quantity="f_sampled")
+                assert qty[f"{stem}_nc"]["value"] == clusters["value"]
+                assert qty[f"{stem}_land_low"]["value"] == low["value"]
+                assert qty[f"{stem}_land_high"]["value"] == high["value"]
+                assert qty[f"{stem}_f"]["value"] == sampled["value"]
+                decision = "DEC-005" if baseline == PLACEHOLDER else "DEC-008"
+                assert qty[f"{stem}_nc"]["source_decision"] == decision
+                assert qty[f"{stem}_f"]["source_decision"] == decision
+                assert qty[f"{stem}_land_low"]["source_decision"] == "DEC-010"
+                assert qty[f"{stem}_land_high"]["source_decision"] == "DEC-010"
+                assert qty[f"{stem}_nc"]["source_module"] == "sim.foreground_wedge"
+    for quantity_id, value, result_class in (
+        ("cs_shell_half", cal_smoothing.SHELL_HALF, "planning estimate"),
+        ("cs_shell_mid", cal_smoothing.SHELL_HALF_MID, "planning estimate"),
+        ("cs_shell_wide", cal_smoothing.SHELL_HALF_WIDE, "planning estimate"),
+        ("cs_mixed_bh_weight", cal_smoothing.MIXED_BH_WEIGHT, "planning estimate"),
+        ("cs_mixed_rect_weight", cal_smoothing.MIXED_RECT_WEIGHT, "planning estimate"),
+        ("cs_bias_limit", cal_smoothing.BIAS_LIMIT, "planning estimate"),
+        ("cs_power_limit", cal_smoothing.POWER_LIMIT, "planning estimate"),
+        ("cs_hera_low", cal_smoothing.HERA_LOW_M, "published"),
+        ("cs_hera_mid", cal_smoothing.HERA_MID_M, "published"),
+        ("cs_hera_high", cal_smoothing.HERA_HIGH_M, "published"),
+        ("cs_dec009_low", cal_smoothing.DEC009_LOW_M, "planning estimate"),
+        ("cs_dec009_high", cal_smoothing.DEC009_HIGH_M, "planning estimate"),
+    ):
+        assert qty[quantity_id]["value"] == foreground_wedge._num(value)
+        assert qty[quantity_id]["result_class"] == result_class
+        assert qty[quantity_id]["source_module"] == "sim.cal_smoothing"
+    assert qty["cs_window_bh"]["value"] == cal_smoothing.WINDOW_BH
+    assert qty["cs_window_mixed"]["value"] == cal_smoothing.WINDOW_MIXED
+    for item, quantity_id in (("dex_horizontal", "cs_dex_horizontal"), ("dex_planarity", "cs_dex_planarity")):
+        source = _one(placement, record="anchor", item=item, quantity="accuracy_m")
+        row = qty[quantity_id]
+        assert row["value"] == foreground_wedge._num(float(source["value"]))
+        assert row["result_class"] == "published"
+        assert row["source_module"] == "sim.placement_tolerance"
+    labels = {
+        foreground_wedge.BUDGET_H1: "horizon SNR = 1",
+        foreground_wedge.BUDGET_H5: "horizon SNR = 5",
+        foreground_wedge.BUDGET_B1: "buffer SNR = 1",
+        foreground_wedge.BUDGET_B5: "buffer SNR = 5",
+    }
+    unsmoothed: list[tuple[float, float, str, str, str, str]] = []
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        for budget, token in chromatic:
+            case = f"f={mhz};method={cal_smoothing.METHOD_NONE};budget={budget}"
+            source = _one(calibration, record="headline", item=cal_smoothing.METHOD_NONE, case=case, quantity="sigma_m")
+            half = _one(calibration, record="headline", item=cal_smoothing.METHOD_NONE, case=case, quantity="half_width")
+            window = _one(calibration, record="headline", item=cal_smoothing.METHOD_NONE, case=case, quantity="window")
+            row = qty[f"cs_head_{token}_{_freq_token(frequency)}"]
+            assert row["value"] == source["value"]
+            assert "headline" in row["item"]
+            assert half["value"] in row["item"]
+            assert window["value"] in row["item"]
+            assert row["source_module"] == "sim.cal_smoothing"
+            unsmoothed.append((float(source["value"]), frequency, budget, cal_smoothing.METHOD_NONE, "unsmoothed conservative", source["value"]))
+            if budget == foreground_wedge.BUDGET_H1:
+                ratio = _one(
+                    calibration,
+                    record="headline",
+                    item=cal_smoothing.METHOD_NONE,
+                    case=case,
+                    quantity="ratio_to_pr24",
+                )
+                ratio_row = qty[f"cs_ratio_h1_{_freq_token(frequency)}"]
+                assert ratio_row["value"] == ratio["value"]
+                assert ratio_row["quantity"] == "ratio to PR #24 nominal"
+    costs_kinds = (
+        ("best_realistic", foreground_wedge.BUDGET_H1, "real"),
+        ("best_horizon_snr5", foreground_wedge.BUDGET_H5, "h5"),
+        ("best_buffer_snr1", foreground_wedge.BUDGET_B1, "b1"),
+        ("best_buffer_snr5", foreground_wedge.BUDGET_B5, "b5"),
+    )
+    costs: list[tuple[float, float, str, str, str, str]] = []
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        for kind, budget, token in costs_kinds:
+            source = _one(
+                calibration,
+                record="achieve",
+                item=kind,
+                quantity="sigma_m",
+                case_prefix=f"f={mhz};kind={kind};",
+            )
+            method = _case_parts(source["case"])["method"]
+            row = qty[f"cs_ach_{token}_{_freq_token(frequency)}"]
+            assert row["value"] == source["value"]
+            assert method in row["item"]
+            assert row["source_module"] == "sim.cal_smoothing"
+            assert row["source_decision"] == "DEC-009"
+            costs.append((float(source["value"]), frequency, budget, method, "cost-limited", source["value"]))
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        for budget, token in chromatic:
+            for half in cal_smoothing.SHELL_HALVES:
+                for window in cal_smoothing.SENSITIVITY_WINDOWS:
+                    case = (
+                        f"f={mhz};method={cal_smoothing.METHOD_NONE};budget={budget};"
+                        f"half={foreground_wedge._num(half)};window={window}"
+                    )
+                    source = _one(
+                        calibration,
+                        record="grid_budget",
+                        item=cal_smoothing.METHOD_NONE,
+                        case=case,
+                        quantity="sigma_m",
+                    )
+                    row = qty[f"cs_grid_{token}_{_freq_token(frequency)}_{_half_token(half)}_{_window_token(window)}"]
+                    assert row["value"] == source["value"]
+                    nominal = half == cal_smoothing.SHELL_HALF and window == cal_smoothing.WINDOW_BH
+                    if nominal:
+                        assert "PR #24 nominal shell" in row["item"]
+                        assert "not the headline" in row["item"]
+                    else:
+                        assert "sensitivity grid point" in row["item"]
+                        assert "not the headline" not in row["item"]
+    snr1 = [item for item in costs if item[2] in (foreground_wedge.BUDGET_H1, foreground_wedge.BUDGET_B1)]
+    ratios = []
+    for frequency in _clocks():
+        mhz = _mhz(frequency)
+        case = f"f={mhz};method={cal_smoothing.METHOD_NONE};budget={foreground_wedge.BUDGET_H1}"
+        source = _one(calibration, record="headline", item=cal_smoothing.METHOD_NONE, case=case, quantity="ratio_to_pr24")
+        ratios.append((float(source["value"]), frequency, source["value"], mhz))
+
+    def endpoint(items: list[tuple[float, float, str, str, str, str]], choose_max: bool) -> tuple[float, float, str, str, str, str]:
+        return (max if choose_max else min)(items, key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
+
+    spans = {
+        "cs_span_cost_min": endpoint(costs, False),
+        "cs_span_cost_max": endpoint(costs, True),
+        "cs_span_snr1_min": endpoint(snr1, False),
+        "cs_span_snr1_max": endpoint(snr1, True),
+        "cs_span_raw_min": endpoint(unsmoothed, False),
+        "cs_span_raw_max": endpoint(unsmoothed, True),
+        "cs_span_all_min": endpoint(costs + unsmoothed, False),
+        "cs_span_all_max": endpoint(costs + unsmoothed, True),
+    }
+    for quantity_id, item in spans.items():
+        row = qty[quantity_id]
+        assert row["value"] == item[5]
+        assert f"{_mhz(item[1])} MHz" in row["item"]
+        assert item[3] in row["item"]
+        assert item[4] in row["item"]
+        assert labels[item[2]] in row["item"]
+    ratio_lo = min(ratios, key=lambda item: (item[0], item[1]))
+    ratio_hi = max(ratios, key=lambda item: (item[0], item[1]))
+    assert qty["cs_span_h1_ratio_min"]["value"] == ratio_lo[2]
+    assert qty["cs_span_h1_ratio_max"]["value"] == ratio_hi[2]
+    assert f"{ratio_lo[3]} MHz" in qty["cs_span_h1_ratio_min"]["item"]
+    assert f"{ratio_hi[3]} MHz" in qty["cs_span_h1_ratio_max"]["item"]
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    source = MODULE.read_text(encoding="utf-8")
+    for name in ("placement_tolerance", "foreground_wedge", "cal_smoothing"):
+        assert source.count(f"{name}.evaluate_study") == 1
+        assert f"{name}_v1" not in source
+    assert "intercluster_scaling_v1" not in source
+    assert "The nominal smoothed 17 MHz allowance is not the headline." in ledger
+    assert "depended strongly on the shell edge and window" in ledger
+    for banned in ("0.003268", "3.268e-3", "1e-7 to 1.7e-5"):
+        assert banned not in ledger
+
+
+def test_rollup_checks_pass_and_name_distinct_sources() -> None:
+    qty = _quantities()
+    checks = {row["quantity_id"]: row for row in _checks()}
+    names = {
+        "spacing_placement_vs_pathfinder",
+        "spacing_placement_vs_beamformer",
+        "shell_half_cal_vs_wedge",
+        "n_chan_cal_vs_wedge",
+        "scale_lo_cal_vs_wedge",
+        "scale_hi_cal_vs_wedge",
+        "budget_h1_name_cal_vs_wedge",
+        "budget_h5_name_cal_vs_wedge",
+        "budget_b1_name_cal_vs_wedge",
+        "budget_b5_name_cal_vs_wedge",
+        "k_per_mpc_wedge_vs_pathfinder",
+        "d2s_wedge_vs_pathfinder",
+        "n_real_placement_vs_beamformer",
+        "n_real_wedge_vs_beamformer",
+        "n_real_cal_vs_wedge",
+        "clock_frequencies_emissions_vs_beamformer",
+        "hera_low_cal_vs_wedge",
+        "hera_mid_cal_vs_wedge",
+        "hera_high_cal_vs_wedge",
+        "dec009_low_cal_vs_wedge",
+        "dec009_high_cal_vs_wedge",
+        "pt_spacing_limit_vs_pathfinder",
+        "pt_frequencies_vs_clock",
+        "wdg_replace_vs_placement",
+        "wdg_dex_horizontal_vs_placement",
+        "wdg_dex_planarity_vs_placement",
+        "wdg_signal_vs_placement",
+        "wdg_sensitivity_vs_placement",
+        "wdg_none_visibility_vs_intercluster",
+        "wdg_none_compact_vs_intercluster",
+        "wdg_none_incoherent_vs_intercluster",
+        "wdg_p32_ratio_vs_pathfinder",
+        "wdg_core_baselines_vs_beamformer",
+        "wdg_groups_vs_beamformer",
+        "wdg_frequencies_vs_clock",
+        "wdg_compact_horizon_exceeds_intercluster",
+        "cs_replace_vs_placement",
+        "cs_dex_horizontal_vs_placement",
+        "cs_sensitivity_50_vs_placement",
+        "cs_n_core_vs_beamformer",
+        "cs_nominal_unsmoothed_vs_wedge",
+        "cs_shell_identity_vs_nominal",
+        "cs_headline_is_grid_minimum",
+        "cs_achieve_matches_headline",
+        "cs_allowance_below_reference",
+    }
+    for sigma in (0.05, 0.20, 1.0):
+        names.add(f"pt_phase_rms_{format_fixed(sigma, 2).replace('.', 'p')}_vs_beamformer")
+    for frequency in _clocks():
+        names.add(f"cs_h1_nominal_{_freq_token(frequency)}_vs_wedge")
+    assert names <= set(checks)
+    n_freq = len(_clocks())
+    n_budget = 4
+    n_methods = 1 + len(cal_smoothing.DELAY_FACTORS) + len(cal_smoothing.POLY_ORDERS) + 1
+    n_horizon = len((PLACEHOLDER, FULLWAVE, ANALYTIC_E1)) * len(intercluster_scaling.INTEGRATION_H) * len(intercluster_scaling.THRESHOLDS)
+    assert checks["cs_nominal_unsmoothed_vs_wedge"]["value"] == str(n_freq * n_budget)
+    assert checks["cs_shell_identity_vs_nominal"]["value"] == str(n_freq * n_budget)
+    assert checks["cs_headline_is_grid_minimum"]["value"] == str(n_methods * n_freq * n_budget)
+    assert checks["cs_achieve_matches_headline"]["value"] == str(n_freq * n_budget)
+    assert checks["wdg_compact_horizon_exceeds_intercluster"]["value"] == str(n_horizon)
+    below = checks["cs_allowance_below_reference"]
+    assert float(below["value"]) < float(below["source_module"])
+    for sigma in (0.05, 0.20, 1.0):
+        token = format_fixed(sigma, 2).replace(".", "p")
+        assert checks[f"pt_phase_rms_{token}_vs_beamformer"]["value"] == qty[f"bf_phase_rms_{token}_deg"]["value"]
+    for name in names:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+        if name != "cs_allowance_below_reference":
+            assert row["value"] == row["source_module"]
+
+
+def test_shell_half_mismatch_aborts_without_writes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(cal_smoothing, "SHELL_HALF", 0.04)
+    out = tmp_path / "blocked"
+    out.mkdir()
+    sentinel = out / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    clear_cache()
+    try:
+        code = main(["--output-dir", str(out)])
+    finally:
+        clear_cache()
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "shell_half_cal_vs_wedge" in captured.err
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+    assert list(out.iterdir()) == [sentinel]
+
+
+_LEAD_RISK = "Chromatic leakage from an unknown core position is the lead program risk."
+_STALE_UNMODELED = (
+    "Foreground wedge and horizon-limit loss, mutual coupling, topography, "
+    "and inter-cluster backhaul mass remain unmodeled."
+)
+
+
+def test_program_records_calibration_as_the_lead_risk() -> None:
+    document = DOC.read_text(encoding="utf-8")
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    assert ledger in document
+    executive = document.split("## 2.")[0]
+    risk = document.split("## 6.")[1].split("## 7.")[0]
+    roadmap = document.split("## 7.")[1].split("## 8.")[0]
+    assert _LEAD_RISK in executive
+    assert risk.index(_LEAD_RISK) < risk.index("Power-spectrum detection")
+    assert _STALE_UNMODELED not in document
+    assert "Inter-cluster calibration remains unmodeled." in document
+    assert "mutual coupling" in document.lower()
+    assert "topography" in document.lower()
+    assert "backhaul" in document.lower()
+    in_solve = (
+        "An in-solve position-calibration study is in progress as the mitigation under evaluation, "
+        "and no result from that study is claimed."
+    )
+    consequence = (
+        "calibration must determine the actual antenna positions, "
+        "or a stronger calibration constraint is required"
+    )
+    assert in_solve in executive
+    assert in_solve in risk
+    assert consequence in executive
+    assert consequence in risk
+    assert "six-point" not in executive
+    assert "six-point" not in risk
+    assert "The nominal smoothed 17 MHz allowance is not the headline." in document
+    assert "depended strongly on the shell edge and window" in document
+    assert "A measured core position that replaces the calculated allowance would reopen DEC-009." not in document
+    assert "A reported result from the in-solve position-calibration study reopens DEC-009." in risk
+    for banned in ("0.003268", "3.268e-3", "1e-7 to 1.7e-5"):
+        assert banned not in document
+        assert banned not in ledger
+    qty = _quantities()
+    for quantity_id in (
+        "cs_span_snr1_min",
+        "cs_span_snr1_max",
+        "cs_span_cost_min",
+        "cs_span_raw_min",
+        "cs_hera_low",
+    ):
+        assert qty[quantity_id]["value"] in executive
+    for quantity_id in ("cs_span_h1_ratio_min", "cs_span_h1_ratio_max", "cs_span_raw_max"):
+        assert qty[quantity_id]["value"] not in executive
+    below_floor = float(qty["cs_span_cost_min"]["value"]) < 1.0e-7 or float(qty["cs_span_raw_min"]["value"]) < 1.0e-7
+    assert ("below 1e-7 m" in executive) is below_floor
+    assert "rectangular" in qty["cs_window_mixed"]["item"]
+    calibration = ledger.split("## Calibration smoothing\n\n", 1)[1]
+    introduction, _table = calibration.split("\n\n", 1)
+    assert _LEAD_RISK not in introduction
+    assert "The nominal smoothed 17 MHz allowance is not the headline." in introduction
+    assert "depended strongly on the shell edge and window" in introduction
+    assert "shown to two decimal places" in introduction
+    for quantity_id in ("cs_span_h1_ratio_min", "cs_span_h1_ratio_max"):
+        value = qty[quantity_id]["value"]
+        frequency = qty[quantity_id]["item"].rsplit(" at ", 1)[1]
+        assert f"{format_fixed(float(value), 2)}x" in introduction
+        assert value not in introduction
+        assert frequency in introduction
+        assert value in _table
+    for quantity_id in ("cs_span_snr1_min", "cs_span_cost_min", "cs_span_raw_min"):
+        assert qty[quantity_id]["value"] not in introduction
+    assert "SNR = 1 (planning estimate)" in roadmap
+    assert "SNR = 5 (planning estimate)" in roadmap
+    assert "1000 h (planning estimate, published)" in roadmap
+    assert "At 1000 h and SNR = 1 the compact-core" not in roadmap
+    assert "at 1000 h and SNR = 1," not in roadmap
+    horizon = qty[f"wdg_hz_{PLACEHOLDER}_1000_snr_1_nc"]["value"]
+    assert horizon in roadmap
+    assert "Issues #4, #6, #8, #10, #11, and #13: open." in document
+    assert "The DEC-005 30 m^2 placeholder is unchanged" in document
+    assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
+    assert "not found / not yet costed" in document
+    assert "Dark Ages power-spectrum detection is out of scope" in document
