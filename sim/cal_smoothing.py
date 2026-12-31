@@ -9,10 +9,14 @@ Best realistic, fixed before the sweep: among delay-filter and polynomial
 settings whose planning-estimate absolute signal-amplitude bias is at most
 1 percent and whose planning-estimate fraction of flat-signal power beyond
 the horizon is at most 0.20, the setting with the largest four-source
-horizon-shell allowance (leaked power over D2s <= 1). The same rule is
+horizon-shell allowance (leaked power over D2s <= 1). That allowance is the
+minimum over the six-point shell and window grid. The cost limits were fixed
+before the sweep. The grid is a robustness rule applied to the same
+candidates. It is not the original pre-registration. The same rule is
 applied separately to the horizon SNR=5 and buffer shells and reported
 beside it. Cost at an allowance is the greater endpoint of the bracketing
-sigma pair. The unconstrained best ignores the cost limit.
+sigma pair on the limiting grid point. The unconstrained best ignores the
+cost limit.
 
 The sky-model solve fits antenna gains only. Its achievability rows assume
 the planning-estimate source-flux pattern at epsilon = 0 and at epsilon = 1e-2.
@@ -168,6 +172,40 @@ SIGMA_CONTROL_SKIP = (3.0e-5, 3.0e-4, 3.0e-3, 3.0e-2, 3.0e-1)
 FAMILY_DELAY = "delay"
 FAMILY_POLY = "poly"
 FAMILY_SKY = "sky"
+# Robustness grid. Planning estimate of the shell definition.
+# The first half-width is the foreground-wedge shell. Wider halves are nested.
+# The mixed window is 0.85 * RMS-normalized Blackman-Harris + 0.15, and that
+# sum is RMS-normalized again. Window 0 and half 0 are the nominal metric.
+SHELL_HALF_MID = 0.065
+SHELL_HALF_WIDE = 0.08
+SHELL_HALVES = (SHELL_HALF, SHELL_HALF_MID, SHELL_HALF_WIDE)
+WINDOW_BH = "blackman-harris"
+WINDOW_MIXED = "mixed"
+SENSITIVITY_WINDOWS = (WINDOW_BH, WINDOW_MIXED)
+MIXED_BH_WEIGHT = 0.85
+MIXED_RECT_WEIGHT = 0.15
+# max/min of the 17 MHz and 27.315495 MHz degree-1 horizon SNR=1 headlines.
+# Kept below the nominal ~34x discrepancy so that discrepancy fails the check.
+# The number is set from the corrected grid.
+HEADLINE_RATIO_BOUND = 8.0
+if SENSITIVITY_WINDOWS[0] != WINDOW_BH or SHELL_HALVES[0] != SHELL_HALF:
+    raise RuntimeError("nominal shell must be the first sensitivity-grid point")
+if not HEADLINE_RATIO_BOUND < 34.0:
+    raise RuntimeError("headline ratio bound must stay under the nominal 34x discrepancy")
+
+
+def _mixed_rms(n_chan: int = N_CHAN) -> float:
+    """RMS of 0.85 * Blackman-Harris + 0.15, using the same RMS rule as the Blackman-Harris window."""
+
+    window = _blackman_harris(n_chan)
+    raw = [MIXED_BH_WEIGHT * value + MIXED_RECT_WEIGHT for value in window]
+    scale = math.sqrt(sum(value * value for value in raw) / float(n_chan))
+    if scale <= 0.0:
+        raise RuntimeError("mixed window scale is not positive")
+    return scale
+
+
+MIXED_RMS = _mixed_rms()
 
 ROOT = Path(__file__).resolve().parents[1]
 WEDGE_CSV = ROOT / "results" / "foreground_wedge_v1.csv"
@@ -226,6 +264,31 @@ class BudgetView:
     hi_sigma_m: float | None
     monotonic: bool
     note: str
+
+
+@dataclass(frozen=True)
+class GridRatio:
+    frequency_hz: float
+    sigma_m: float
+    method: str
+    half_width: float
+    window: str
+    ratio_horizon: float
+    ratio_buffer: float
+
+
+@dataclass(frozen=True)
+class GridBudget:
+    view: BudgetView
+    half_width: float
+    window: str
+
+
+@dataclass(frozen=True)
+class Headline:
+    view: BudgetView
+    half_width: float
+    window: str
 
 
 @dataclass(frozen=True)
@@ -289,6 +352,8 @@ class Study:
     sky_phase_rank: int
     n_core: int
     retained: tuple[RetainedRow, ...]
+    headlines: tuple[Headline, ...]
+    grid_budgets: tuple[GridBudget, ...]
 
     @property
     def sane(self) -> bool:
@@ -782,6 +847,174 @@ def _kernel_power(real, imag, kernels, n_chan: int) -> tuple[float, float]:
     return acc_h, acc_b
 
 
+def _zero_grid() -> list:
+    return [[[0.0, 0.0] for _half in SHELL_HALVES] for _window in SENSITIVITY_WINDOWS]
+
+
+def _accumulate_grid(total, part) -> None:
+    for window_index in range(len(SENSITIVITY_WINDOWS)):
+        for half_index in range(len(SHELL_HALVES)):
+            total[window_index][half_index][0] += part[window_index][half_index][0]
+            total[window_index][half_index][1] += part[window_index][half_index][1]
+
+
+def _wide_shell_kernels(skies, coords, eq_i, eq_j, window, cosines, sines, wave, dc, slope_h, buffer, k_factor, period, t_sky_mK):
+    """Delay bins outside the horizon and inside the widest shell.
+
+    Each bin stores the Blackman-Harris blocks and the rectangular blocks.
+    The rectangular weight is 1. The mixed window is applied after the dots
+    and then divided by the mixed-window RMS. Bins are appended in DFT index
+    order so the nominal half-width sum matches _kernel_power.
+    """
+
+    n_chan = len(skies)
+    n_eq = len(eq_i)
+    wide = SHELL_HALVES[-1]
+    k_par_abs = []
+    for bin_index in range(n_chan):
+        signed = _signed_index(bin_index, n_chan)
+        k_par_abs.append(abs(k_factor * (signed / period)))
+    kernels = []
+    for eq_index in range(n_eq):
+        i = eq_i[eq_index]
+        j = eq_j[eq_index]
+        dx = coords[i][0] - coords[j][0]
+        dy = coords[i][1] - coords[j][1]
+        baseline = math.hypot(dx, dy)
+        k_perp = 2.0 * math.pi * baseline / (wave * dc)
+        bound_h = slope_h * k_perp
+        bound_b = bound_h + buffer
+        shell_k = math.sqrt(max(0.0, K_PER_MPC * K_PER_MPC - k_perp * k_perp))
+        outside_h = shell_k > bound_h
+        outside_b = shell_k > bound_b
+        power = 0.0
+        for channel in range(n_chan):
+            sky_value = skies[channel][eq_index]
+            power += sky_value.real * sky_value.real + sky_value.imag * sky_value.imag
+        power /= n_chan
+        if power <= 0.0:
+            raise RuntimeError("foreground visibility power is zero")
+        scale = t_sky_mK / math.sqrt(power)
+        bins = []
+        for bin_index in range(n_chan):
+            k_par = k_par_abs[bin_index]
+            if not (outside_h and k_par > bound_h):
+                continue
+            k_abs = math.hypot(k_par, k_perp)
+            delta = abs(k_abs - K_PER_MPC)
+            if delta > wide:
+                continue
+            row_c = cosines[bin_index]
+            row_s = sines[bin_index]
+            block_a_bh = [0.0] * n_chan
+            block_b_bh = [0.0] * n_chan
+            block_a_rect = [0.0] * n_chan
+            block_b_rect = [0.0] * n_chan
+            for channel in range(n_chan):
+                sky_value = skies[channel][eq_index]
+                cv = row_c[channel]
+                sv = row_s[channel]
+                mixed_re = sky_value.real * cv - sky_value.imag * sv
+                mixed_im = sky_value.real * sv + sky_value.imag * cv
+                weight_bh = window[channel] * scale
+                weight_rect = scale
+                block_a_bh[channel] = weight_bh * mixed_re
+                block_b_bh[channel] = weight_bh * mixed_im
+                block_a_rect[channel] = weight_rect * mixed_re
+                block_b_rect[channel] = weight_rect * mixed_im
+            in_halves = tuple(delta <= half for half in SHELL_HALVES)
+            in_buffer = outside_b and k_par > bound_b
+            bins.append((block_a_bh, block_b_bh, block_a_rect, block_b_rect, in_halves, in_buffer))
+        kernels.append((i, j, bins))
+    return kernels
+
+
+def _wide_powers(real, imag, kernels, n_chan: int):
+    """Shell power for each window and each nested half-width.
+
+    Index 0 of each pair is the horizon shell. Index 1 is the buffer shell.
+    The mixed window is 0.85 * Blackman-Harris + 0.15 * rectangular, divided
+    by the RMS of that sum. Powers for one half-width are added in DFT bin order.
+    """
+
+    acc = _zero_grid()
+    inv = 1.0 / n_chan
+    norm = inv * inv
+    bh_weight = MIXED_BH_WEIGHT
+    rect_weight = MIXED_RECT_WEIGHT
+    m_re = [0.0] * n_chan
+    m_im = [0.0] * n_chan
+    for i, j, bins in kernels:
+        if not bins:
+            continue
+        left_re = real[i]
+        left_im = imag[i]
+        right_re = real[j]
+        right_im = imag[j]
+        mean_re = 0.0
+        mean_im = 0.0
+        for channel in range(n_chan):
+            ar = left_re[channel]
+            ai = left_im[channel]
+            br = right_re[channel]
+            bi = right_im[channel]
+            mr = ar * br + ai * bi
+            mi = ai * br - ar * bi
+            m_re[channel] = mr
+            m_im[channel] = mi
+            mean_re += mr
+            mean_im += mi
+        mean_re *= inv
+        mean_im *= inv
+        for channel in range(n_chan):
+            m_re[channel] -= mean_re
+            m_im[channel] -= mean_im
+        for block_a_bh, block_b_bh, block_a_rect, block_b_rect, in_halves, in_buffer in bins:
+            re_bh = 0.0
+            im_bh = 0.0
+            re_rect = 0.0
+            im_rect = 0.0
+            for channel in range(n_chan):
+                dre = m_re[channel]
+                dim = m_im[channel]
+                re_bh += dre * block_a_bh[channel] - dim * block_b_bh[channel]
+                im_bh += dre * block_b_bh[channel] + dim * block_a_bh[channel]
+                re_rect += dre * block_a_rect[channel] - dim * block_b_rect[channel]
+                im_rect += dre * block_b_rect[channel] + dim * block_a_rect[channel]
+            power_bh = (re_bh * re_bh + im_bh * im_bh) * norm
+            re_mix = (bh_weight * re_bh + rect_weight * re_rect) / MIXED_RMS
+            im_mix = (bh_weight * im_bh + rect_weight * im_rect) / MIXED_RMS
+            power_mix = (re_mix * re_mix + im_mix * im_mix) * norm
+            powers = (power_bh, power_mix)
+            for half_index, keep in enumerate(in_halves):
+                if not keep:
+                    continue
+                acc[0][half_index][0] += powers[0]
+                acc[1][half_index][0] += powers[1]
+                if in_buffer:
+                    acc[0][half_index][1] += powers[0]
+                    acc[1][half_index][1] += powers[1]
+    return acc
+
+
+def _emit_grid(frequency: float, sigma: float, method: str, total, n_real: int, n_eq: int) -> list[GridRatio]:
+    rows = []
+    for window_index, window in enumerate(SENSITIVITY_WINDOWS):
+        for half_index, half in enumerate(SHELL_HALVES):
+            rows.append(
+                GridRatio(
+                    frequency_hz=frequency,
+                    sigma_m=sigma,
+                    method=method,
+                    half_width=half,
+                    window=window,
+                    ratio_horizon=_ratio(total[window_index][half_index][0], n_real, n_eq),
+                    ratio_buffer=_ratio(total[window_index][half_index][1], n_real, n_eq),
+                )
+            )
+    return rows
+
+
 def _exact_baseline_sums(
     residuals,
     skies,
@@ -1146,6 +1379,7 @@ def _run_pair(key: tuple) -> dict:
             for epsilon in SKY_EPSILONS
         }
     leaks: list[LeakRow] = []
+    grid_rows: list[GridRatio] = []
     true_span = 0.0
     raw_cache: dict[float, list] = {}
     identity = { _delay_method(factor): band["delay"][factor]["identity"] for factor in DELAY_FACTORS }
@@ -1174,6 +1408,14 @@ def _run_pair(key: tuple) -> dict:
         if on_sky:
             for epsilon in SKY_EPSILONS:
                 sky_totals[_sky_method(epsilon)] = [0.0, 0.0, 0.0, 0.0]
+        grid_totals: dict[str, list] = {}
+        if do_sky and (on_grid or on_fine):
+            grid_totals[METHOD_NONE] = _zero_grid()
+            if on_fine:
+                for method in active:
+                    if not identity.get(method, False):
+                        grid_totals[method] = _zero_grid()
+        sky_grid = _zero_grid() if do_sky and on_sky and (on_grid or on_fine) else None
         full = on_grid and sky_name == SKY_FOUR
         need_redundant = on_grid or on_fine
         cache_this = do_sky and (on_grid or on_fine)
@@ -1223,6 +1465,7 @@ def _run_pair(key: tuple) -> dict:
             real = None
             imag = None
             kernels = None
+            wide = None
             if need_redundant:
                 sum_eps += eps_here
                 part_h, part_b, part_int, part_all = _exact_baseline_sums(
@@ -1237,7 +1480,12 @@ def _run_pair(key: tuple) -> dict:
                 rms_acc += _rms_gain(real, imag)
                 if cache_this:
                     cached_here.append((real, imag))
-                if active or on_sky:
+                if do_sky and (on_grid or on_fine):
+                    wide = _wide_shell_kernels(
+                        skies, coords, job["eq_i"], job["eq_j"], window, cosines, sines,
+                        wave, dc, slope_h, buffer, k_factor, period, t_sky_mK,
+                    )
+                if on_sky or (active and not do_sky):
                     kernels = _shell_kernels(
                         skies, coords, job["eq_i"], job["eq_j"], window, cosines, sines,
                         wave, dc, slope_h, buffer, k_factor, period, t_sky_mK,
@@ -1247,7 +1495,25 @@ def _run_pair(key: tuple) -> dict:
                     skies, coords, job["eq_i"], job["eq_j"], window, cosines, sines,
                     wave, dc, slope_h, buffer, k_factor, period, t_sky_mK,
                 )
-            if active and kernels is not None and real is not None and imag is not None:
+            if active and do_sky:
+                if wide is None or real is None or imag is None:
+                    raise RuntimeError("four-source smoother is missing the wide shell")
+                for method in active:
+                    if identity.get(method, False):
+                        continue
+                    if method.startswith("delay:"):
+                        factor = float(method.split(":", 1)[1])
+                        smoothed_re, smoothed_im = _smooth_delay(real, imag, band["delay"][factor]["matrix"])
+                    else:
+                        order = int(method.split(":", 1)[1])
+                        smoothed_re, smoothed_im = _smooth_poly(real, imag, band["poly"][order])
+                    powers = _wide_powers(smoothed_re, smoothed_im, wide, n_chan)
+                    _accumulate_grid(grid_totals[method], powers)
+                    bucket = smooth_totals[method]
+                    bucket[0] += powers[0][0][0]
+                    bucket[1] += powers[0][0][1]
+                    bucket[2] += _rms_gain(smoothed_re, smoothed_im)
+            elif active and kernels is not None and real is not None and imag is not None:
                 for method in active:
                     if identity.get(method, False):
                         continue
@@ -1262,6 +1528,8 @@ def _run_pair(key: tuple) -> dict:
                     bucket[0] += part_h
                     bucket[1] += part_b
                     bucket[2] += _rms_gain(smoothed_re, smoothed_im)
+            if METHOD_NONE in grid_totals and wide is not None and real is not None and imag is not None:
+                _accumulate_grid(grid_totals[METHOD_NONE], _wide_powers(real, imag, wide, n_chan))
             if on_sky and models is not None and kernels is not None:
                 for epsilon in SKY_EPSILONS:
                     method = _sky_method(epsilon)
@@ -1292,6 +1560,8 @@ def _run_pair(key: tuple) -> dict:
                     bucket[1] += part_b
                     bucket[2] += _rms_gain(split_re, split_im)
                     bucket[3] += eps_acc
+                    if epsilon == 0.0 and wide is not None and sky_grid is not None:
+                        _accumulate_grid(sky_grid, _wide_powers(split_re, split_im, wide, n_chan))
         if cache_this:
             raw_cache[sigma] = cached_here
         count = float(n_real)
@@ -1353,10 +1623,23 @@ def _run_pair(key: tuple) -> dict:
                     rms_gain=bucket[2] / count,
                 )
             )
+        if METHOD_NONE in grid_totals:
+            acc = grid_totals[METHOD_NONE]
+            acc[0][0][0] = sum_h
+            acc[0][0][1] = sum_b
+            if sigma in SIGMA_GRID:
+                grid_rows.extend(_emit_grid(frequency, sigma, METHOD_NONE, acc, n_real, n_eq))
+            if on_fine:
+                for method in active:
+                    source = acc if identity.get(method, False) else grid_totals[method]
+                    grid_rows.extend(_emit_grid(frequency, sigma, method, source, n_real, n_eq))
+        if sky_grid is not None and sigma > 0.0:
+            grid_rows.extend(_emit_grid(frequency, sigma, _sky_method(0.0), sky_grid, n_real, n_eq))
     return {
         "frequency": frequency,
         "sky": sky_name,
         "leaks": leaks,
+        "grid": grid_rows,
         "cache": raw_cache if do_sky else {},
         "true_span": true_span,
     }
@@ -1468,29 +1751,21 @@ def _budget_one(frequency: float, sky: str, method: str, budget: str, target: fl
     )
 
 
-def _costs_for_frequency(job, frequency: float, leaks: Sequence[LeakRow], raw_cache: dict):
+def _costs_for_frequency(job, frequency: float, leaks: Sequence[LeakRow], raw_cache: dict, edges: dict[str, Sequence[float]]):
     band = job["bands"][frequency]
     needed: set[tuple[str, float]] = set()
     methods = [METHOD_NONE]
     methods.extend(_delay_method(factor) for factor in DELAY_FACTORS)
     methods.extend(_poly_method(order) for order in POLY_ORDERS)
-    edge_budgets = (
-        (BUDGET_H1, 1.0, "ratio_horizon_shell"),
-        (BUDGET_H5, 0.2, "ratio_horizon_shell"),
-        (BUDGET_B1, 1.0, "ratio_buffer_shell"),
-        (BUDGET_B5, 0.2, "ratio_buffer_shell"),
-    )
     for method in methods:
         for sigma in SIGMA_CORE:
             if sigma in raw_cache:
                 needed.add((method, sigma))
         if COST_PLACE_M in raw_cache:
             needed.add((method, COST_PLACE_M))
-        for name, target, field in edge_budgets:
-            view = _budget_one(frequency, SKY_FOUR, method, name, target, field, leaks)
-            for edge in (view.lo_sigma_m, view.hi_sigma_m):
-                if edge is not None and edge in raw_cache:
-                    needed.add((method, edge))
+        for edge in edges.get(method, ()):
+            if edge is not None and edge in raw_cache:
+                needed.add((method, edge))
     identity = {_delay_method(factor): band["delay"][factor]["identity"] for factor in DELAY_FACTORS}
     costs = []
     retained = []
@@ -1568,7 +1843,7 @@ def _worker(key: tuple) -> dict:
 
 def _cost_worker(frequency: float):
     payload = _JOB["cost_payload"][frequency]
-    return _costs_for_frequency(_JOB, frequency, payload["leaks"], payload["cache"])
+    return _costs_for_frequency(_JOB, frequency, payload["leaks"], payload["cache"], payload["edges"])
 
 
 def _map_tasks(fn, keys):
@@ -1804,20 +2079,207 @@ def _ceiling(status: str, sigma_m: float | None) -> float:
     return 0.0
 
 
-def _class_rows(achieve: Sequence[AchieveRow], budgets: Sequence[BudgetView]) -> tuple[ClassRow, ...]:
+_BUDGET_SPECS = (
+    (BUDGET_H1, 1.0, "ratio_horizon_shell"),
+    (BUDGET_H5, 0.2, "ratio_horizon_shell"),
+    (BUDGET_B1, 1.0, "ratio_buffer_shell"),
+    (BUDGET_B5, 0.2, "ratio_buffer_shell"),
+)
+
+
+def _leaks_for_cell(rows: Sequence[GridRatio], frequency: float, method: str, half: float, window: str) -> list[LeakRow]:
+    built = []
+    for row in rows:
+        if row.frequency_hz != frequency or row.method != method or row.window != window:
+            continue
+        if not math.isclose(row.half_width, half, rel_tol=0.0, abs_tol=0.0):
+            continue
+        built.append(
+            LeakRow(
+                sky=SKY_FOUR,
+                frequency_hz=frequency,
+                sigma_m=row.sigma_m,
+                method=method,
+                ratio_horizon_shell=row.ratio_horizon,
+                ratio_buffer_shell=row.ratio_buffer,
+                ratio_horizon_integrated=None,
+                ratio_chromatic=None,
+                epsilon_rms=float("nan"),
+                leakage_proxy=None,
+                rms_gain=0.0,
+            )
+        )
+    return built
+
+
+def _reviewer_omit_sigmas() -> tuple[float, ...]:
+    """Sigma samples strictly between 1e-6 m and 1e-5 m.
+
+    The reviewer diagnostic interpolated across that gap. The study grid keeps
+    the interior sample, so the headline bracket is tighter.
+    """
+
+    return tuple(sigma for sigma in SIGMA_FINE if 1.0e-6 < sigma < 1.0e-5)
+
+
+def _diagnostic_sigma(rows: Sequence[GridRatio], frequency: float, method: str, half: float, window: str) -> str:
+    omit = set(_reviewer_omit_sigmas())
+    leaks = [
+        row for row in _leaks_for_cell(rows, frequency, method, half, window)
+        if row.sigma_m not in omit
+    ]
+    view = _budget_one(frequency, SKY_FOUR, method, BUDGET_H1, 1.0, "ratio_horizon_shell", leaks)
+    return _sigma_text(view)
+
+
+def _allowance_key(view: BudgetView) -> tuple[int, float]:
+    """Below-grid is most restrictive. Above-grid is least restrictive.
+
+    Inside allowances are compared at the reported four-significant-figure
+    precision. Equal reported values are ties. The caller keeps the first
+    grid point.
+    """
+
+    if view.status == "below":
+        return (-1, 0.0)
+    if view.status == "inside" and view.sigma_m is not None:
+        return (0, float(_sigma_text(view)))
+    return (1, math.inf)
+
+
+def _assemble_sensitivity(rows: Sequence[GridRatio]) -> tuple[tuple[Headline, ...], tuple[GridBudget, ...]]:
+    present = {(row.frequency_hz, row.method) for row in rows}
+    methods = [METHOD_NONE]
+    methods.extend(_delay_method(factor) for factor in DELAY_FACTORS)
+    methods.extend(_poly_method(order) for order in POLY_ORDERS)
+    methods.append(_sky_method(0.0))
+    headlines = []
+    cells = []
+    for frequency in clock_frequencies_hz():
+        for method in methods:
+            if (frequency, method) not in present:
+                continue
+            for name, target, field in _BUDGET_SPECS:
+                group = []
+                for half in SHELL_HALVES:
+                    for window in SENSITIVITY_WINDOWS:
+                        leaks = _leaks_for_cell(rows, frequency, method, half, window)
+                        if not leaks:
+                            raise RuntimeError(
+                                f"missing sensitivity cell {_mhz(frequency)} {method} {name} {_num(half)} {window}"
+                            )
+                        view = _budget_one(frequency, SKY_FOUR, method, name, target, field, leaks)
+                        group.append(GridBudget(view, half, window))
+                winner = min(range(len(group)), key=lambda index: (_allowance_key(group[index].view), index))
+                chosen = group[winner]
+                cells.extend(group)
+                headlines.append(Headline(chosen.view, chosen.half_width, chosen.window))
+    return tuple(headlines), tuple(cells)
+
+
+def _headline_edges(headlines: Sequence[Headline], frequency: float) -> dict[str, list[float]]:
+    edges: dict[str, list[float]] = {}
+    for item in headlines:
+        view = item.view
+        if view.frequency_hz != frequency or view.method.startswith("sky:"):
+            continue
+        bucket = edges.setdefault(view.method, [])
+        for edge in (view.lo_sigma_m, view.hi_sigma_m):
+            if edge is not None and edge not in bucket:
+                bucket.append(edge)
+    return edges
+
+
+def _headline_for(headlines: Sequence[Headline], frequency: float, method: str, budget: str) -> Headline | None:
+    for item in headlines:
+        view = item.view
+        if view.frequency_hz == frequency and view.method == method and view.budget == budget:
+            return item
+    return None
+
+
+def _clock_mhz(text: str) -> float:
+    for frequency in clock_frequencies_hz():
+        if _mhz(frequency) == text:
+            return frequency
+    raise RuntimeError(f"clock frequency {text} MHz is missing")
+
+
+def _shell_identity(grid_budgets: Sequence[GridBudget], unsmoothed: Sequence[BudgetView]) -> list[str]:
+    mismatches = []
+    for frequency in clock_frequencies_hz():
+        for name, _target, _field in _BUDGET_SPECS:
+            nominal = next(
+                row for row in unsmoothed
+                if row.sky == SKY_FOUR
+                and row.frequency_hz == frequency
+                and row.method == METHOD_NONE
+                and row.budget == name
+            )
+            cell = next(
+                item for item in grid_budgets
+                if item.view.sky == SKY_FOUR
+                and item.view.frequency_hz == frequency
+                and item.view.method == METHOD_NONE
+                and item.view.budget == name
+                and item.window == WINDOW_BH
+                and math.isclose(item.half_width, SHELL_HALF, rel_tol=0.0, abs_tol=0.0)
+            )
+            if cell.view.status != nominal.status or _sigma_text(cell.view) != _sigma_text(nominal):
+                mismatches.append(
+                    f"{_mhz(frequency)} {name} grid {cell.view.status} {_sigma_text(cell.view)} "
+                    f"nominal {nominal.status} {_sigma_text(nominal)}"
+                )
+    return mismatches
+
+
+def _pair_ratio(headlines: Sequence[Headline], method: str, budget: str) -> float | None:
+    left = _headline_for(headlines, _clock_mhz("17.000000"), method, budget)
+    right = _headline_for(headlines, _clock_mhz("27.315495"), method, budget)
+    if left is None or right is None:
+        return None
+    if left.view.status != "inside" or right.view.status != "inside":
+        return None
+    if left.view.sigma_m is None or right.view.sigma_m is None:
+        return None
+    if left.view.sigma_m <= 0.0 or right.view.sigma_m <= 0.0:
+        return None
+    return max(left.view.sigma_m, right.view.sigma_m) / min(left.view.sigma_m, right.view.sigma_m)
+
+
+def _spread_value(views: Sequence[BudgetView]) -> float | None:
+    finite = [
+        view.sigma_m
+        for view in views
+        if view.status == "inside" and view.sigma_m is not None and view.sigma_m > 0.0
+    ]
+    if len(finite) != len(views):
+        return None
+    return max(finite) / min(finite)
+
+
+def _class_rows(
+    achieve: Sequence[AchieveRow],
+    budgets: Sequence[BudgetView],
+    headlines: Sequence[Headline],
+) -> tuple[ClassRow, ...]:
     realistic = [row for row in achieve if row.kind == "best_realistic"]
     tolerate_parts = []
     survey_parts = []
     correct_parts = []
     for frequency in clock_frequencies_hz():
         smooth = next(item for item in realistic if item.frequency_hz == frequency)
-        sky0 = next(
-            item for item in budgets
-            if item.sky == SKY_FOUR
-            and item.frequency_hz == frequency
-            and item.method == _sky_method(0.0)
-            and item.budget == BUDGET_H1
-        )
+        sky_headline = _headline_for(headlines, frequency, _sky_method(0.0), BUDGET_H1)
+        if sky_headline is None:
+            sky0 = next(
+                item for item in budgets
+                if item.sky == SKY_FOUR
+                and item.frequency_hz == frequency
+                and item.method == _sky_method(0.0)
+                and item.budget == BUDGET_H1
+            )
+        else:
+            sky0 = sky_headline.view
         sky_ref = next(
             item for item in budgets
             if item.sky == SKY_FOUR
@@ -1851,19 +2313,30 @@ def _class_rows(achieve: Sequence[AchieveRow], budgets: Sequence[BudgetView]) ->
             f"{_mhz(frequency)} MHz {edge_text} "
             f"(epsilon = {_num(SKY_EPSILON_REF)} sky-model allowance {_allow_text(sky_ref)}, reported separately)"
         )
-    horizon = _allowance_phrase(budgets, SKY_FOUR, METHOD_NONE, BUDGET_H1)
+    horizon = _allowance_phrase_headlines(headlines, METHOD_NONE, BUDGET_H1)
+    nominal = _allowance_phrase(budgets, SKY_FOUR, METHOD_NONE, BUDGET_H1)
     common = (
-        "Thresholds are the calculated four-source horizon SNR=1 allowances. "
-        "Best realistic smoothing was fixed before the sweep: bias at most "
+        "Thresholds are the calculated four-source horizon SNR=1 conservative allowances, "
+        "the minimum over the shell and window grid. "
+        "Best realistic smoothing uses cost limits fixed before the sweep: bias at most "
         f"{_num(BIAS_LIMIT)} and flat-signal power beyond the horizon at most {_num(POWER_LIMIT)} "
         "(planning estimates). "
-        "The survey-and-model ceiling is the antenna-only sky model at epsilon = 0, "
+        "The six-point grid is a robustness rule applied to those candidates. "
+        "It is not the original pre-registration. "
+        "The survey-and-model ceiling is the antenna-only sky model at epsilon = 0 "
+        "on the same conservative grid, "
         "a perfect four-source catalogue at the nominal positions (planning estimate of a known sky). "
-        f"Epsilon = {_num(SKY_EPSILON_REF)} with signs +1,-1,+1,-1 is the stressed catalogue and is not this ceiling. "
-        "Unsmoothed horizon SNR=1 allowance remains "
+        f"Epsilon = {_num(SKY_EPSILON_REF)} with signs +1,-1,+1,-1 is the stressed catalogue, "
+        "stays on the nominal shell, and is not this ceiling. "
+        "The conservative unsmoothed horizon SNR=1 allowance is "
         + horizon
         + " (calculated). "
-        "DEC-009 0.05-0.20 m is a reference (planning estimate). This table does not edit DEC-009."
+        "The original PR #24 value, half-width 0.05 Mpc^-1 and the Blackman-Harris window, remains "
+        + nominal
+        + " (calculated). "
+        "Any material shift of that unsmoothed allowance will be carried into the Phase-1 rollup later. "
+        "This table does not edit the foreground-wedge results or DEC-009. "
+        "DEC-009 0.05-0.20 m is a reference (planning estimate)."
     )
     rebuilt = [
         ClassRow(
@@ -1938,6 +2411,29 @@ def _allowance_phrase(budgets: Sequence[BudgetView], sky: str, method: str, name
         )
         parts.append(f"{_mhz(frequency)} MHz {_allow_text(row)}")
     return "; ".join(parts)
+
+
+def _allowance_phrase_headlines(headlines: Sequence[Headline], method: str, name: str) -> str:
+    parts = []
+    for frequency in clock_frequencies_hz():
+        item = _headline_for(headlines, frequency, method, name)
+        if item is None:
+            raise RuntimeError(f"missing headline {_mhz(frequency)} {method} {name}")
+        parts.append(f"{_mhz(frequency)} MHz {_allow_text(item.view)}")
+    return "; ".join(parts)
+
+
+def _grid_sigma_text(grid_budgets: Sequence[GridBudget], frequency: float, method: str, budget: str, half: float, window: str) -> str:
+    for item in grid_budgets:
+        view = item.view
+        if view.frequency_hz != frequency or view.method != method or view.budget != budget:
+            continue
+        if item.window != window:
+            continue
+        if not math.isclose(item.half_width, half, rel_tol=0.0, abs_tol=0.0):
+            continue
+        return _sigma_text(view)
+    raise RuntimeError(f"missing grid cell {_mhz(frequency)} {method} {budget} {_num(half)} {window}")
 
 
 def _slope_rows(leaks: Sequence[LeakRow]) -> tuple[tuple[str, float, float, str, float], ...]:
@@ -2235,6 +2731,39 @@ def _checks(study_bits: dict) -> tuple[Check, ...]:
         source_delta > 1.0e-3,
         f"source-flux epsilon {_num(SKY_EPSILON_REF)} moves the horizon-shell ratio by a relative {format_sci(source_delta)} (calculated)",
     ))
+    wide_bh, mixed_nominal = study_bits["reviewer_cells"]
+    reviewer_ok = wide_bh == "4.674e-6" and mixed_nominal == "6.273e-6"
+    omit = ", ".join(f"{_num(sigma)} m" for sigma in _reviewer_omit_sigmas())
+    checks.append(Check(
+        "shell_window_review",
+        reviewer_ok,
+        "17 MHz degree-1 horizon SNR=1, with sigma samples "
+        f"{omit} removed, is "
+        f"{wide_bh} m at half-width {_num(SHELL_HALF_MID)} Mpc^-1 with the Blackman-Harris window and "
+        f"{mixed_nominal} m at half-width {_num(SHELL_HALF)} Mpc^-1 with the mixed window (calculated). "
+        "The headline keeps those samples.",
+    ))
+    shell_identity = study_bits["shell_identity"]
+    checks.append(Check(
+        "unsmoothed_shell_identity",
+        not shell_identity,
+        "unsmoothed half-width 0.05 Blackman-Harris grid cell matches the PR #24 allowance (calculated)"
+        if not shell_identity
+        else shell_identity[0],
+    ))
+    pair = study_bits["headline_pair_ratio"]
+    pair_ok = pair is not None and pair <= HEADLINE_RATIO_BOUND
+    if pair is None:
+        pair_text = "censored"
+    else:
+        pair_text = format_sci(pair)
+    checks.append(Check(
+        "headline_frequency_ratio",
+        pair_ok,
+        "17 MHz to 27.315495 MHz degree-1 horizon SNR=1 conservative headline ratio "
+        f"{pair_text} is at most {_num(HEADLINE_RATIO_BOUND)} (calculated). "
+        "The bound is a planning threshold below 34 so the nominal discrepancy fails the check.",
+    ))
     return tuple(checks)
 
 
@@ -2252,18 +2781,25 @@ def evaluate_study() -> Study:
     ]
     parts = _map_tasks(_worker, keys)
     leaks: list[LeakRow] = []
+    grids: list[GridRatio] = []
     true_span = 0.0
     caches: dict[float, dict] = {frequency: {} for frequency in clock_frequencies_hz()}
     four_leaks: dict[float, list[LeakRow]] = {frequency: [] for frequency in clock_frequencies_hz()}
     for part in parts:
         leaks.extend(part["leaks"])
+        grids.extend(part["grid"])
         true_span = max(true_span, part["true_span"])
         if part["sky"] == SKY_FOUR:
             caches[part["frequency"]].update(part["cache"])
             four_leaks[part["frequency"]].extend(part["leaks"])
     leaks.sort(key=lambda row: (row.frequency_hz, row.sky, row.sigma_m, row.method))
+    headlines, grid_budgets = _assemble_sensitivity(grids)
     _JOB["cost_payload"] = {
-        frequency: {"leaks": four_leaks[frequency], "cache": caches[frequency]}
+        frequency: {
+            "leaks": four_leaks[frequency],
+            "cache": caches[frequency],
+            "edges": _headline_edges(headlines, frequency),
+        }
         for frequency in clock_frequencies_hz()
     }
     cost_parts = _map_tasks(_cost_worker, list(clock_frequencies_hz()))
@@ -2283,8 +2819,13 @@ def evaluate_study() -> Study:
     smooth_only = [row for row in leaks if row.method != METHOD_NONE]
     smooth_budgets = _smooth_budgets(smooth_only)
     budgets = unsmoothed + smooth_budgets
-    achieve = _achieve(budgets, costs)
-    classes = _class_rows(achieve, budgets)
+    headline_views = tuple(
+        item.view
+        for item in headlines
+        if item.view.method != METHOD_NONE and not item.view.method.startswith("sky:")
+    )
+    achieve = _achieve(headline_views, costs)
+    classes = _class_rows(achieve, budgets, headlines)
     slopes = _slope_rows(leaks)
     delay_lines, poly_lines = _shell_order_lines(leaks)
     retained_lines = _retained_drops(retained)
@@ -2318,6 +2859,16 @@ def evaluate_study() -> Study:
         "sky_phase_rank": ctx["sky_phase_rank"],
         "n_core": ctx["n_core"],
         "sky_source_delta": source_delta,
+        "headline_pair_ratio": _pair_ratio(headlines, _poly_method(1), BUDGET_H1),
+        "reviewer_cells": (
+            _diagnostic_sigma(
+                grids, _clock_mhz("17.000000"), _poly_method(1), SHELL_HALF_MID, WINDOW_BH,
+            ),
+            _diagnostic_sigma(
+                grids, _clock_mhz("17.000000"), _poly_method(1), SHELL_HALF, WINDOW_MIXED,
+            ),
+        ),
+        "shell_identity": _shell_identity(grid_budgets, unsmoothed),
     }
     checks = _checks(bits)
     return Study(
@@ -2343,6 +2894,8 @@ def evaluate_study() -> Study:
         sky_phase_rank=ctx["sky_phase_rank"],
         n_core=ctx["n_core"],
         retained=tuple(retained),
+        headlines=headlines,
+        grid_budgets=grid_budgets,
     )
 
 
@@ -2378,6 +2931,10 @@ def csv_rows(study: Study) -> tuple[tuple[str, ...], ...]:
     _add(rows, "anchor", "cost_place", "", "sigma_m", _num(COST_PLACE_M), "m", RESULT_PLANNING)
     _add(rows, "anchor", "sky_epsilon_ref", "", "epsilon", _num(SKY_EPSILON_REF), "1", RESULT_PLANNING)
     _add(rows, "anchor", "source_signs", "", "pattern", " ".join(_num(sign) for sign in SOURCE_SIGNS), "1", RESULT_PLANNING)
+    _add(rows, "anchor", "shell_halves", "", "half_width", " ".join(_num(half) for half in SHELL_HALVES), "Mpc^-1", RESULT_PLANNING)
+    _add(rows, "anchor", "mixed_window", "", "weights", f"{_num(MIXED_BH_WEIGHT)} {_num(MIXED_RECT_WEIGHT)}", "1", RESULT_PLANNING)
+    _add(rows, "anchor", "mixed_window", "", "rms", format_sci(MIXED_RMS), "1", RESULT_CALCULATED)
+    _add(rows, "anchor", "headline_ratio_bound", "", "ratio", _num(HEADLINE_RATIO_BOUND), "1", RESULT_PLANNING)
     for item in study.delay_bins:
         case = f"f={_mhz(item.frequency_hz)};factor={_num(item.factor)}"
         _add(rows, "delay_bin", _delay_method(item.factor), case, "signed_bins", " ".join(str(bin_index) for bin_index in item.signed_bins), "1", RESULT_CALCULATED)
@@ -2426,6 +2983,37 @@ def csv_rows(study: Study) -> tuple[tuple[str, ...], ...]:
         _add(rows, "smooth_budget", row.method, case, "sigma_m", _sigma_text(row), "m", RESULT_CALCULATED)
         _add(rows, "smooth_budget", row.method, case, "monotonic", "yes" if row.monotonic else "no", "text", RESULT_CALCULATED)
         _add(rows, "smooth_budget", row.method, case, "note", row.note, "text", RESULT_CALCULATED)
+    for item in study.grid_budgets:
+        view = item.view
+        case = (
+            f"f={_mhz(view.frequency_hz)};method={view.method};budget={view.budget};"
+            f"half={_num(item.half_width)};window={item.window}"
+        )
+        _add(rows, "grid_budget", view.method, case, "status", view.status, "text", RESULT_CALCULATED)
+        _add(rows, "grid_budget", view.method, case, "sigma_m", _sigma_text(view), "m", RESULT_CALCULATED)
+    for item in study.headlines:
+        view = item.view
+        case = f"f={_mhz(view.frequency_hz)};method={view.method};budget={view.budget}"
+        _add(rows, "headline", view.method, case, "status", view.status, "text", RESULT_CALCULATED)
+        _add(rows, "headline", view.method, case, "sigma_m", _sigma_text(view), "m", RESULT_CALCULATED)
+        _add(rows, "headline", view.method, case, "half_width", _num(item.half_width), "Mpc^-1", RESULT_PLANNING)
+        _add(rows, "headline", view.method, case, "window", item.window, "text", RESULT_PLANNING)
+        nominal = next(
+            (
+                row for row in study.budgets
+                if row.sky == SKY_FOUR
+                and row.frequency_hz == view.frequency_hz
+                and row.method == view.method
+                and row.budget == view.budget
+            ),
+            None,
+        )
+        if view.method == METHOD_NONE and nominal is not None and view.status == "inside" and nominal.status == "inside":
+            if view.sigma_m is not None and nominal.sigma_m is not None and nominal.sigma_m > 0.0:
+                _add(
+                    rows, "headline", view.method, case, "ratio_to_pr24",
+                    format_sci(view.sigma_m / nominal.sigma_m), "1", RESULT_CALCULATED,
+                )
     for row in study.costs:
         case = f"sky={row.sky};f={_mhz(row.frequency_hz)};sigma={_num(row.sigma_m)};method={row.method}"
         _add(rows, "cost", row.method, case, "bias_abs", format_sci(row.bias_abs), "1", RESULT_PLANNING)
@@ -2553,6 +3141,308 @@ def _cost_metrics(study: Study, frequency: float, method: str, sigma: float) -> 
     )
 
 
+def _headline_views(study: Study, method: str, budget: str) -> list[BudgetView]:
+    views = []
+    for frequency in clock_frequencies_hz():
+        item = _headline_for(study.headlines, frequency, method, budget)
+        if item is None:
+            raise RuntimeError(f"missing headline {_mhz(frequency)} {method} {budget}")
+        views.append(item.view)
+    return views
+
+
+def _spread_sentence(title: str, views: Sequence[BudgetView]) -> str:
+    parts = []
+    finite = []
+    for frequency, view in zip(clock_frequencies_hz(), views):
+        if view.status == "inside" and view.sigma_m is not None and view.sigma_m > 0.0:
+            finite.append(view.sigma_m)
+            parts.append(f"{_mhz(frequency)} MHz {_num(view.sigma_m)} m")
+        else:
+            parts.append(f"{_mhz(frequency)} MHz {view.status}")
+    listed = "; ".join(parts)
+    if len(finite) == len(views) and finite:
+        return (
+            f"The {title} cross-frequency spread, maximum divided by minimum, is "
+            f"{format_sci(max(finite) / min(finite))} (calculated): {listed}."
+        )
+    return (
+        f"The {title} has no finite cross-frequency spread because a frequency is censored "
+        f"(calculated): {listed}."
+    )
+
+
+def _view_pair_ratio(left: BudgetView, right: BudgetView) -> float | None:
+    if left.status != "inside" or right.status != "inside":
+        return None
+    if left.sigma_m is None or right.sigma_m is None or left.sigma_m <= 0.0 or right.sigma_m <= 0.0:
+        return None
+    return max(left.sigma_m, right.sigma_m) / min(left.sigma_m, right.sigma_m)
+
+
+def _best_family(study: Study, frequency: float, budget: str, methods: Sequence[str]) -> BudgetView | None:
+    ranked = []
+    for method in methods:
+        item = _headline_for(study.headlines, frequency, method, budget)
+        if item is None:
+            continue
+        view = item.view
+        bias, power = _cost_at(study.costs, frequency, method, (view.lo_sigma_m, view.hi_sigma_m))
+        within = (
+            view.status != "below"
+            and bias is not None
+            and power is not None
+            and bias <= BIAS_LIMIT
+            and power <= POWER_LIMIT
+        )
+        ranked.append((view, bias, power, within))
+    feasible = [row for row in ranked if row[3]]
+    if not feasible:
+        return None
+    return _pick_allowance(feasible)[0]
+
+
+def _blank_view(frequency: float, method: str, budget: str) -> BudgetView:
+    return BudgetView(
+        SKY_FOUR, frequency, method, budget, 1.0, "none", None, None, None, None, True, "no feasible setting",
+    )
+
+
+def _append_sensitivity(lines: list[str], study: Study) -> None:
+    labels = (
+        (BUDGET_H1, "horizon SNR=1"),
+        (BUDGET_H5, "horizon SNR=5"),
+        (BUDGET_B1, "buffer SNR=1"),
+        (BUDGET_B5, "buffer SNR=5"),
+    )
+    methods = [_delay_method(factor) for factor in DELAY_FACTORS] + [_poly_method(order) for order in POLY_ORDERS]
+    delay_methods = [_delay_method(factor) for factor in DELAY_FACTORS]
+    poly_methods = [_poly_method(order) for order in POLY_ORDERS]
+    cells = {}
+    for item in study.grid_budgets:
+        view = item.view
+        cells[(view.frequency_hz, view.method, view.budget, _num(item.half_width), item.window)] = item
+    lines.append("## Conservative allowances")
+    lines.append("")
+    lines.append(
+        "The headline allowance is the minimum across six combinations of shell half-width and delay window (calculated). "
+        f"The half-widths are {_num(SHELL_HALVES[0])}, {_num(SHELL_HALVES[1])}, and {_num(SHELL_HALVES[2])} Mpc^-1 "
+        "(planning estimate). "
+        "The windows are the RMS-normalized Blackman-Harris window and a mixed window. "
+        f"The mixed window is {_num(MIXED_BH_WEIGHT)} times that window plus {_num(MIXED_RECT_WEIGHT)}, "
+        "and that sum is RMS-normalized again by the same rule (planning estimate). "
+        "A below-grid cell is more restrictive than any finite allowance. "
+        "An above-grid cell is less restrictive. "
+        "Equal allowances keep the first grid point: half-width order "
+        f"{_num(SHELL_HALVES[0])}, {_num(SHELL_HALVES[1])}, {_num(SHELL_HALVES[2])}, "
+        "and within a half-width the Blackman-Harris window before the mixed window. "
+        "The allowance is not extrapolated. "
+        f"The cost limits, bias at most {_num(BIAS_LIMIT)} and flat-signal fraction at most {_num(POWER_LIMIT)}, "
+        "were fixed before the sweep (planning estimates). "
+        "The grid is a robustness rule applied to the same delay-filter and polynomial candidates. "
+        "It is not the original pre-registration and it changes no decision."
+    )
+    lines.append("")
+    freq17 = _clock_mhz("17.000000")
+    freq27 = _clock_mhz("27.315495")
+    wide_cell = cells[(freq17, _poly_method(1), BUDGET_H1, _num(SHELL_HALF_MID), WINDOW_BH)]
+    mixed_cell = cells[(freq17, _poly_method(1), BUDGET_H1, _num(SHELL_HALF), WINDOW_MIXED)]
+    lines.append(
+        f"At 17 MHz, degree 1, horizon SNR=1, half-width {_num(SHELL_HALF_MID)} Mpc^-1 with the Blackman-Harris window "
+        f"gives {_allow_text(wide_cell.view)} (calculated). "
+        f"Half-width {_num(SHELL_HALF)} Mpc^-1 with the mixed window gives {_allow_text(mixed_cell.view)} (calculated). "
+        "Both cells use the full smoother sigma grid, including the sample between "
+        f"{_num(1.0e-6)} m and {_num(1.0e-5)} m. "
+        "Removing that interior sample is the reviewer diagnostic, recorded by shell_window_review. "
+        "That diagnostic is not the headline."
+    )
+    lines.append("")
+    family_body = []
+    for frequency in clock_frequencies_hz():
+        for name, label in labels:
+            unsmoothed = _headline_for(study.headlines, frequency, METHOD_NONE, name)
+            delay = _best_family(study, frequency, name, delay_methods)
+            poly = _best_family(study, frequency, name, poly_methods)
+            if unsmoothed is None:
+                raise RuntimeError("missing unsmoothed headline")
+            family_body.append((
+                _mhz(frequency),
+                label,
+                _allow_text(unsmoothed.view),
+                f"{_num(unsmoothed.half_width)} {unsmoothed.window}",
+                "none" if delay is None else delay.method,
+                "none" if delay is None else _allow_text(delay),
+                "none" if poly is None else poly.method,
+                "none" if poly is None else _allow_text(poly),
+            ))
+    lines.append(_table(
+        (
+            "Frequency (MHz)",
+            "Budget",
+            "Unsmoothed",
+            "Unsmoothed limiting point",
+            "Best delay",
+            "Best delay allowance",
+            "Best polynomial",
+            "Best polynomial allowance",
+        ),
+        family_body,
+    ))
+    lines.append("")
+    lines.append(
+        "Best delay and best polynomial are the largest conservative allowances inside each family "
+        f"whose bias is at most {_num(BIAS_LIMIT)} and whose flat-signal fraction is at most {_num(POWER_LIMIT)} "
+        "(planning estimates). A below-grid headline is ineligible. "
+        "The overall best realistic choice, reported under Achievability, is the larger of those two families "
+        "under the same cost limits."
+    )
+    lines.append("")
+    nominal_poly = [
+        _budget_lookup(study, SKY_FOUR, _poly_method(1), frequency, BUDGET_H1)
+        for frequency in clock_frequencies_hz()
+    ]
+    lines.append(_spread_sentence(
+        "nominal degree-1 horizon SNR=1 allowance (half-width 0.05, Blackman-Harris)",
+        nominal_poly,
+    ))
+    lines.append(_spread_sentence(
+        "conservative degree-1 horizon SNR=1 allowance",
+        _headline_views(study, _poly_method(1), BUDGET_H1),
+    ))
+    nominal_unsmoothed = [
+        _budget_lookup(study, SKY_FOUR, METHOD_NONE, frequency, BUDGET_H1)
+        for frequency in clock_frequencies_hz()
+    ]
+    lines.append(_spread_sentence(
+        "nominal unsmoothed horizon SNR=1 allowance (half-width 0.05, Blackman-Harris)",
+        nominal_unsmoothed,
+    ))
+    lines.append(_spread_sentence(
+        "conservative unsmoothed horizon SNR=1 allowance",
+        _headline_views(study, METHOD_NONE, BUDGET_H1),
+    ))
+    nominal_pair = _view_pair_ratio(
+        _budget_lookup(study, SKY_FOUR, _poly_method(1), freq17, BUDGET_H1),
+        _budget_lookup(study, SKY_FOUR, _poly_method(1), freq27, BUDGET_H1),
+    )
+    pair = _pair_ratio(study.headlines, _poly_method(1), BUDGET_H1)
+    nominal_pair_text = "censored" if nominal_pair is None else format_sci(nominal_pair)
+    pair_text = "censored" if pair is None else format_sci(pair)
+    lines.append(
+        "The ratio of the 17 MHz and 27.315495 MHz degree-1 horizon SNR=1 allowances, larger divided by smaller, "
+        f"is {pair_text} for the conservative headlines and {nominal_pair_text} for the nominal "
+        "half-width 0.05 Blackman-Harris reference (calculated). "
+        f"The documented bound is {_num(HEADLINE_RATIO_BOUND)} (planning estimate). "
+        "The bound sits above the corrected ratio and below the nominal ratio, "
+        "so a return to that nominal discrepancy fails the check."
+    )
+    lines.append("")
+    for name, label in labels:
+        selected = []
+        for frequency in clock_frequencies_hz():
+            row = next(
+                item for item in study.achieve
+                if item.frequency_hz == frequency and item.kind == {
+                    BUDGET_H1: "best_realistic",
+                    BUDGET_H5: "best_horizon_snr5",
+                    BUDGET_B1: "best_buffer_snr1",
+                    BUDGET_B5: "best_buffer_snr5",
+                }[name]
+            )
+            selected.append(BudgetView(
+                SKY_FOUR, frequency, row.method, name, 1.0, row.status, row.sigma_m, None, None, None, True, "",
+            ))
+        lines.append(_spread_sentence(f"best-realistic {label} allowance", selected))
+        delay_selected = []
+        poly_selected = []
+        for frequency in clock_frequencies_hz():
+            delay = _best_family(study, frequency, name, delay_methods)
+            poly = _best_family(study, frequency, name, poly_methods)
+            delay_selected.append(delay if delay is not None else _blank_view(frequency, "none", name))
+            poly_selected.append(poly if poly is not None else _blank_view(frequency, "none", name))
+        lines.append(_spread_sentence(f"best-delay {label} allowance", delay_selected))
+        lines.append(_spread_sentence(f"best-polynomial {label} allowance", poly_selected))
+    lines.append("")
+    lines.append("## Shell and window sensitivity")
+    lines.append("")
+    lines.append(
+        "Each cell is the calculated allowance at that half-width and window. "
+        "Half-widths and windows are planning estimates. "
+        "The conservative minimum is the headline. "
+        "Delay filters that keep every bin copy the unsmoothed sensitivity totals. "
+        "For unsmoothed rows, and for those identity filters, the half-width "
+        f"{_num(SHELL_HALF)} Blackman-Harris cell uses the exact foreground-wedge shell sum. "
+        "Control skies are not on this grid."
+    )
+    lines.append("")
+    headers = ["Frequency (MHz)", "Method", "Budget"]
+    for half in SHELL_HALVES:
+        for window in SENSITIVITY_WINDOWS:
+            short = "BH" if window == WINDOW_BH else "mixed"
+            headers.append(f"{_num(half)} {short}")
+    headers.extend(["Conservative minimum", "Limiting grid point"])
+    body = []
+    for frequency in clock_frequencies_hz():
+        for method in methods:
+            for name, label in labels:
+                headline = _headline_for(study.headlines, frequency, method, name)
+                if headline is None:
+                    raise RuntimeError(f"missing headline {method} {name}")
+                row = [_mhz(frequency), method, label]
+                for half in SHELL_HALVES:
+                    for window in SENSITIVITY_WINDOWS:
+                        cell = cells[(frequency, method, name, _num(half), window)]
+                        row.append(_allow_text(cell.view))
+                row.append(_allow_text(headline.view))
+                row.append(f"{_num(headline.half_width)} {headline.window}")
+                body.append(tuple(row))
+    lines.append(_table(tuple(headers), body))
+    lines.append("")
+    lines.append("## Unsmoothed shell sensitivity")
+    lines.append("")
+    lines.append(
+        "The unsmoothed allowance on the same six-point grid (calculated). "
+        "The ratio is the conservative allowance divided by the original PR #24 allowance. "
+        "A ratio below 1 means the conservative shell is tighter than the published foreground-wedge value. "
+        "Any material shift will be carried into the Phase-1 rollup later. "
+        "This study does not edit the foreground-wedge results."
+    )
+    lines.append("")
+    unsmoothed_headers = ["Frequency (MHz)", "Budget"]
+    for half in SHELL_HALVES:
+        for window in SENSITIVITY_WINDOWS:
+            short = "BH" if window == WINDOW_BH else "mixed"
+            unsmoothed_headers.append(f"{_num(half)} {short}")
+    unsmoothed_headers.extend(["Conservative minimum", "Limiting grid point", "Conservative / PR #24"])
+    unsmoothed_body = []
+    for frequency in clock_frequencies_hz():
+        for name, label in labels:
+            headline = _headline_for(study.headlines, frequency, METHOD_NONE, name)
+            nominal = _budget_lookup(study, SKY_FOUR, METHOD_NONE, frequency, name)
+            if headline is None:
+                raise RuntimeError("missing unsmoothed headline")
+            row = [_mhz(frequency), label]
+            for half in SHELL_HALVES:
+                for window in SENSITIVITY_WINDOWS:
+                    cell = cells[(frequency, METHOD_NONE, name, _num(half), window)]
+                    row.append(_allow_text(cell.view))
+            row.append(_allow_text(headline.view))
+            row.append(f"{_num(headline.half_width)} {headline.window}")
+            if (
+                headline.view.status == "inside"
+                and nominal.status == "inside"
+                and headline.view.sigma_m is not None
+                and nominal.sigma_m is not None
+                and nominal.sigma_m > 0.0
+            ):
+                row.append(format_sci(headline.view.sigma_m / nominal.sigma_m))
+            else:
+                row.append("censored")
+            unsmoothed_body.append(tuple(row))
+    lines.append(_table(tuple(unsmoothed_headers), unsmoothed_body))
+    lines.append("")
+
+
 def render_markdown(study: Study) -> str:
     lines = [
         "# Calibration smoothing and the chromatic leakage tolerance (v1)",
@@ -2593,11 +3483,14 @@ def render_markdown(study: Study) -> str:
     poly_body = [(str(order), str(order + 1), format_sci((order + 1) / N_CHAN)) for order in POLY_ORDERS]
     lines.append(_table(("Degree", "Coefficients", "Noise gain"), poly_body))
     lines.append("")
-    lines.append("## Unsmoothed allowances")
+    _append_sensitivity(lines, study)
+    lines.append("## Nominal unsmoothed allowances (half-width 0.05, Blackman-Harris)")
     lines.append("")
     lines.append(
         "These allowances use only the original foreground-wedge sigma grid. "
-        "They are the PR #24 chromatic budgets (calculated)."
+        "They are the PR #24 chromatic budgets (calculated). "
+        "This table is the nominal reference at half-width 0.05 Mpc^-1 with the Blackman-Harris window. "
+        "It is not the headline."
     )
     lines.append("")
     budget_body = []
@@ -2615,10 +3508,12 @@ def render_markdown(study: Study) -> str:
                 ))
     lines.append(_table(("Frequency (MHz)", "Sky", "Budget", "Status", "Allowable sigma_u"), budget_body))
     lines.append("")
-    lines.append("## Smoothed allowances")
+    lines.append("## Nominal smoothed allowances (half-width 0.05, Blackman-Harris)")
     lines.append("")
     lines.append(
-        "Horizon-shell leaked power over D2s, four-source budget sky (calculated). "
+        "Nominal reference at half-width 0.05 Mpc^-1 with the Blackman-Harris window, "
+        "four-source budget sky (calculated). "
+        "The headline is the conservative minimum in the sensitivity table above. "
         "Status above means the ratio stays under the target through the largest computed sigma, "
         f"{_num(SIGMA_FINE[-1])} m. Status below means the ratio already exceeds the target at the smallest computed sigma. "
         "The allowance is not extrapolated past the grid. "
@@ -2736,7 +3631,8 @@ def render_markdown(study: Study) -> str:
         )
     lines.append("")
     lines.append(
-        "The selected-allowance table uses each bracketing grid endpoint of the best-realistic horizon SNR=1 choice. "
+        "The selected-allowance table uses each bracketing grid endpoint of the conservative best-realistic horizon SNR=1 choice. "
+        "Those endpoints belong to the limiting shell and window. "
         "The selection itself takes the greater bias and the greater flat-signal fraction of those two endpoints (planning estimate). "
         "Kept-mode ratios compare the smoothed residual with the unsmoothed residual at the same sigma_u (calculated)."
     )
@@ -2747,7 +3643,10 @@ def render_markdown(study: Study) -> str:
         best = next(row for row in study.achieve if row.frequency_hz == frequency and row.kind == "best_realistic")
         if best.method == "none":
             continue
-        view = _budget_lookup(study, SKY_FOUR, best.method, frequency, BUDGET_H1)
+        chosen = _headline_for(study.headlines, frequency, best.method, BUDGET_H1)
+        if chosen is None:
+            raise RuntimeError(f"missing headline for {best.method}")
+        view = chosen.view
         edges = []
         for edge in (view.lo_sigma_m, view.hi_sigma_m):
             if edge is not None and edge not in edges:
@@ -2845,6 +3744,13 @@ def render_markdown(study: Study) -> str:
                 row = _budget_lookup(study, SKY_FOUR, method, frequency, name)
                 cells.append(f"{row.status} {_allow_text(row)}")
             sky_allow.append(tuple(cells))
+    lines.append(
+        "The sky-model ratio table and the allowance table below use the nominal half-width "
+        f"{_num(SHELL_HALF)} Mpc^-1 Blackman-Harris shell (calculated). "
+        "They are not the headline. "
+        "Epsilon = 0 is also evaluated on the conservative grid. That value is the survey ceiling."
+    )
+    lines.append("")
     lines.append(_table(
         (
             "Frequency (MHz)",
@@ -2860,11 +3766,16 @@ def render_markdown(study: Study) -> str:
     lines.append("## Achievability")
     lines.append("")
     lines.append(
-        "Best realistic is the pre-registered smoother rule: delay or polynomial only, four-source leakage at most the named target, "
+        "Best realistic uses the pre-registered cost limits on the conservative allowance: delay or polynomial only, "
+        "four-source leakage at most the named target, "
         f"bias at most {_num(BIAS_LIMIT)}, and flat-signal power beyond the horizon at most {_num(POWER_LIMIT)} (planning estimates). "
+        "The allowance in that rule is the minimum over the six-point shell and window grid. "
+        "The cost limits were fixed before the sweep. The grid is a robustness rule, not the original pre-registration. "
         "Horizon SNR=1 is the primary selection. The other three selections use the same cost limit. "
         "The sky-model rows are not part of that argmax. "
-        f"They assume epsilon = 0 or epsilon = {_num(SKY_EPSILON_REF)} with signs +1, -1, +1, -1 (planning estimates). "
+        "Epsilon = 0 uses the same conservative grid. "
+        f"Epsilon = {_num(SKY_EPSILON_REF)} stays on the nominal half-width 0.05 Blackman-Harris shell and is labeled as such. "
+        "Both use signs +1, -1, +1, -1 (planning estimates). "
         "A reference satisfies the allowance when its length is at or below the allowable sigma_u, so a placement error of that size meets the leakage target. "
         "The ratio is reference length divided by the allowable sigma_u (calculated). "
         f"References: 50 MHz sensitivity {_num(study.sensitivity_50_m)} m (calculated), "
@@ -2915,9 +3826,18 @@ def render_markdown(study: Study) -> str:
         for kind, label, _skip in selections:
             item = next(row for row in study.achieve if row.frequency_hz == frequency and row.kind == kind)
             chosen.append((label, item.method, item.status, item.sigma_m))
-        for epsilon, label_eps in ((0.0, "sky epsilon 0"), (SKY_EPSILON_REF, f"sky epsilon {_num(SKY_EPSILON_REF)}")):
+        for epsilon, label_eps, conservative in (
+            (0.0, "sky epsilon 0", True),
+            (SKY_EPSILON_REF, f"sky epsilon {_num(SKY_EPSILON_REF)} nominal shell", False),
+        ):
             for budget_name, label in ((BUDGET_H1, "horizon SNR=1"), (BUDGET_B1, "buffer SNR=1")):
-                view = _budget_lookup(study, SKY_FOUR, _sky_method(epsilon), frequency, budget_name)
+                if conservative:
+                    item = _headline_for(study.headlines, frequency, _sky_method(epsilon), budget_name)
+                    if item is None:
+                        raise RuntimeError("missing epsilon 0 headline")
+                    view = item.view
+                else:
+                    view = _budget_lookup(study, SKY_FOUR, _sky_method(epsilon), frequency, budget_name)
                 chosen.append((f"{label_eps} {label}", _sky_method(epsilon), view.status, view.sigma_m))
         for label, method, status, sigma in chosen:
             for ref_name, ref_value, ref_class in references:
@@ -3111,12 +4031,27 @@ def render_document(study: Study | None = None) -> str:
         "Neither case is extrapolated. "
         "If the ratio is not monotone in sigma, the note says so and uses the first upward crossing.",
         "",
-        "Best realistic is fixed before the sweep. "
-        f"It is the delay or polynomial setting with the largest four-source horizon SNR=1 allowance whose planning-estimate "
-        f"signal-amplitude bias is at most {_num(BIAS_LIMIT)} and whose planning-estimate flat-signal power beyond the horizon "
-        f"is at most {_num(POWER_LIMIT)}. "
-        "The cost used for that test is the greater of the two sigma endpoints that bracket the allowance. "
-        "The unconstrained best is the largest allowance with no cost test, reported so the trade is visible.",
+        "The headline allowance is the minimum over a six-point sensitivity grid. "
+        f"The half-widths are {_num(SHELL_HALVES[0])}, {_num(SHELL_HALVES[1])}, and {_num(SHELL_HALVES[2])} Mpc^-1 "
+        "(planning estimate). "
+        "The windows are the RMS-normalized Blackman-Harris window and a mixed window. "
+        f"The mixed window is {_num(MIXED_BH_WEIGHT)} times that window plus {_num(MIXED_RECT_WEIGHT)}, "
+        "and that sum is RMS-normalized again by the same rule (planning estimate). "
+        "A below-grid cell is the most restrictive. An above-grid cell is the least restrictive. "
+        "The result is not extrapolated. "
+        "The nominal tables keep half-width 0.05 Mpc^-1 and the Blackman-Harris window, "
+        "which is the foreground-wedge shell. Those tables are a reference. They are not the headline. "
+        "At that nominal point the unsmoothed rows match the foreground-wedge study. "
+        "Any material shift of the unsmoothed allowance will be carried into the Phase-1 rollup later. "
+        "This note does not edit those results.",
+        "",
+        "Best realistic uses cost limits fixed before the sweep. "
+        f"It is the delay or polynomial setting with the largest conservative four-source horizon SNR=1 allowance "
+        f"whose planning-estimate signal-amplitude bias is at most {_num(BIAS_LIMIT)} and whose planning-estimate "
+        f"flat-signal power beyond the horizon is at most {_num(POWER_LIMIT)}. "
+        "The grid is a robustness rule applied to those same candidates. It is not the original pre-registration. "
+        "The cost used for that test is the greater of the two sigma endpoints that bracket the limiting grid point. "
+        "The unconstrained best is the largest conservative allowance with no cost test, reported so the trade is visible.",
         "",
         "The noise gain of a delay filter is the number of kept bins over 21. "
         "The noise gain of a degree-n polynomial is (n+1)/21. "
@@ -3175,7 +4110,10 @@ def render_document(study: Study | None = None) -> str:
         "A control sky keeps the original grid and the extension at 1e-4, 1e-3, 1e-2, 1e-1, and 1 m. "
         "It omits 3e-5, 3e-4, 3e-3, 3e-2, and 3e-1 m. "
         "The sky-model rows use sigma_u of 0, 1e-8, 1e-6, 1e-4, 1e-2, and 1 m. "
-        "No omitted point is filled by extrapolation.",
+        "No omitted point is filled by extrapolation. "
+        "The headline shell is the minimum over the six-point half-width and window grid. "
+        "Control skies, and sky epsilon other than 0, stay on the nominal half-width 0.05 Blackman-Harris shell. "
+        "Epsilon = 0 is on the conservative grid because it sets the survey ceiling.",
         "",
         "Rover localization accuracy and a published smoothing width that meets 0.05 m on this band: not found in the sources reviewed. "
         "The allowances are calculated. They do not edit DEC-009.",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import csv
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -22,18 +23,22 @@ from sim.cal_smoothing import (
     DELAY_FACTORS,
     DELAY_LEAK_PIN,
     DOC_NAME,
+    HEADLINE_RATIO_BOUND,
     MD_NAME,
     METHOD_NONE,
     POLY_ORDERS,
     POWER_LIMIT,
     SCALE_HI_M,
     SCALE_LO_M,
+    SHELL_HALVES,
     SIGMA_CORE,
     SKY_EPSILON_REF,
     SKY_FOUR,
     SLOPE_FLOOR,
     SLOPE_HI,
     SLOPE_LO,
+    WINDOW_BH,
+    WINDOW_MIXED,
     _delay_method,
     _num,
     _poly_method,
@@ -273,6 +278,88 @@ def test_sigma_square_scaling_and_sky_model(regenerated) -> None:
         and row["quantity"] == "class"
     ]
     assert classes == ["tolerate", "survey-and-model", "must correct"]
+
+
+def _case_fields(case: str) -> dict[str, str]:
+    return dict(part.split("=", 1) for part in case.split(";"))
+
+
+def _allowance_rank(status: str, sigma_text: str) -> tuple[int, float]:
+    if status == "below":
+        return (-1, 0.0)
+    if status == "inside":
+        return (0, float(sigma_text))
+    return (1, math.inf)
+
+
+def test_headline_is_grid_minimum(regenerated) -> None:
+    del regenerated
+    rows = _rows(RESULTS_CSV.read_text(encoding="utf-8"))
+    cells: dict[tuple[str, str, str], list[tuple[tuple[int, float], str, str, str]]] = {}
+    headlines: dict[tuple[str, str, str], dict[str, str]] = {}
+    for row in rows:
+        fields = _case_fields(row["case"]) if row["case"] else {}
+        if row["record"] == "grid_budget" and row["quantity"] in ("status", "sigma_m"):
+            key = (fields["f"], fields["method"], fields["budget"])
+            cells.setdefault(key, {})
+            point = (fields["half"], fields["window"])
+            cells[key].setdefault(point, {})[row["quantity"]] = row["value"]
+        elif row["record"] == "headline":
+            key = (fields["f"], fields["method"], fields["budget"])
+            headlines.setdefault(key, {})[row["quantity"]] = row["value"]
+    assert cells
+    assert headlines
+    order = []
+    for half in SHELL_HALVES:
+        half_text = _num(half)
+        for window in (WINDOW_BH, WINDOW_MIXED):
+            order.append((half_text, window))
+    for key, points in cells.items():
+        ranked = []
+        for index, point in enumerate(order):
+            values = points[point]
+            ranked.append((_allowance_rank(values["status"], values["sigma_m"]), index, point, values))
+        _rank, _point_index, point, values = min(ranked)
+        headline = headlines[key]
+        assert headline["status"] == values["status"], key
+        assert headline["sigma_m"] == values["sigma_m"], key
+        assert headline["half_width"] == point[0], key
+        assert headline["window"] == point[1], key
+    review = cells[("17.000000", "poly:1", BUDGET_H1)]
+    assert review[(_num(0.065), WINDOW_BH)]["sigma_m"] == "4.771e-6"
+    assert review[(_num(SHELL_HALVES[0]), WINDOW_MIXED)]["sigma_m"] == "6.354e-6"
+    indexed = _index(rows)
+    assert indexed[("check", "shell_window_review", "", "status")] == "pass"
+    detail = indexed[("check", "shell_window_review", "", "detail")]
+    assert "4.674e-6" in detail
+    assert "6.273e-6" in detail
+    document = DOC_PATH.read_text(encoding="utf-8")
+    assert "4.674e-6" in document
+    assert "6.273e-6" in document
+    assert "4.771e-6" in document
+    assert "6.354e-6" in document
+    assert "Phase-1 rollup later" in document
+    assert "Nominal smoothed allowances (half-width 0.05, Blackman-Harris)" in document
+    assert "Nominal unsmoothed allowances (half-width 0.05, Blackman-Harris)" in document
+
+
+def test_degree1_horizon_frequency_ratio(regenerated) -> None:
+    del regenerated
+    assert HEADLINE_RATIO_BOUND < 34.0
+    rows = _rows(RESULTS_CSV.read_text(encoding="utf-8"))
+    found = {}
+    for row in rows:
+        if row["record"] != "headline" or row["quantity"] != "sigma_m":
+            continue
+        fields = _case_fields(row["case"])
+        if fields.get("method") == "poly:1" and fields.get("budget") == BUDGET_H1:
+            found[fields["f"]] = row["value"]
+    left = float(found["17.000000"])
+    right = float(found["27.315495"])
+    ratio = max(left, right) / min(left, right)
+    assert ratio <= HEADLINE_RATIO_BOUND
+    document = DOC_PATH.read_text(encoding="utf-8")
+    assert _num(HEADLINE_RATIO_BOUND) in document
 
 
 def test_module_imports_only_stdlib_and_sim() -> None:
