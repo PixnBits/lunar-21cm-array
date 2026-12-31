@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Sequence
 
 from sim import adopted_ranking, beamformer_cal, delivery_relay, dipole_em_fullwave, dipole_regolith
-from sim import emissions_budget, halo_link, night_power_sizing, pathfinder_ref, relay_orbit
+from sim import emissions_budget, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, relay_orbit
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
 
@@ -54,6 +54,32 @@ _RELAY_SANITY_NAMES: tuple[str, ...] = (
     "mask_monotonicity",
     "constellation_monotonicity",
 )
+# Visibility stacking and the compact core share one threshold row. Incoherent averaging is separate.
+_IC_LINEAR = intercluster_scaling.VISIBILITY
+_IC_COMPACT = intercluster_scaling.COMPACT
+_IC_INCOHERENT = intercluster_scaling.INCOHERENT
+_IC_BASELINES: tuple[str, ...] = (
+    intercluster_scaling.PLACEHOLDER,
+    intercluster_scaling.FULLWAVE,
+    intercluster_scaling.ANALYTIC_E1,
+)
+_IC_BASELINE_LABELS: dict[str, str] = {
+    intercluster_scaling.PLACEHOLDER: "DEC-005 30 m^2 placeholder",
+    intercluster_scaling.FULLWAVE: "Package 1 full-wave",
+    intercluster_scaling.ANALYTIC_E1: "DEC-008 E1",
+}
+_IC_HOURS: tuple[float, ...] = intercluster_scaling.INTEGRATION_H
+_IC_SNRS: tuple[str, ...] = tuple(kind for kind, _limit in intercluster_scaling.THRESHOLDS)
+_IC_SNR_LABELS: dict[str, str] = {"snr_1": "SNR = 1", "snr_5": "SNR = 5"}
+_IC_THRESHOLD_METRICS: tuple[tuple[str, str], ...] = (
+    ("nc", "cluster threshold"),
+    ("elements", "total elements"),
+    ("land_low", "low-battery Starship 100 t landings"),
+    ("land_high", "high-battery Starship 100 t landings"),
+)
+_IC_LINEAR_LABEL = "coherent visibility stacking and compact core"
+_IC_INCOHERENT_LABEL = "incoherent power-spectrum averaging"
+_IC_CORR_COUNTS: tuple[int, ...] = (10, 100, 1000)
 
 _ALLOWED_CLASSES = ("measured", "calculated", "planning estimate", "published")
 _CACHE: dict[str, object] = {}
@@ -770,6 +796,394 @@ def _relay_introduction() -> str:
     )
 
 
+def _intercluster():
+    return _once("intercluster", intercluster_scaling.evaluate_study)
+
+
+def _ic_row(
+    architecture: str,
+    baseline: str,
+    hours: float,
+    kind: str,
+    n_clusters: int | None = None,
+):
+    found = []
+    for row in _intercluster().rows:
+        if row.architecture != architecture or row.element_baseline != baseline:
+            continue
+        if row.t_int_h != hours or row.row_kind != kind:
+            continue
+        if n_clusters is not None and row.n_clusters != n_clusters:
+            continue
+        found.append(row)
+    if len(found) != 1:
+        raise RuntimeError(
+            "expected one intercluster row for "
+            f"{architecture} {baseline} {hours} {kind} n_clusters={n_clusters}, found {len(found)}"
+        )
+    return found[0]
+
+
+def _ic_baseline(name: str):
+    found = [item for item in _intercluster().baselines if item.name == name]
+    if len(found) != 1:
+        raise RuntimeError(f"intercluster baseline {name} is not unique")
+    return found[0]
+
+
+def _ic_hours_phrase(hours: float) -> str:
+    text = str(int(hours)) if float(hours).is_integer() else _fixed(hours, 0)
+    if hours == 1000.0:
+        return f"{text} h (planning estimate, published)"
+    return f"{text} h (planning estimate)"
+
+
+def _ic_count(row, metric: str) -> str:
+    if metric == "nc":
+        return str(row.n_clusters)
+    if metric == "elements":
+        return str(row.n_elements)
+    if metric == "land_low":
+        return str(row.landings_low_100t)
+    if metric == "land_high":
+        return str(row.landings_high_100t)
+    raise RuntimeError(f"unknown intercluster metric {metric}")
+
+
+def _ic_decision(baseline: str, metric: str) -> str:
+    if metric in ("land_low", "land_high"):
+        return "DEC-010"
+    if baseline == intercluster_scaling.PLACEHOLDER:
+        return "DEC-005"
+    return "DEC-008"
+
+
+def _ic_penalty(baseline: str) -> float:
+    reference = _ic_row(_IC_LINEAR, intercluster_scaling.PLACEHOLDER, 1000.0, "snr_1")
+    other = _ic_row(_IC_LINEAR, baseline, 1000.0, "snr_1")
+    if reference.n_clusters <= 0:
+        raise RuntimeError("placeholder cluster threshold is not positive")
+    return other.n_clusters / reference.n_clusters
+
+
+def _ic_threshold_signature(architecture: str) -> str:
+    parts: list[str] = []
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                row = _ic_row(architecture, baseline, hours, kind)
+                parts.append(
+                    f"{row.n_clusters}:{row.n_elements}:{row.landings_low_100t}:{row.landings_high_100t}"
+                )
+    return ",".join(parts)
+
+
+def _ic_delivery_mass(n_clusters: int, battery_name: str) -> float:
+    if battery_name == "low":
+        battery = delivery_relay.battery_mass_kg(delivery_relay.BATTERY_LOW_W)
+        allowance = min(delivery_relay.ALLOWANCE_CASES_KG)
+    elif battery_name == "high":
+        battery = delivery_relay.battery_mass_kg(delivery_relay.BATTERY_HIGH_W)
+        allowance = max(delivery_relay.ALLOWANCE_CASES_KG)
+    else:
+        raise RuntimeError(f"unknown battery case {battery_name}")
+    _subtotal, _deployer, _margin, total = delivery_relay.cluster_mass_kg(
+        n_clusters, battery, allowance, "per_cluster"
+    )
+    return total
+
+
+def _intercluster_checks() -> list[Check]:
+    checks: list[Check] = []
+    study = _intercluster()
+    one = _ic_row(_IC_INCOHERENT, intercluster_scaling.PLACEHOLDER, 1000.0, "grid", 1)
+    p32 = _p32_row()
+    checks.append(
+        _check(
+            "ic_p32_ratio_vs_pathfinder",
+            "sim.intercluster_scaling N_c=1 dec005_placeholder 1000 h D2n/D2s",
+            one.d2n_over_d2s,
+            "sim.pathfinder_ref.P32.d2n_over_d2s",
+            p32.d2n_over_d2s,
+        )
+    )
+    frequency = pathfinder_ref.observed_frequency_hz(pathfinder_ref.Z_EVAL)
+    checks.append(
+        _check(
+            "ic_frequency_vs_pathfinder",
+            "sim.intercluster_scaling.frequency_hz",
+            study.frequency_hz,
+            "sim.pathfinder_ref.observed_frequency_hz(Z_EVAL)",
+            frequency,
+        )
+    )
+    low_case = _mass_case("low", min(delivery_relay.ALLOWANCE_CASES_KG))
+    high_case = _mass_case("high", max(delivery_relay.ALLOWANCE_CASES_KG))
+    checks.append(
+        _check(
+            "ic_mass_low_vs_delivery",
+            "sim.intercluster_scaling N_c=1 mass_low_kg",
+            one.mass_low_kg,
+            "sim.delivery_relay.mass_cases low",
+            low_case.total_kg,
+        )
+    )
+    checks.append(
+        _check(
+            "ic_mass_high_vs_delivery",
+            "sim.intercluster_scaling N_c=1 mass_high_kg",
+            one.mass_high_kg,
+            "sim.delivery_relay.mass_cases high",
+            high_case.total_kg,
+        )
+    )
+    checks.append(
+        _check(
+            "ic_landings_low_vs_delivery",
+            "sim.intercluster_scaling N_c=1 landings_low_100t",
+            one.landings_low_100t,
+            "sim.delivery_relay.landing_count(low mass, 100 t)",
+            delivery_relay.landing_count(low_case.total_kg, delivery_relay.STARSHIP_CAPACITY_T),
+        )
+    )
+    checks.append(
+        _check(
+            "ic_landings_high_vs_delivery",
+            "sim.intercluster_scaling N_c=1 landings_high_100t",
+            one.landings_high_100t,
+            "sim.delivery_relay.landing_count(high mass, 100 t)",
+            delivery_relay.landing_count(high_case.total_kg, delivery_relay.STARSHIP_CAPACITY_T),
+        )
+    )
+    threshold = _ic_row(_IC_LINEAR, intercluster_scaling.PLACEHOLDER, 1000.0, "snr_1")
+    threshold_mass = _ic_delivery_mass(threshold.n_clusters, "low")
+    checks.append(
+        _check(
+            "ic_threshold_mass_low_vs_delivery",
+            "sim.intercluster_scaling placeholder 1000 h SNR=1 mass_low_kg",
+            threshold.mass_low_kg,
+            "sim.delivery_relay.cluster_mass_kg(N_c, low, min allowance)",
+            threshold_mass,
+        )
+    )
+    checks.append(
+        _check(
+            "ic_threshold_landings_low_vs_delivery",
+            "sim.intercluster_scaling placeholder 1000 h SNR=1 landings_low_100t",
+            threshold.landings_low_100t,
+            "sim.delivery_relay.landing_count(threshold mass, 100 t)",
+            delivery_relay.landing_count(threshold_mass, delivery_relay.STARSHIP_CAPACITY_T),
+        )
+    )
+    fullwave = _ic_baseline(intercluster_scaling.FULLWAVE)
+    point = dipole_em_fullwave.baseline_point(frequency, n_seg=dipole_em_fullwave.N_BASELINE)
+    checks.append(
+        _check(
+            "ic_fw_aeff_vs_fullwave",
+            "sim.intercluster_scaling package1_fullwave a_eff_m2",
+            fullwave.a_eff_m2,
+            "sim.dipole_em_fullwave.baseline_point a_eff_sky_m2",
+            point.a_eff_sky_m2,
+        )
+    )
+    drive = dipole_em_fullwave.solve_drive(
+        frequency,
+        dipole_em_fullwave.baseline_stack(),
+        n_seg=dipole_em_fullwave.N_BASELINE,
+        with_pattern=True,
+    )
+    _gain, _area, _peak, antenna, referred, _divider, _flag, _sensitivity = dipole_em_fullwave._metrics(drive)
+    checks.append(
+        _check(
+            "ic_fw_tsys_vs_fullwave",
+            "sim.intercluster_scaling package1_fullwave tsys_k",
+            fullwave.tsys_k,
+            "sim.dipole_em_fullwave._metrics T_A+T_rx at z=51",
+            antenna + referred,
+        )
+    )
+    analytic = _ic_baseline(intercluster_scaling.ANALYTIC_E1)
+    e1 = _dipole_at(frequency)
+    if e1.t_rx_ref_k is None:
+        raise RuntimeError("E1 high-Z receiver temperature is missing")
+    checks.append(
+        _check(
+            "ic_e1_aeff_vs_dipole",
+            "sim.intercluster_scaling dec008_e1 a_eff_m2",
+            analytic.a_eff_m2,
+            "sim.dipole_regolith.a_match_sky_lower_m2 at z=51",
+            e1.a_match_sky_lower_m2,
+        )
+    )
+    checks.append(
+        _check(
+            "ic_e1_tsys_vs_dipole",
+            "sim.intercluster_scaling dec008_e1 tsys_k",
+            analytic.tsys_k,
+            "sim.dipole_regolith T_A lower + T_rx_ref at z=51",
+            e1.t_a_lower_k + e1.t_rx_ref_k,
+        )
+    )
+    checks.append(
+        _check(
+            "ic_rate_p32_vs_pathfinder",
+            "sim.intercluster_scaling N_c=1 correlator_mbit_s",
+            one.correlator_mbit_s,
+            "sim.pathfinder_ref.correlator_mbit_s(32)",
+            pathfinder_ref.correlator_mbit_s(32),
+        )
+    )
+    for count in _IC_CORR_COUNTS:
+        compact = _ic_row(
+            _IC_COMPACT,
+            intercluster_scaling.PLACEHOLDER,
+            1000.0,
+            "grid",
+            count,
+        )
+        elements = study.n_total * count
+        checks.append(
+            _check(
+                f"ic_compact_rate_{count}_vs_pathfinder",
+                f"sim.intercluster_scaling compact N_c={count} correlator_mbit_s",
+                compact.correlator_mbit_s,
+                f"sim.pathfinder_ref.correlator_mbit_s({elements})",
+                pathfinder_ref.correlator_mbit_s(elements),
+            )
+        )
+    checks.append(
+        _check(
+            "ic_visibility_thresholds_vs_compact",
+            "sim.intercluster_scaling coherent_visibility_stack threshold N_c, elements, landings",
+            _ic_threshold_signature(_IC_LINEAR),
+            "sim.intercluster_scaling full_coherent_compact_core threshold N_c, elements, landings",
+            _ic_threshold_signature(_IC_COMPACT),
+        )
+    )
+    larger = 0
+    for baseline in _IC_BASELINES:
+        for hours in _IC_HOURS:
+            for kind in _IC_SNRS:
+                incoherent = _ic_row(_IC_INCOHERENT, baseline, hours, kind)
+                linear = _ic_row(_IC_LINEAR, baseline, hours, kind)
+                if incoherent.n_clusters > linear.n_clusters:
+                    larger += 1
+    expected = len(_IC_BASELINES) * len(_IC_HOURS) * len(_IC_SNRS)
+    checks.append(
+        _check(
+            "ic_incoherent_nc_exceeds_linear",
+            "sim.intercluster_scaling incoherent threshold rows with N_c above the linear law",
+            larger,
+            "sim.intercluster_scaling threshold grid size",
+            expected,
+        )
+    )
+    return checks
+
+
+def _append_intercluster_quantities(rows: list[Quantity]) -> None:
+    for arch, label in ((_IC_LINEAR, _IC_LINEAR_LABEL), (_IC_INCOHERENT, _IC_INCOHERENT_LABEL)):
+        arch_token = "lin" if arch == _IC_LINEAR else "inc"
+        for baseline in _IC_BASELINES:
+            for hours in _IC_HOURS:
+                for kind in _IC_SNRS:
+                    row = _ic_row(arch, baseline, hours, kind)
+                    item = (
+                        f"{label}, {_IC_BASELINE_LABELS[baseline]}, "
+                        f"{_ic_hours_phrase(hours)}, {_IC_SNR_LABELS[kind]}"
+                    )
+                    for metric, quantity in _IC_THRESHOLD_METRICS:
+                        rows.append(
+                            _qty(
+                                f"ic_{arch_token}_{baseline}_{int(hours)}_{kind}_{metric}",
+                                "Inter-cluster scaling",
+                                item,
+                                quantity,
+                                _ic_count(row, metric),
+                                "count",
+                                "calculated",
+                                "sim.intercluster_scaling",
+                                _ic_decision(baseline, metric),
+                            )
+                        )
+    for count in _IC_CORR_COUNTS:
+        compact = _ic_row(
+            _IC_COMPACT,
+            intercluster_scaling.PLACEHOLDER,
+            1000.0,
+            "grid",
+            count,
+        )
+        rows.append(
+            _qty(
+                f"ic_compact_corr_{count}",
+                "Inter-cluster scaling",
+                f"full coherent compact core, N_c = {count} (planning estimate)",
+                "correlator rate",
+                _fixed(compact.correlator_mbit_s, 6),
+                "Mbit/s",
+                "calculated",
+                "sim.intercluster_scaling",
+                "DEC-005",
+            )
+        )
+    for baseline in (intercluster_scaling.FULLWAVE, intercluster_scaling.ANALYTIC_E1):
+        rows.append(
+            _qty(
+                f"ic_penalty_{baseline}",
+                "Inter-cluster scaling",
+                (
+                    f"{_IC_BASELINE_LABELS[baseline]} over the DEC-005 30 m^2 placeholder, "
+                    f"{_IC_LINEAR_LABEL}, {_ic_hours_phrase(1000.0)}, SNR = 1"
+                ),
+                "cluster-count penalty",
+                _fixed(_ic_penalty(baseline), 2),
+                "1",
+                "calculated",
+                "sim.intercluster_scaling",
+                "DEC-008",
+            )
+        )
+
+
+def _intercluster_introduction() -> str:
+    one = _ic_row(_IC_INCOHERENT, intercluster_scaling.PLACEHOLDER, 1000.0, "grid", 1)
+    rate = _fixed(one.correlator_mbit_s, 3)
+    package = _fixed(_ic_penalty(intercluster_scaling.FULLWAVE), 2)
+    analytic = _fixed(_ic_penalty(intercluster_scaling.ANALYTIC_E1), 2)
+    return (
+        "Core-only thermal-noise thresholds for copied P32 clusters, from sim.intercluster_scaling (calculated). "
+        "D2n follows Koopmans et al. 2015 eq. 5.1 as implemented in sim.pathfinder_ref, "
+        "at z = 51, k = 0.1 Mpc^-1, and 10 MHz. "
+        "SNR = 1 is D2n/D2s <= 1. SNR = 5 is D2n/D2s <= 0.2. "
+        "D2s = 0.44 mK^2 (calculated, published). "
+        "Halo elements are in the element total and the correlator and are left out of D2n. "
+        "Coherent visibility stacking and the full coherent compact core share one integer N_c, "
+        "the same element total, and the same Starship landing counts (calculated). "
+        "The ledger lists that shared row once. A consistency check requires the two architectures to match. "
+        "Incoherent averaging of separate power spectra is the comparison row set. "
+        "Its noise falls as 1/sqrt(N_c). The other two laws fall as 1/N_c (calculated). "
+        "Cluster counts, element counts, and landing counts are exact integers. "
+        "1000 h is the pathfinder integration (planning estimate, published). "
+        "5000 h and 10000 h are planning estimates. "
+        "Landings use the DEC-010 per-cluster mass model and the published 100 t capacity (count calculated). "
+        f"At N_c = 1, the DEC-005 placeholder, and 1000 h, D2n/D2s is {_sci(one.d2n_over_d2s)} (calculated), "
+        "equal to the P32 value from sim.pathfinder_ref. "
+        "Compact-core correlator rates are correlator_mbit_s(32 N_c) at N_c = 10, 100, and 1000 (calculated). "
+        f"One P32 correlator is correlator_mbit_s(32) = {rate} Mbit/s (calculated). "
+        f"On the linear law at 1000 h and SNR = 1, the cluster-count penalty versus the 30 m^2 placeholder "
+        f"is {package}x for Package 1 and {analytic}x for DEC-008 E1 (calculated). "
+        "The Package 3 A_eff measurement governs which factor applies. "
+        "The visibility stack assumes identical clusters, perfect redundant alignment, "
+        "and zero inter-cluster calibration loss (planning assumptions). "
+        "Inter-cluster calibration remains unmodeled. "
+        "The compact core is one filled 17 m grid, not a dispersed layout. "
+        "Foreground wedge and horizon-limit loss, mutual coupling, topography, "
+        "and inter-cluster backhaul mass remain unmodeled. "
+        "DEC-005, DEC-008, and DEC-010 are unchanged. Issues #4, #10, and #13 remain open."
+    )
+
+
 def _cheap_checks() -> list[Check]:
     checks: list[Check] = []
     pf = _config("sim.pathfinder_ref", pathfinder_ref.CONFIGURATIONS)
@@ -1022,6 +1436,7 @@ def _derived_checks() -> list[Check]:
     checks.append(_check("fw_two_layer_frequency_vs_pathfinder", "sim.dipole_em_fullwave.two_layer_rms_span frequency", low.frequency_hz, "sim.pathfinder_ref.observed_frequency_hz(Z_EVAL)", z_hz))
     checks.append(_check("fw_two_layer_frequency_pair", "sim.dipole_em_fullwave.two_layer_rms_span maximum-rms case frequency", high.frequency_hz, "sim.dipole_em_fullwave.two_layer_rms_span minimum-rms case frequency", low.frequency_hz))
     checks.extend(_relay_checks())
+    checks.extend(_intercluster_checks())
     return checks
 
 
@@ -1254,6 +1669,7 @@ def build_quantities() -> tuple[Quantity, ...]:
             rows.append(_qty(f"{tag}_mass_kg", "Scaling", item, "margined mass", _fixed(total, 4), "kg", "calculated", "sim.delivery_relay", "DEC-010"))
             rows.append(_qty(f"{tag}_fraction", "Scaling", item, "fraction of 100 t", _fixed(fraction, 6), "1", "calculated", "sim.delivery_relay", "DEC-010"))
             rows.append(_qty(f"{tag}_landings", "Scaling", item, "landings at 100 t", str(landings), "count", "calculated", "sim.delivery_relay", "DEC-010"))
+    _append_intercluster_quantities(rows)
     return tuple(rows)
 
 
@@ -1382,7 +1798,12 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
             "It is not a measured traverse."
         ),
         "Relay orbit": _relay_introduction(),
-        "Scaling": "Linear replication of one cluster. Inter-cluster baselines, sensitivity, calibration, and correlator performance are not modeled, and no inter-cluster performance number is listed.",
+        "Scaling": (
+            "Linear replication of one cluster for delivered mass, landing count, and element headcount. "
+            "Inter-cluster sensitivity and the compact-core correlator rate are in the Inter-cluster scaling section (calculated). "
+            "Inter-cluster calibration remains unmodeled."
+        ),
+        "Inter-cluster scaling": _intercluster_introduction(),
     }
     for section in seen:
         body = [
