@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import math
+import socket
+import struct
+import urllib.request
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+import sim.site_fom_v3 as site_fom_v3
 from sim.extract_sites import theta_sub_earth_deg
 from sim.site_fom import Site, load_sites
 from sim.site_fom_v3 import (
@@ -404,3 +410,479 @@ def test_manifest_lists_only_pds_and_jaxa_urls() -> None:
     for site in manifest["sites"]:
         assert site["byte_ranges"]
         assert len(site["sha256"]) == 64
+
+
+def _sha(blob: bytes) -> str:
+    return hashlib.sha256(blob).hexdigest()
+
+
+def _forbid_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_args, **_kwargs):
+        raise AssertionError("test opened a socket")
+
+    monkeypatch.setattr(socket, "socket", fail)
+
+
+def _one_site_root(tmp_path: Path) -> Path:
+    data = tmp_path / "data"
+    data.mkdir(parents=True)
+    (data / "candidate_sites_v1.csv").write_text(
+        "site_id,lat_deg,lon_deg,mean_slope_deg,roughness_m,rf_quiet_proxy,starship_access_score\n"
+        "PAULI,-44.1,137.2,0.3575,1.2469,0.1287,0.5100\n",
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+def _manifest_bytes(label_sha: str, window_sha: str, change4_sha: str) -> bytes:
+    manifest = {
+        "tiles": [{"tile_id": site_fom_v3.CHANGE4_TILE_ID, "label_sha256": label_sha}],
+        "sites": [{"site_id": "PAULI", "sha256": window_sha}],
+        "change4": {"sha256": change4_sha},
+    }
+    return (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+
+
+def _plant_jaxa(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cache.mkdir(parents=True, exist_ok=True)
+    payloads = {
+        "MA_GDOP_001.dat": b"dat-bytes",
+        "MA_GDOP_001.lbl": b"lbl-bytes",
+        "LMAG_Format_en_V01.pdf": b"pdf-bytes",
+    }
+    for name, blob in payloads.items():
+        (cache / name).write_bytes(blob)
+    monkeypatch.setattr(site_fom_v3, "MAG_DAT_SHA256", _sha(payloads["MA_GDOP_001.dat"]))
+    monkeypatch.setattr(site_fom_v3, "MAG_LBL_SHA256", _sha(payloads["MA_GDOP_001.lbl"]))
+    monkeypatch.setattr(site_fom_v3, "MAG_PDF_SHA256", _sha(payloads["LMAG_Format_en_V01.pdf"]))
+
+
+def _patch_downloads(monkeypatch: pytest.MonkeyPatch, label: bytes, site_window: bytes, change4_window: bytes) -> None:
+    site_start = site_fom_v3._row_byte_range(1, 1, 1)[0]
+    change4_start = site_fom_v3._row_byte_range(2, 2, 2)[0]
+
+    def fake_fetch(url: str) -> bytes:
+        if url.endswith(".lbl") and url.startswith("https://pds-geosciences.wustl.edu/"):
+            return label
+        raise AssertionError(url)
+
+    def fake_ranges(url: str, ranges, expected_total: int):
+        if not url.startswith("https://pds-geosciences.wustl.edu/"):
+            raise AssertionError(url)
+        if expected_total != site_fom_v3.TILE_IMAGE_BYTES:
+            raise AssertionError(expected_total)
+        start = ranges[0][0]
+        if start == site_start:
+            return [site_window]
+        if start == change4_start:
+            return [change4_window]
+        raise AssertionError(ranges)
+
+    monkeypatch.setattr(site_fom_v3, "fetch_full", fake_fetch)
+    monkeypatch.setattr(site_fom_v3, "fetch_byte_ranges", fake_ranges)
+
+
+def _patch_rebuild_tail(monkeypatch: pytest.MonkeyPatch, change4_sha: str) -> None:
+    def fake_parse(_text: str, tile_id: str):
+        return replace(_equator_tile(), tile_id=tile_id)
+
+    def fake_pixels(_geo, _lat, _lon, _radius):
+        return [(1, 1, 0.0, 0.0)]
+
+    def fake_bounds(_pixels, *, lines, samples):
+        del lines, samples
+        return (1, 1, 1, 1)
+
+    def fake_change4_bounds(_geo):
+        return (2, 2, 2, 2)
+
+    def fake_change4(_cache, _geo, _stderr):
+        return {"sha256": change4_sha, "within_tolerance": True}
+
+    def fake_grid(_path):
+        return MagneticGrid(total_nt=(), sigma_nt=(), max_abs_hypot_gap_nt=0.0)
+
+    def fake_access(site, geo, _elev, *, row0, row1, col0, col1, window):
+        row = {key: "0" for key in site_fom_v3.ACCESS_COLUMNS}
+        row["site_id"] = site.site_id
+        row["tile_id"] = geo.tile_id
+        row["row_start"] = str(row0)
+        row["row_end"] = str(row1)
+        row["col_start"] = str(col0)
+        row["col_end"] = str(col1)
+        row["window_bytes"] = str(len(window))
+        row["window_sha256"] = hashlib.sha256(window).hexdigest()
+        return row
+
+    def fake_mag(site, _grid):
+        return {
+            "site_id": site.site_id,
+            "b_nt": "0.0000",
+            "b_nearest_nt": "0.00",
+            "nearest_lat_deg": "0.0",
+            "nearest_lon_deg": "0.0",
+            "b_sigma_nt": "999.00",
+            "sample_method": "bilinear_f",
+        }
+
+    monkeypatch.setattr(site_fom_v3, "parse_tile_label", fake_parse)
+    monkeypatch.setattr(site_fom_v3, "pixels_in_disk", fake_pixels)
+    monkeypatch.setattr(site_fom_v3, "window_bounds", fake_bounds)
+    monkeypatch.setattr(site_fom_v3, "_change4_bounds", fake_change4_bounds)
+    monkeypatch.setattr(site_fom_v3, "change4_check", fake_change4)
+    monkeypatch.setattr(site_fom_v3, "load_magnetic_grid", fake_grid)
+    monkeypatch.setattr(site_fom_v3, "_access_row", fake_access)
+    monkeypatch.setattr(site_fom_v3, "_magnetic_row", fake_mag)
+    monkeypatch.setattr(site_fom_v3, "write_outputs", lambda _root, _stderr=None: None)
+
+
+def test_rebuild_mismatch_leaves_the_manifest_unchanged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    _plant_jaxa(root / "data" / "raw", monkeypatch)
+    label = b"LABEL-BYTES\n"
+    site_window = b"site"
+    change4_window = b"c4w!"
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_LABEL_SHA256", _sha(label))
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_WINDOW_SHA256", _sha(change4_window))
+    recorded = _manifest_bytes(_sha(label), "0" * 64, _sha(change4_window))
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+    _patch_downloads(monkeypatch, label, site_window, change4_window)
+    _patch_rebuild_tail(monkeypatch, _sha(change4_window))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="PAULI window"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert manifest_path.read_bytes() == recorded
+    cache = root / "data" / "raw"
+    tile = site_fom_v3.CHANGE4_TILE_ID
+    assert not (cache / f"{tile}.lbl").exists()
+    assert not (cache / f"{tile}_r1_1_c1_1.bin").exists()
+    assert not (cache / f"{tile}_r2_2_c2_2.bin").exists()
+    assert list(cache.glob(".*")) == []
+
+
+def test_rebuild_does_not_overwrite_a_mismatched_cache_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    cache = root / "data" / "raw"
+    _plant_jaxa(cache, monkeypatch)
+    label = b"LABEL-BYTES\n"
+    site_window = b"site"
+    change4_window = b"c4w!"
+    tile = site_fom_v3.CHANGE4_TILE_ID
+    (cache / f"{tile}.lbl").write_bytes(label)
+    site_path = cache / f"{tile}_r1_1_c1_1.bin"
+    site_path.write_bytes(site_window)
+    (cache / f"{tile}_r2_2_c2_2.bin").write_bytes(change4_window)
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_LABEL_SHA256", _sha(label))
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_WINDOW_SHA256", _sha(change4_window))
+    recorded = _manifest_bytes(_sha(label), "0" * 64, _sha(change4_window))
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+
+    def fail_fetch(url: str) -> bytes:
+        raise AssertionError(url)
+
+    def fail_ranges(_url, _ranges, _expected_total):
+        raise AssertionError("cached window was downloaded again")
+
+    monkeypatch.setattr(site_fom_v3, "fetch_full", fail_fetch)
+    monkeypatch.setattr(site_fom_v3, "fetch_byte_ranges", fail_ranges)
+    _patch_rebuild_tail(monkeypatch, _sha(change4_window))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="PAULI window"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert manifest_path.read_bytes() == recorded
+    assert site_path.read_bytes() == site_window
+
+
+def test_accept_new_data_writes_the_new_hashes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    _plant_jaxa(root / "data" / "raw", monkeypatch)
+    label = b"NEW-LABEL\n"
+    # Finite elevations inside the synthetic label range, so the real validator passes.
+    site_window = struct.pack("<f", 1.0)
+    change4_window = struct.pack("<f", 2.0)
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_LABEL_SHA256", _sha(label))
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_WINDOW_SHA256", _sha(change4_window))
+    recorded = _manifest_bytes("1" * 64, "2" * 64, "3" * 64)
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+    _patch_downloads(monkeypatch, label, site_window, change4_window)
+    _patch_rebuild_tail(monkeypatch, _sha(change4_window))
+    site_fom_v3.rebuild(root, io.StringIO(), accept_new_data=True)
+    written = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert written["sites"][0]["sha256"] == _sha(site_window)
+    assert written["sites"][0]["sha256"] != "2" * 64
+    assert written["tiles"][0]["label_sha256"] == _sha(label)
+    assert written["tiles"][0]["label_sha256"] != "1" * 64
+    assert written["change4"]["sha256"] == _sha(change4_window)
+    cache = root / "data" / "raw"
+    tile = site_fom_v3.CHANGE4_TILE_ID
+    assert (cache / f"{tile}.lbl").read_bytes() == label
+    assert (cache / f"{tile}_r1_1_c1_1.bin").read_bytes() == site_window
+    assert (cache / f"{tile}_r2_2_c2_2.bin").read_bytes() == change4_window
+    assert list(cache.glob(".*")) == []
+
+
+def test_accept_new_data_still_rejects_a_bad_change4_window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    _plant_jaxa(root / "data" / "raw", monkeypatch)
+    label = b"LABEL-BYTES\n"
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_LABEL_SHA256", _sha(label))
+    recorded = _manifest_bytes(_sha(label), "0" * 64, "0" * 64)
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+    _patch_downloads(monkeypatch, label, b"site", b"c4w!")
+    _patch_rebuild_tail(monkeypatch, _sha(b"c4w!"))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="checked window"):
+        site_fom_v3.rebuild(root, io.StringIO(), accept_new_data=True)
+    assert manifest_path.read_bytes() == recorded
+    tile = site_fom_v3.CHANGE4_TILE_ID
+    assert not (root / "data" / "raw" / f"{tile}_r2_2_c2_2.bin").exists()
+
+
+def test_rejected_jaxa_download_is_not_cached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    recorded = _manifest_bytes("0" * 64, "0" * 64, "0" * 64)
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+
+    def fake_fetch(_url: str) -> bytes:
+        return b"not-the-product"
+
+    monkeypatch.setattr(site_fom_v3, "fetch_full", fake_fetch)
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="MA_GDOP_001.dat"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert manifest_path.read_bytes() == recorded
+    cache = root / "data" / "raw"
+    assert not cache.exists() or list(cache.iterdir()) == []
+    assert not (cache / "MA_GDOP_001.dat").exists()
+
+
+def test_symlink_cache_directories_are_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "data").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="symlinked data directory"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert list(outside.iterdir()) == []
+
+    root = _one_site_root(tmp_path / "repo2")
+    cache_target = tmp_path / "cache-target"
+    cache_target.mkdir()
+    (root / "data" / "raw").symlink_to(cache_target, target_is_directory=True)
+    recorded = _manifest_bytes("0" * 64, "0" * 64, "0" * 64)
+    (root / "data" / "extraction_manifest_v3.json").write_bytes(recorded)
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="symlinked cache directory"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert list(cache_target.iterdir()) == []
+
+
+def test_symlink_cache_file_is_not_followed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    cache = root / "data" / "raw"
+    cache.mkdir()
+    (cache / "MA_GDOP_001.lbl").write_bytes(b"lbl-bytes")
+    (cache / "LMAG_Format_en_V01.pdf").write_bytes(b"pdf-bytes")
+    monkeypatch.setattr(site_fom_v3, "MAG_LBL_SHA256", _sha(b"lbl-bytes"))
+    monkeypatch.setattr(site_fom_v3, "MAG_PDF_SHA256", _sha(b"pdf-bytes"))
+    monkeypatch.setattr(site_fom_v3, "MAG_DAT_SHA256", _sha(b"dat-bytes"))
+    escaped = tmp_path / "escaped.dat"
+    (cache / "MA_GDOP_001.dat").symlink_to(escaped)
+    recorded = _manifest_bytes("0" * 64, "0" * 64, "0" * 64)
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    manifest_path.write_bytes(recorded)
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="symlinked cache file"):
+        site_fom_v3.rebuild(root, io.StringIO())
+    assert not escaped.exists()
+    assert manifest_path.read_bytes() == recorded
+
+
+def test_atomic_cache_write_replaces_a_file_and_rejects_a_symlink(tmp_path: Path) -> None:
+    cache = tmp_path / "raw"
+    cache.mkdir()
+    path = cache / "window.bin"
+    site_fom_v3._atomic_write_bytes(path, b"abc")
+    assert path.read_bytes() == b"abc"
+    assert list(cache.glob(".*")) == []
+    link = cache / "linked.bin"
+    link.symlink_to(tmp_path / "outside.bin")
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="symlinked cache file"):
+        site_fom_v3._atomic_write_bytes(link, b"zzz")
+    assert not (tmp_path / "outside.bin").exists()
+    assert path.read_bytes() == b"abc"
+
+
+def test_redirects_stay_on_the_https_allowlist() -> None:
+    handler = site_fom_v3._AllowlistedRedirect()
+    request = urllib.request.Request("https://pds-geosciences.wustl.edu/a.lbl")
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="refusing URL"):
+        handler.redirect_request(request, None, 302, "Found", {}, "http://pds-geosciences.wustl.edu/a.lbl")
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="refusing URL"):
+        handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example/a.lbl")
+    allowed = handler.redirect_request(
+        request, None, 302, "Found", {}, "https://data.darts.isas.jaxa.jp/moved.lbl"
+    )
+    assert allowed is not None
+    assert allowed.full_url == "https://data.darts.isas.jaxa.jp/moved.lbl"
+    relative = handler.redirect_request(request, None, 302, "Found", {}, "b.lbl")
+    assert relative is not None
+    assert relative.full_url == "https://pds-geosciences.wustl.edu/b.lbl"
+
+
+def test_fetch_full_uses_the_allowlist_and_caps_the_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+
+    class Response:
+        status = 200
+
+        def read(self, n: int = -1) -> bytes:
+            seen["n"] = n
+            return b"ok"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def spy_build(*handlers):
+        seen["handlers"] = handlers
+
+        class Opener:
+            def open(self, _request, timeout=None):
+                seen["timeout"] = timeout
+                return Response()
+
+        return Opener()
+
+    monkeypatch.setattr(urllib.request, "build_opener", spy_build)
+    assert site_fom_v3.fetch_full("https://pds-geosciences.wustl.edu/x.lbl") == b"ok"
+    handlers = seen["handlers"]
+    assert isinstance(handlers, tuple)
+    assert any(
+        handler is site_fom_v3._AllowlistedRedirect or isinstance(handler, site_fom_v3._AllowlistedRedirect)
+        for handler in handlers
+    )
+    assert seen["n"] == site_fom_v3.MAX_FULL_DOWNLOAD_BYTES + 1
+    assert seen["timeout"] == 120
+
+
+def test_full_download_rejects_an_overlong_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(site_fom_v3, "MAX_FULL_DOWNLOAD_BYTES", 4)
+
+    class Response:
+        status = 200
+
+        def __init__(self) -> None:
+            self.amounts: list[int] = []
+
+        def read(self, n: int = -1) -> bytes:
+            self.amounts.append(n)
+            if n is None or n < 0:
+                return b"x" * 100
+            return b"x" * n
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    response = Response()
+
+    class Opener:
+        def open(self, _request, timeout=None):
+            return response
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_handlers: Opener())
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="exceeds 4 bytes"):
+        site_fom_v3.fetch_full("https://data.darts.isas.jaxa.jp/grid.dat")
+    assert response.amounts == [5]
+
+
+def test_content_range_must_match_the_requested_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    total = site_fom_v3.TILE_IMAGE_BYTES
+    amounts: list[int] = []
+
+    class Response:
+        def __init__(self, status: int, body: bytes, content_range: str | None) -> None:
+            self.status = status
+            self._body = body
+            self._range = content_range
+
+        def read(self, n: int = -1) -> bytes:
+            amounts.append(n)
+            if n is None or n < 0:
+                data = self._body
+                self._body = b""
+                return data
+            data = self._body[:n]
+            self._body = self._body[n:]
+            return data
+
+        def getheader(self, name: str) -> str | None:
+            if name.lower() == "content-range":
+                return self._range
+            return None
+
+    class Connection:
+        def __init__(self, response: Response) -> None:
+            self._response = response
+
+        def request(self, _method, _path, body=None, headers=None) -> None:
+            del body, headers
+
+        def getresponse(self) -> Response:
+            return self._response
+
+        def close(self) -> None:
+            return None
+
+    def install(response: Response) -> None:
+        monkeypatch.setattr(
+            site_fom_v3.http.client,
+            "HTTPSConnection",
+            lambda *_args, **_kwargs: Connection(response),
+        )
+
+    url = "https://pds-geosciences.wustl.edu/tile.img"
+    install(Response(206, b"abcd", f"bytes 0-3/{total}"))
+    assert site_fom_v3.fetch_byte_range(url, 0, 3, total) == b"abcd"
+    assert amounts[-1] == 5
+
+    install(Response(206, b"abcd", f"bytes 0-9/{total}"))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="Content-Range"):
+        site_fom_v3.fetch_byte_range(url, 0, 3, total)
+
+    install(Response(206, b"abcd", f"bytes 1-4/{total}"))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="Content-Range"):
+        site_fom_v3.fetch_byte_range(url, 0, 3, total)
+
+    install(Response(200, b"abcd", f"bytes 0-3/{total}"))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="HTTP 200"):
+        site_fom_v3.fetch_byte_range(url, 0, 3, total)
+
+    huge = Response(200, b"x" * 1000, None)
+    install(huge)
+    amounts.clear()
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="exceeds 4 bytes"):
+        site_fom_v3.fetch_byte_range(url, 0, 3, total)
+    assert amounts == [5]
+    assert len(huge._body) == 995
+
+
+def test_accept_new_data_requires_rebuild() -> None:
+    err = io.StringIO()
+    assert site_fom_v3.main(["--accept-new-data"], stderr=err) == 1
+    assert "--accept-new-data requires --rebuild" in err.getvalue()
+    args = site_fom_v3.build_parser().parse_args(["--rebuild", "--accept-new-data"])
+    assert args.rebuild is True
+    assert args.accept_new_data is True

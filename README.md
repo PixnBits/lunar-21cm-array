@@ -52,7 +52,7 @@ Not accepted. DEC-003 remains the ranking of record. The default command does no
 python3 -m sim.site_fom_v3
 ```
 
-`python3 -m sim.site_fom_v3 --rebuild` reads cached SLDEM2015 tiles and the JAXA magnetic grid under `data/raw/` and rewrites the derived tables.
+`python3 -m sim.site_fom_v3 --rebuild` reads cached SLDEM2015 tiles and the JAXA magnetic grid under `data/raw/` and rewrites the derived tables. It compares every cached or downloaded SLDEM window and label to `data/extraction_manifest_v3.json` and stops if a SHA-256 differs. Pass `--accept-new-data` with `--rebuild` to record the new hashes. The JAXA grid and the Chang'e-4 reference stay pinned to their checked SHA-256.
 
 ## Legacy site FoM (min-max)
 

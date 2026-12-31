@@ -17,7 +17,9 @@ remains in the access input is an open sub-decision.
 
 The default command reads the derived tables and does not use the network.
 `--rebuild` reads `data/raw/` and range-fetches any missing SLDEM2015
-windows. It refuses to invent an elevation or a field value.
+windows. It compares those windows and labels with the extraction manifest
+and stops if a SHA-256 differs, unless `--accept-new-data` is set. It
+refuses to invent an elevation or a field value.
 
 Threshold labels:
 - Disk radius 500 m: assumption. Not a published Starship ellipse.
@@ -48,7 +50,9 @@ import hashlib
 import http.client
 import json
 import math
+import os
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -2130,13 +2134,46 @@ def _require_https(url: str) -> urllib.parse.SplitResult:
     return parsed
 
 
+class _AllowlistedRedirect(urllib.request.HTTPRedirectHandler):
+    """Apply the HTTPS host allowlist to every redirect target."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        absolute = urllib.parse.urljoin(req.full_url, newurl)
+        _require_https(absolute)
+        return super().redirect_request(req, fp, code, msg, headers, absolute)
+
+
+# Largest full object is MA_GDOP_001.dat at 6,186,240 bytes. The format PDF
+# is 387,347 bytes and the tile labels are smaller. A full-tile image is never
+# a full download; range reads are capped at the requested length instead.
+MAX_FULL_DOWNLOAD_BYTES = 8_000_000
+
+
+def _read_capped(response: object, limit: int) -> bytes:
+    """Read at most ``limit`` bytes. One extra byte detects an overlong body."""
+    if limit < 0:
+        raise SiteFomV3Error("negative response limit")
+    reader = getattr(response, "read")
+    blob = reader(limit + 1)
+    if isinstance(blob, bytearray):
+        blob = bytes(blob)
+    if not isinstance(blob, bytes):
+        raise SiteFomV3Error("response body is not bytes")
+    if len(blob) > limit:
+        raise SiteFomV3Error(f"response exceeds {limit} bytes")
+    return blob
+
+
 def fetch_full(url: str) -> bytes:
     _require_https(url)
     request = urllib.request.Request(url, headers={"User-Agent": "lunar-21cm-array/site_fom_v3"})
+    opener = urllib.request.build_opener(_AllowlistedRedirect)
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with opener.open(request, timeout=120) as response:
             status = getattr(response, "status", 200)
-            body = response.read()
+            body = _read_capped(response, MAX_FULL_DOWNLOAD_BYTES)
+    except SiteFomV3Error:
+        raise
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise SiteFomV3Error(f"download failed for {url}: {exc}") from exc
     if status != 200:
@@ -2158,19 +2195,25 @@ def _accept_range_body(
     header = f"bytes={start}-{end}"
     if status != 206:
         raise SiteFomV3Error(f"range {header} for {path} returned HTTP {status}; expected 206")
-    if content_range is None or "/" not in content_range:
-        raise SiteFomV3Error("range response is missing Content-Range")
-    total_text = content_range.rsplit("/", 1)[-1].strip()
-    try:
-        total = int(total_text)
-    except ValueError as exc:
-        raise SiteFomV3Error(f"unreadable Content-Range total: {content_range}") from exc
+    expected_header = f"bytes {start}-{end}/{expected_total}"
+    if content_range is None or content_range.strip() != expected_header:
+        raise SiteFomV3Error(
+            f"Content-Range is {content_range!r}; expected {expected_header}"
+        )
     expected_len = end - start + 1
     if len(body) != expected_len:
         raise SiteFomV3Error(f"range {header} returned {len(body)} bytes; expected {expected_len}")
-    if total != expected_total:
-        raise SiteFomV3Error(f"remote image size is {total} bytes; expected {expected_total}")
     return body
+
+
+def _read_range_response(response: object, start: int, end: int) -> tuple[int, str | None, bytes]:
+    """Status first, then at most the requested length plus one byte."""
+    status = int(getattr(response, "status"))
+    getheader = getattr(response, "getheader")
+    content_range = getheader("Content-Range")
+    expected_len = end - start + 1
+    body = _read_capped(response, expected_len)
+    return status, content_range, body
 
 
 def fetch_byte_range(url: str, start: int, end: int, expected_total: int) -> bytes:
@@ -2192,9 +2235,9 @@ def fetch_byte_range(url: str, start: int, end: int, expected_total: int) -> byt
                 },
             )
             response = conn.getresponse()
-            body = response.read()
-            status = response.status
-            content_range = response.getheader("Content-Range")
+            status, content_range, body = _read_range_response(response, start, end)
+        except SiteFomV3Error:
+            raise
         except (http.client.HTTPException, TimeoutError, OSError) as exc:
             last_error = exc
             continue
@@ -2242,12 +2285,12 @@ def _fetch_range_chunk(
                     },
                 )
                 response = conn.getresponse()
-                body = response.read()
+                status, content_range, body = _read_range_response(response, start, end)
                 bodies.append(
                     _accept_range_body(
                         body,
-                        response.status,
-                        response.getheader("Content-Range"),
+                        status,
+                        content_range,
                         start,
                         end,
                         expected_total,
@@ -2368,22 +2411,143 @@ def parse_tile_label(text: str, tile_id: str) -> TileGeometry:
     )
 
 
-def _load_cached_label(cache: Path, tile_id: str, stderr: TextIO) -> tuple[str, str]:
-    path = cache / f"{tile_id}.lbl"
-    url = tile_label_url(tile_id)
-    if path.is_file():
-        text = path.read_text(encoding="utf-8", errors="replace")
-    else:
-        print(f"fetch label {tile_id}", file=stderr)
-        blob = fetch_full(url)
-        path.write_bytes(blob)
-        text = blob.decode("utf-8", errors="replace")
-    digest = _sha256(text.encode("utf-8"))
-    # The on-disk file is the hash input. Re-read bytes so a decode round-trip
-    # cannot change the recorded checksum.
-    digest = _sha256(path.read_bytes())
+def _require_real_cache_dir(cache: Path) -> None:
+    """Reject a symlinked data directory or cache directory, including dangling links."""
+    data_dir = cache.parent
+    if data_dir.is_symlink():
+        raise SiteFomV3Error(f"refusing symlinked data directory: {data_dir}")
+    if cache.is_symlink():
+        raise SiteFomV3Error(f"refusing symlinked cache directory: {cache}")
+    if data_dir.exists() and not data_dir.is_dir():
+        raise SiteFomV3Error(f"data path is not a directory: {data_dir}")
+    if cache.exists() and not cache.is_dir():
+        raise SiteFomV3Error(f"cache path is not a directory: {cache}")
+
+
+def _read_regular_cache(path: Path) -> bytes | None:
+    """Return a real cache file. A symlink, including a dangling one, is refused."""
+    if path.is_symlink():
+        raise SiteFomV3Error(f"refusing symlinked cache file: {path.name}")
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise SiteFomV3Error(f"cache path is not a file: {path.name}")
+    return path.read_bytes()
+
+
+def _atomic_write_bytes(path: Path, blob: bytes) -> None:
+    """Write an exclusive temp file in the same directory and rename it into place."""
+    if path.is_symlink():
+        raise SiteFomV3Error(f"refusing symlinked cache file: {path.name}")
+    directory = path.parent
+    if directory.is_symlink() or not directory.is_dir():
+        raise SiteFomV3Error(f"refusing cache write outside a real directory: {directory}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=directory)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(blob)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.is_symlink():
+            raise SiteFomV3Error(f"refusing symlinked cache file: {path.name}")
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path.is_symlink() or tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _mkdir_real_cache(cache: Path) -> None:
+    _require_real_cache_dir(cache)
+    if not cache.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+    if cache.is_symlink() or not cache.is_dir():
+        raise SiteFomV3Error(f"refusing symlinked cache directory: {cache}")
+
+
+def _commit_cache_files(cache: Path, pending: Mapping[Path, bytes]) -> None:
+    if not pending:
+        return
+    _mkdir_real_cache(cache)
+    for path, blob in pending.items():
+        if path.parent != cache:
+            raise SiteFomV3Error(f"refusing cache write outside data/raw: {path.name}")
+        _atomic_write_bytes(path, blob)
+
+
+def _cached_or_download(path: Path, url: str, stderr: TextIO, label: str) -> tuple[bytes, bool]:
+    """Return bytes and whether they still need a cache write. Nothing is written here."""
+    existing = _read_regular_cache(path)
+    if existing is not None:
+        return existing, False
+    print(f"fetch {label}", file=stderr)
+    return fetch_full(url), True
+
+
+@dataclass(frozen=True)
+class _SldemPins:
+    labels: dict[str, str]
+    windows: dict[str, str]
+    change4: str | None
+
+
+def _sldem_pins(manifest: dict[str, object] | None) -> _SldemPins:
+    labels: dict[str, str] = {}
+    windows: dict[str, str] = {}
+    change4: str | None = None
+    if manifest is None:
+        return _SldemPins(labels, windows, change4)
+    tiles = manifest.get("tiles")
+    if isinstance(tiles, list):
+        for entry in tiles:
+            if isinstance(entry, dict) and entry.get("tile_id") and entry.get("label_sha256"):
+                labels[str(entry["tile_id"])] = str(entry["label_sha256"])
+    sites = manifest.get("sites")
+    if isinstance(sites, list):
+        for entry in sites:
+            if isinstance(entry, dict) and entry.get("site_id") and entry.get("sha256"):
+                windows[str(entry["site_id"])] = str(entry["sha256"])
+    block = manifest.get("change4")
+    if isinstance(block, dict) and block.get("sha256"):
+        change4 = str(block["sha256"])
+    return _SldemPins(labels, windows, change4)
+
+
+def _require_manifest_hash(
+    kind: str,
+    got: str,
+    recorded: str | None,
+    *,
+    accept_new_data: bool,
+) -> None:
+    if recorded == got:
+        return
+    if accept_new_data:
+        return
+    if recorded is None:
+        raise SiteFomV3Error(
+            f"{kind} has no SHA-256 in the extraction manifest; "
+            "pass --accept-new-data to record it"
+        )
+    raise SiteFomV3Error(
+        f"{kind} SHA-256 is {got}; extraction manifest has {recorded}. "
+        "Pass --accept-new-data to record the new hash"
+    )
+
+
+def _require_change4_label(tile_id: str, digest: str) -> None:
     if tile_id == CHANGE4_TILE_ID and digest != CHANGE4_LABEL_SHA256:
         raise SiteFomV3Error(f"{tile_id} label SHA-256 is {digest}; expected the checked label")
+
+
+def _load_cached_label(cache: Path, tile_id: str, stderr: TextIO) -> tuple[str, str]:
+    path = cache / f"{tile_id}.lbl"
+    blob, _needs_write = _cached_or_download(path, tile_label_url(tile_id), stderr, f"label {tile_id}")
+    # Hash the raw bytes. A decode round-trip would hide a CRLF label.
+    digest = _sha256(blob)
+    _require_change4_label(tile_id, digest)
+    text = blob.decode("utf-8", errors="replace")
     return text, digest
 
 
@@ -2391,6 +2555,65 @@ def _row_byte_range(row: int, col0: int, col1: int) -> tuple[int, int]:
     start = row * TILE_RECORD_BYTES + col0 * 4
     end = row * TILE_RECORD_BYTES + (col1 + 1) * 4 - 1
     return start, end
+
+
+def _window_cache_path(cache: Path, tile_id: str, row0: int, row1: int, col0: int, col1: int) -> Path:
+    return cache / f"{tile_id}_r{row0}_{row1}_c{col0}_{col1}.bin"
+
+
+def _window_bytes(
+    cache: Path,
+    tile_id: str,
+    row0: int,
+    row1: int,
+    col0: int,
+    col1: int,
+    *,
+    stderr: TextIO,
+) -> tuple[bytes, list[dict[str, int]], bool]:
+    """Return the raw window, its byte ranges, and whether a cache write is still required."""
+    n_cols = col1 - col0 + 1
+    cache_path = _window_cache_path(cache, tile_id, row0, row1, col0, col1)
+    expected_bytes = (row1 - row0 + 1) * n_cols * 4
+    spans = [_row_byte_range(row, col0, col1) for row in range(row0, row1 + 1)]
+    ranges = [
+        {"row": row, "start": start, "end": end}
+        for row, (start, end) in zip(range(row0, row1 + 1), spans)
+    ]
+    cached = _read_regular_cache(cache_path)
+    if cached is not None and len(cached) == expected_bytes:
+        return cached, ranges, False
+    print(f"fetch window {tile_id} rows {row0}-{row1} cols {col0}-{col1}", file=stderr)
+    pieces = fetch_byte_ranges(tile_image_url(tile_id), spans, TILE_IMAGE_BYTES)
+    blob = b"".join(pieces)
+    if len(blob) != expected_bytes:
+        raise SiteFomV3Error(
+            f"window {cache_path.name} has {len(blob)} bytes; expected {expected_bytes}"
+        )
+    return blob, ranges, True
+
+
+def _elevations_from_window(
+    blob: bytes,
+    row0: int,
+    row1: int,
+    col0: int,
+    col1: int,
+    cache_name: str,
+) -> dict[tuple[int, int], float]:
+    n_cols = col1 - col0 + 1
+    expected_bytes = (row1 - row0 + 1) * n_cols * 4
+    if len(blob) != expected_bytes:
+        raise SiteFomV3Error(f"window {cache_name} has {len(blob)} bytes; expected {expected_bytes}")
+    values = _decode_le_f32(blob)
+    elev: dict[tuple[int, int], float] = {}
+    index = 0
+    for row in range(row0, row1 + 1):
+        for col in range(col0, col1 + 1):
+            sample_km = float(values[index])
+            index += 1
+            elev[(row, col)] = sample_km * 1000.0
+    return elev
 
 
 def load_window(
@@ -2403,37 +2626,22 @@ def load_window(
     *,
     stderr: TextIO,
 ) -> tuple[dict[tuple[int, int], float], bytes, list[dict[str, int]]]:
-    """Return elevations in meters, the raw window, and inclusive byte ranges."""
-    n_cols = col1 - col0 + 1
-    ranges: list[dict[str, int]] = []
-    url = tile_image_url(tile_id)
-    cache_name = f"{tile_id}_r{row0}_{row1}_c{col0}_{col1}.bin"
-    cache_path = cache / cache_name
-    expected_bytes = (row1 - row0 + 1) * n_cols * 4
-    if cache_path.is_file() and cache_path.stat().st_size == expected_bytes:
-        blob = cache_path.read_bytes()
-        for row in range(row0, row1 + 1):
-            start, end = _row_byte_range(row, col0, col1)
-            ranges.append({"row": row, "start": start, "end": end})
-    else:
-        print(f"fetch window {tile_id} rows {row0}-{row1} cols {col0}-{col1}", file=stderr)
-        spans = [_row_byte_range(row, col0, col1) for row in range(row0, row1 + 1)]
-        pieces = fetch_byte_ranges(url, spans, TILE_IMAGE_BYTES)
-        for row, (start, end) in zip(range(row0, row1 + 1), spans):
-            ranges.append({"row": row, "start": start, "end": end})
-        blob = b"".join(pieces)
-        cache_path.write_bytes(blob)
-    if len(blob) != expected_bytes:
-        raise SiteFomV3Error(f"window {cache_name} has {len(blob)} bytes; expected {expected_bytes}")
-    values = _decode_le_f32(blob)
-    elev: dict[tuple[int, int], float] = {}
-    index = 0
-    for row in range(row0, row1 + 1):
-        for col in range(col0, col1 + 1):
-            sample_km = float(values[index])
-            index += 1
-            elev[(row, col)] = sample_km * 1000.0
-    return elev, blob, ranges
+    """Return elevations in meters, the raw window, and inclusive byte ranges.
+
+    This does not write the cache. The caller stores the bytes only after the hash gate.
+    """
+    blob, ranges, _needs_write = _window_bytes(
+        cache, tile_id, row0, row1, col0, col1, stderr=stderr
+    )
+    cache_name = _window_cache_path(cache, tile_id, row0, row1, col0, col1).name
+    return _elevations_from_window(blob, row0, row1, col0, col1, cache_name), blob, ranges
+
+
+def _change4_bounds(geo: TileGeometry) -> tuple[int, int, int, int]:
+    row_f, col_f = geo.continuous_index(CHANGE4_LAT_DEG, CHANGE4_LON_DEG)
+    row0 = math.floor(row_f) - 1
+    col0 = math.floor(col_f) - 1
+    return row0, row0 + 3, col0, col0 + 3
 
 
 def _validate_km(elev_m: Mapping[tuple[int, int], float], geo: TileGeometry) -> None:
@@ -2474,10 +2682,7 @@ def change4_check(cache: Path, geo: TileGeometry, stderr: TextIO) -> dict[str, o
     if geo.tile_id != CHANGE4_TILE_ID:
         raise SiteFomV3Error("Chang'e-4 check requires the 60S-30S / 135-180 tile")
     row_f, col_f = geo.continuous_index(CHANGE4_LAT_DEG, CHANGE4_LON_DEG)
-    row0 = math.floor(row_f) - 1
-    col0 = math.floor(col_f) - 1
-    row1 = row0 + 3
-    col1 = col0 + 3
+    row0, row1, col0, col1 = _change4_bounds(geo)
     elev_m, blob, ranges = load_window(cache, geo.tile_id, row0, row1, col0, col1, stderr=stderr)
     digest = _sha256(blob)
     if digest != CHANGE4_WINDOW_SHA256:
@@ -2731,24 +2936,119 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def rebuild(root: Path, stderr: TextIO) -> None:
+def _stage_cache(pending: dict[Path, bytes], path: Path, blob: bytes, needs_write: bool) -> None:
+    if not needs_write:
+        return
+    previous = pending.get(path)
+    if previous is not None and previous != blob:
+        raise SiteFomV3Error(f"two different payloads for {path.name}")
+    pending[path] = blob
+
+
+def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> None:
     cache = root / "data" / "raw"
-    cache.mkdir(parents=True, exist_ok=True)
+    _require_real_cache_dir(cache)
+    manifest_path = root / "data" / "extraction_manifest_v3.json"
+    if manifest_path.is_symlink():
+        raise SiteFomV3Error("refusing symlinked extraction manifest")
+    if manifest_path.is_file():
+        pins = _sldem_pins(_load_manifest(manifest_path))
+    elif accept_new_data:
+        pins = _sldem_pins(None)
+    else:
+        raise SiteFomV3Error(
+            "missing extraction_manifest_v3.json; pass --accept-new-data to record SLDEM hashes"
+        )
     sites = load_sites(root / "data" / "candidate_sites_v1.csv")
     dat_path = cache / "MA_GDOP_001.dat"
     lbl_path = cache / "MA_GDOP_001.lbl"
     pdf_path = cache / "LMAG_Format_en_V01.pdf"
+    jaxa: list[tuple[Path, bytes, bool]] = []
     for path, url, digest in (
         (dat_path, MAG_DAT_URL, MAG_DAT_SHA256),
         (lbl_path, MAG_LBL_URL, MAG_LBL_SHA256),
         (pdf_path, MAG_PDF_URL, MAG_PDF_SHA256),
     ):
-        if not path.is_file():
-            print(f"fetch {path.name}", file=stderr)
-            path.write_bytes(fetch_full(url))
-        got = _sha256(path.read_bytes())
+        blob, needs_write = _cached_or_download(path, url, stderr, path.name)
+        got = _sha256(blob)
         if got != digest:
             raise SiteFomV3Error(f"{path.name} SHA-256 is {got}; expected {digest}")
+        jaxa.append((path, blob, needs_write))
+    needed: list[str] = []
+    for site in sites:
+        tile_id = tile_id_for(site.lat_deg, site.lon_deg)
+        if tile_id not in needed:
+            needed.append(tile_id)
+    # The Chang'e-4 tile is one of the site tiles; still name it explicitly.
+    if CHANGE4_TILE_ID not in needed:
+        needed.append(CHANGE4_TILE_ID)
+    labels: list[tuple[str, Path, bytes, bool]] = []
+    for tile_id in needed:
+        path = cache / f"{tile_id}.lbl"
+        blob, needs_write = _cached_or_download(
+            path, tile_label_url(tile_id), stderr, f"label {tile_id}"
+        )
+        labels.append((tile_id, path, blob, needs_write))
+    geometries: dict[str, TileGeometry] = {}
+    for tile_id, _path, blob, _needs_write in labels:
+        geometries[tile_id] = parse_tile_label(blob.decode("utf-8", errors="replace"), tile_id)
+    change4_geo = geometries[CHANGE4_TILE_ID]
+    change4_rows = _change4_bounds(change4_geo)
+    change4_path = _window_cache_path(cache, CHANGE4_TILE_ID, *change4_rows)
+    change4_blob, _change4_ranges, change4_new = _window_bytes(
+        cache,
+        CHANGE4_TILE_ID,
+        change4_rows[0],
+        change4_rows[1],
+        change4_rows[2],
+        change4_rows[3],
+        stderr=stderr,
+    )
+    site_windows: list[tuple[str, Path, bytes, bool]] = []
+    for site in sites:
+        tile_id = tile_id_for(site.lat_deg, site.lon_deg)
+        geo = geometries[tile_id]
+        pixels = pixels_in_disk(geo, site.lat_deg, site.lon_deg, COVER_RADIUS_M)
+        bounds = window_bounds(pixels, lines=geo.lines, samples=geo.samples)
+        path = _window_cache_path(cache, tile_id, *bounds)
+        blob, _ranges, needs_write = _window_bytes(cache, tile_id, *bounds, stderr=stderr)
+        site_windows.append((site.site_id, path, blob, needs_write))
+    for tile_id, _path, blob, _needs_write in labels:
+        _require_manifest_hash(
+            f"{tile_id} label",
+            _sha256(blob),
+            pins.labels.get(tile_id),
+            accept_new_data=accept_new_data,
+        )
+    for site_id, _path, blob, _needs_write in site_windows:
+        _require_manifest_hash(
+            f"{site_id} window",
+            _sha256(blob),
+            pins.windows.get(site_id),
+            accept_new_data=accept_new_data,
+        )
+    _require_manifest_hash(
+        "Chang'e-4 window",
+        _sha256(change4_blob),
+        pins.change4,
+        accept_new_data=accept_new_data,
+    )
+    for tile_id, _path, blob, _needs_write in labels:
+        _require_change4_label(tile_id, _sha256(blob))
+    change4_digest = _sha256(change4_blob)
+    if change4_digest != CHANGE4_WINDOW_SHA256:
+        raise SiteFomV3Error(
+            f"Chang'e-4 window SHA-256 is {change4_digest}; expected the checked window"
+        )
+    pending: dict[Path, bytes] = {}
+    for path, blob, needs_write in jaxa:
+        _stage_cache(pending, path, blob, needs_write)
+    for _tile_id, path, blob, needs_write in labels:
+        _stage_cache(pending, path, blob, needs_write)
+    _stage_cache(pending, change4_path, change4_blob, change4_new)
+    for _site_id, path, blob, needs_write in site_windows:
+        _stage_cache(pending, path, blob, needs_write)
+    _commit_cache_files(cache, pending)
     grid = load_magnetic_grid(dat_path)
     geometries: dict[str, TileGeometry] = {}
     label_sha: dict[str, str] = {}
@@ -2780,6 +3080,8 @@ def rebuild(root: Path, stderr: TextIO) -> None:
         access = _access_row(
             site, geo, elev_m, row0=row0, row1=row1, col0=col0, col1=col1, window=blob
         )
+        if access["window_sha256"] != _sha256(blob):
+            raise SiteFomV3Error(f"{site.site_id} access checksum does not match the window bytes")
         access_rows.append(access)
         mag_rows.append(_magnetic_row(site, grid))
         site_manifest.append(
@@ -2795,7 +3097,7 @@ def rebuild(root: Path, stderr: TextIO) -> None:
                 "col_end": col1,
                 "byte_ranges": ranges,
                 "window_bytes": len(blob),
-                "sha256": access["window_sha256"],
+                "sha256": _sha256(blob),
                 "centred_access_5": access["centred_access_5"],
                 "foot5_offset_m": access["foot5_offset_m"],
                 "foot5_bearing_deg": access["foot5_bearing_deg"],
@@ -3011,6 +3313,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read data/raw and range-fetch missing SLDEM2015 windows, then rewrite the tables.",
     )
+    parser.add_argument(
+        "--accept-new-data",
+        action="store_true",
+        help="With --rebuild, record SLDEM window and label SHA-256 values that differ from the manifest.",
+    )
     return parser
 
 
@@ -3020,8 +3327,10 @@ def main(argv: Sequence[str] | None = None, stderr: TextIO | None = None) -> int
     args = build_parser().parse_args(argv)
     root = repo_root()
     try:
+        if args.accept_new_data and not args.rebuild:
+            raise SiteFomV3Error("--accept-new-data requires --rebuild")
         if args.rebuild:
-            rebuild(root, stderr)
+            rebuild(root, stderr, accept_new_data=args.accept_new_data)
         else:
             write_outputs(root, stderr)
     except SiteFomV3Error as exc:
