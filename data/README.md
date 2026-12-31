@@ -27,3 +27,15 @@ Elevation windows downloaded by `sim.extract_sites` are cached under `data/raw/`
 ## `magnetic_flags_v2.csv`
 
 Unscored qualitative flags for the same 13 sites. A flag is a published basin-scale description, not a field sampled on the footprint. The adopted ranking copies `magnetic_flag` and does not score it. `not_identified` does not establish a weak field. The v2 note is [`docs/site-ranking-v2.md`](../docs/site-ranking-v2.md).
+
+## `site_access_v3.csv`
+
+Terrain access for the same 13 sites, calculated from SLDEM2015 512 px/deg windows. The 100 m disk radius is an assumption. The 15 deg slope limit and the 20 m roughness limit are planning estimates, not a Starship specification. Latitude is not an input. The 500 m columns are a diagnostic and are not in the FoM. The note is [`docs/site-ranking-v3.md`](../docs/site-ranking-v3.md).
+
+## `magnetic_samples_v3.csv`
+
+Bilinear total intensity from JAXA/PDS product MA_GDOP_001 at each candidate. The grid is at 30 km altitude. `b_sigma_nt` is 999.00 where the label says the error was not estimated. The proposed ranking reports the column and does not score it.
+
+## `extraction_manifest_v3.json`
+
+PDS tile identity, the Chang'e-4 elevation check, the byte ranges and SHA-256 of each 512 px/deg window, and the JAXA magnetic product URL and SHA-256. The windows and the magnetic grid stay in `data/raw/` and are not part of the source tree. The file has no timestamps other than the retrieval date of this study.

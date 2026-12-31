@@ -1,0 +1,1657 @@
+{
+  "retrieval_date": "2026-12-31",
+  "dataset_id": "LRO-L-LOLA-4-GDR-V1.0",
+  "pixels_per_degree": 512,
+  "body_radius_km": 1737.4,
+  "equator_m_per_px": "59.2253",
+  "ns_baseline_m": "118.4506",
+  "label_map_scale_km": "0.0592252938",
+  "image_bytes_per_tile": 1415577600,
+  "registration": "pixel",
+  "access_definition": {
+    "ellipse_radius_m": 100.0,
+    "ellipse_radius_label": "assumption",
+    "diagnostic_radius_m": 500.0,
+    "diagnostic_label": "not in the FoM",
+    "slope_limit_deg": 15.0,
+    "slope_limit_label": "planning estimate",
+    "slope_limit_note": "Le Conte et al. 2023 arXiv:2307.11616 rover incline; not a Starship specification",
+    "roughness_limit_m": 20.0,
+    "roughness_limit_label": "planning estimate",
+    "roughness_limit_note": "Le Conte et al. 2023 arXiv:2307.11616, under 20 m on a 200 m scale",
+    "component_weights": "equal",
+    "component_weights_label": "assumption",
+    "latitude_in_score": false
+  },
+  "sldem2015_128_label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/global/float_img/sldem2015_128_60s_60n_000_360_float.lbl",
+  "sldem2015_128_note": "7 km slope and roughness are the v1 windows, not recomputed here",
+  "magnetic": {
+    "product_id": "MA_GDOP_001",
+    "dataset_id": "SLN-L-LMAG-5-MA-GRID-OPTION-V1.0",
+    "altitude_km": 30.0,
+    "data_url": "https://data.darts.isas.jaxa.jp/pub/pds3/sln-l-lmag-5-ma-grid-option-v1.0/data/MA_GDOP_001.dat",
+    "label_url": "https://data.darts.isas.jaxa.jp/pub/pds3/sln-l-lmag-5-ma-grid-option-v1.0/data/MA_GDOP_001.lbl",
+    "format_pdf_url": "https://data.darts.isas.jaxa.jp/pub/pds3/sln-l-lmag-5-ma-grid-option-v1.0/document/LMAG_Format_en_V01.pdf",
+    "data_sha256": "f7be611d77e96afb5a6ec9e6631f8fe2824fcc96984c7b32dd9de0378e63852d",
+    "label_sha256": "cc6486a15a6ebbc5b53f614c9b08f7cd774282a1513539e602c137612a169483",
+    "format_pdf_sha256": "4941770ee1eb070ab2e445905d4395605acf5fbb76ac0e3a3597cb876c1f9393",
+    "data_bytes": 6186240,
+    "records": 64440,
+    "f_max_nt": "24.42",
+    "f_max_lat_deg": -20.0,
+    "f_max_lon_deg": -123.5,
+    "f_min_nt": "0.00",
+    "f_min_lat_deg": 11.0,
+    "f_min_lon_deg": -8.5,
+    "max_abs_hypot_gap_nt": "0.0134",
+    "sigma_note": "999.00 on every row means the error was not estimated; n is 999 on every row",
+    "sample": "bilinear total intensity F; nearest cell reported separately",
+    "baseline_weight": 0
+  },
+  "change4": {
+    "lat_deg": "-45.4561",
+    "lon_deg": "177.5885",
+    "tile_id": "sldem2015_512_60s_30s_135_180_float",
+    "continuous_row": "7913.0232",
+    "continuous_col": "21804.812",
+    "row_start": 7912,
+    "row_end": 7915,
+    "col_start": 21803,
+    "col_end": 21806,
+    "elevation_m": "-5928.5479",
+    "published_elevation_m": "-5927.0",
+    "delta_m": "-1.5479",
+    "tolerance_m": "100.0",
+    "sha256": "3d9818ff1a7382eafff805a5949b72877ee9e9287a7cffd19f7e39fa9bcd77d8",
+    "window_bytes": 64,
+    "byte_ranges": [
+      {
+        "row": 7912,
+        "start": 729257132,
+        "end": 729257147
+      },
+      {
+        "row": 7913,
+        "start": 729349292,
+        "end": 729349307
+      },
+      {
+        "row": 7914,
+        "start": 729441452,
+        "end": 729441467
+      },
+      {
+        "row": 7915,
+        "start": 729533612,
+        "end": 729533627
+      }
+    ],
+    "within_tolerance": true
+  },
+  "tiles": [
+    {
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "label_sha256": "4e8b47f0cd771cb61578600d2354dcf1f379a1d7a2d4e4bc4d7b0eb17cb17e60",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "-15360.5",
+      "sample_projection_offset": "23039.5",
+      "minimum_km": "-7.910",
+      "maximum_km": "5.679",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    },
+    {
+      "tile_id": "sldem2015_512_30s_00s_135_180_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_135_180_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_135_180_float.img",
+      "label_sha256": "195a6942063c13c2463afa82eeee2daeec80bcb66ca9e39c606eb138b22b89a9",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "-0.5",
+      "sample_projection_offset": "23039.5",
+      "minimum_km": "-6.702",
+      "maximum_km": "7.562",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    },
+    {
+      "tile_id": "sldem2015_512_00n_30n_135_180_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_135_180_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_135_180_float.img",
+      "label_sha256": "21f309d8231cb19d9ad1b84594459e48376c84e1fb18b0870f0b2fbbfd6831cc",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "15359.5",
+      "sample_projection_offset": "23039.5",
+      "minimum_km": "-5.648",
+      "maximum_km": "7.365",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    },
+    {
+      "tile_id": "sldem2015_512_00n_30n_180_225_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_180_225_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_180_225_float.img",
+      "label_sha256": "4d59ddc903933d27d67ce3706b4b4737eadbafe611586618828cea2599ebe340",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "15359.5",
+      "sample_projection_offset": "-0.5",
+      "minimum_km": "-2.372",
+      "maximum_km": "10.783",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    },
+    {
+      "tile_id": "sldem2015_512_30s_00s_090_135_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_090_135_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_090_135_float.img",
+      "label_sha256": "1530bbcfb770806542f3583dae56d9eed417b9dbbe7330cda56434c8353e5344",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "-0.5",
+      "sample_projection_offset": "46079.5",
+      "minimum_km": "-5.749",
+      "maximum_km": "5.651",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    },
+    {
+      "tile_id": "sldem2015_512_60s_30s_180_225_float",
+      "label_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_180_225_float.lbl",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_180_225_float.img",
+      "label_sha256": "7cac60f5f62cf3792f6b682a87008aa5e458f2bcb2a0cd70a3173d1fd516217e",
+      "image_bytes": 1415577600,
+      "lines": 15360,
+      "samples": 23040,
+      "map_scale_km": "0.0592252938",
+      "line_projection_offset": "-15360.5",
+      "sample_projection_offset": "-0.5",
+      "minimum_km": "-8.719",
+      "maximum_km": "6.541",
+      "crop": "rows and columns covering a 500 m disk plus a one-pixel slope stencil"
+    }
+  ],
+  "sites": [
+    {
+      "site_id": "PAULI",
+      "lat_deg": "-44.1",
+      "lon_deg": "137.2",
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "row_start": 7210,
+      "row_end": 7228,
+      "col_start": 1114,
+      "col_end": 1138,
+      "byte_ranges": [
+        {
+          "row": 7210,
+          "start": 664478056,
+          "end": 664478155
+        },
+        {
+          "row": 7211,
+          "start": 664570216,
+          "end": 664570315
+        },
+        {
+          "row": 7212,
+          "start": 664662376,
+          "end": 664662475
+        },
+        {
+          "row": 7213,
+          "start": 664754536,
+          "end": 664754635
+        },
+        {
+          "row": 7214,
+          "start": 664846696,
+          "end": 664846795
+        },
+        {
+          "row": 7215,
+          "start": 664938856,
+          "end": 664938955
+        },
+        {
+          "row": 7216,
+          "start": 665031016,
+          "end": 665031115
+        },
+        {
+          "row": 7217,
+          "start": 665123176,
+          "end": 665123275
+        },
+        {
+          "row": 7218,
+          "start": 665215336,
+          "end": 665215435
+        },
+        {
+          "row": 7219,
+          "start": 665307496,
+          "end": 665307595
+        },
+        {
+          "row": 7220,
+          "start": 665399656,
+          "end": 665399755
+        },
+        {
+          "row": 7221,
+          "start": 665491816,
+          "end": 665491915
+        },
+        {
+          "row": 7222,
+          "start": 665583976,
+          "end": 665584075
+        },
+        {
+          "row": 7223,
+          "start": 665676136,
+          "end": 665676235
+        },
+        {
+          "row": 7224,
+          "start": 665768296,
+          "end": 665768395
+        },
+        {
+          "row": 7225,
+          "start": 665860456,
+          "end": 665860555
+        },
+        {
+          "row": 7226,
+          "start": 665952616,
+          "end": 665952715
+        },
+        {
+          "row": 7227,
+          "start": 666044776,
+          "end": 666044875
+        },
+        {
+          "row": 7228,
+          "start": 666136936,
+          "end": 666137035
+        }
+      ],
+      "window_bytes": 1900,
+      "sha256": "6dc57b039a7fe7fdf7d479d13a021a7ff14f50a222447e43d8bd355d66cf41ca",
+      "ellipse_pixel_count": 13,
+      "ellipse_mean_slope_deg": "0.335973",
+      "ellipse_roughness_m": "0.157545",
+      "terrain_access_score": "0.989908"
+    },
+    {
+      "site_id": "ISAEV",
+      "lat_deg": "-17.5",
+      "lon_deg": "147.9",
+      "tile_id": "sldem2015_512_30s_00s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_135_180_float.img",
+      "row_start": 8951,
+      "row_end": 8968,
+      "col_start": 6595,
+      "col_end": 6614,
+      "byte_ranges": [
+        {
+          "row": 8951,
+          "start": 824950540,
+          "end": 824950619
+        },
+        {
+          "row": 8952,
+          "start": 825042700,
+          "end": 825042779
+        },
+        {
+          "row": 8953,
+          "start": 825134860,
+          "end": 825134939
+        },
+        {
+          "row": 8954,
+          "start": 825227020,
+          "end": 825227099
+        },
+        {
+          "row": 8955,
+          "start": 825319180,
+          "end": 825319259
+        },
+        {
+          "row": 8956,
+          "start": 825411340,
+          "end": 825411419
+        },
+        {
+          "row": 8957,
+          "start": 825503500,
+          "end": 825503579
+        },
+        {
+          "row": 8958,
+          "start": 825595660,
+          "end": 825595739
+        },
+        {
+          "row": 8959,
+          "start": 825687820,
+          "end": 825687899
+        },
+        {
+          "row": 8960,
+          "start": 825779980,
+          "end": 825780059
+        },
+        {
+          "row": 8961,
+          "start": 825872140,
+          "end": 825872219
+        },
+        {
+          "row": 8962,
+          "start": 825964300,
+          "end": 825964379
+        },
+        {
+          "row": 8963,
+          "start": 826056460,
+          "end": 826056539
+        },
+        {
+          "row": 8964,
+          "start": 826148620,
+          "end": 826148699
+        },
+        {
+          "row": 8965,
+          "start": 826240780,
+          "end": 826240859
+        },
+        {
+          "row": 8966,
+          "start": 826332940,
+          "end": 826333019
+        },
+        {
+          "row": 8967,
+          "start": 826425100,
+          "end": 826425179
+        },
+        {
+          "row": 8968,
+          "start": 826517260,
+          "end": 826517339
+        }
+      ],
+      "window_bytes": 1440,
+      "sha256": "1a1c96887f2644d0f946526955783d0bdd14a0732b533e6890b17ee6abb737ae",
+      "ellipse_pixel_count": 10,
+      "ellipse_mean_slope_deg": "1.963419",
+      "ellipse_roughness_m": "1.511724",
+      "terrain_access_score": "0.931173"
+    },
+    {
+      "site_id": "CROCCO",
+      "lat_deg": "-46.9",
+      "lon_deg": "150.3",
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "row_start": 8643,
+      "row_end": 8661,
+      "col_start": 7820,
+      "col_end": 7846,
+      "byte_ranges": [
+        {
+          "row": 8643,
+          "start": 796570160,
+          "end": 796570267
+        },
+        {
+          "row": 8644,
+          "start": 796662320,
+          "end": 796662427
+        },
+        {
+          "row": 8645,
+          "start": 796754480,
+          "end": 796754587
+        },
+        {
+          "row": 8646,
+          "start": 796846640,
+          "end": 796846747
+        },
+        {
+          "row": 8647,
+          "start": 796938800,
+          "end": 796938907
+        },
+        {
+          "row": 8648,
+          "start": 797030960,
+          "end": 797031067
+        },
+        {
+          "row": 8649,
+          "start": 797123120,
+          "end": 797123227
+        },
+        {
+          "row": 8650,
+          "start": 797215280,
+          "end": 797215387
+        },
+        {
+          "row": 8651,
+          "start": 797307440,
+          "end": 797307547
+        },
+        {
+          "row": 8652,
+          "start": 797399600,
+          "end": 797399707
+        },
+        {
+          "row": 8653,
+          "start": 797491760,
+          "end": 797491867
+        },
+        {
+          "row": 8654,
+          "start": 797583920,
+          "end": 797584027
+        },
+        {
+          "row": 8655,
+          "start": 797676080,
+          "end": 797676187
+        },
+        {
+          "row": 8656,
+          "start": 797768240,
+          "end": 797768347
+        },
+        {
+          "row": 8657,
+          "start": 797860400,
+          "end": 797860507
+        },
+        {
+          "row": 8658,
+          "start": 797952560,
+          "end": 797952667
+        },
+        {
+          "row": 8659,
+          "start": 798044720,
+          "end": 798044827
+        },
+        {
+          "row": 8660,
+          "start": 798136880,
+          "end": 798136987
+        },
+        {
+          "row": 8661,
+          "start": 798229040,
+          "end": 798229147
+        }
+      ],
+      "window_bytes": 2052,
+      "sha256": "391b755988775747cbaccf5dc4859ac66551a0018a478afc678a63d08db85992",
+      "ellipse_pixel_count": 13,
+      "ellipse_mean_slope_deg": "1.856801",
+      "ellipse_roughness_m": "0.129309",
+      "terrain_access_score": "0.956583"
+    },
+    {
+      "site_id": "KOHLSCHUTTER",
+      "lat_deg": "13.8",
+      "lon_deg": "153.8",
+      "tile_id": "sldem2015_512_00n_30n_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_135_180_float.img",
+      "row_start": 8285,
+      "row_end": 8303,
+      "col_start": 9616,
+      "col_end": 9634,
+      "byte_ranges": [
+        {
+          "row": 8285,
+          "start": 763584064,
+          "end": 763584139
+        },
+        {
+          "row": 8286,
+          "start": 763676224,
+          "end": 763676299
+        },
+        {
+          "row": 8287,
+          "start": 763768384,
+          "end": 763768459
+        },
+        {
+          "row": 8288,
+          "start": 763860544,
+          "end": 763860619
+        },
+        {
+          "row": 8289,
+          "start": 763952704,
+          "end": 763952779
+        },
+        {
+          "row": 8290,
+          "start": 764044864,
+          "end": 764044939
+        },
+        {
+          "row": 8291,
+          "start": 764137024,
+          "end": 764137099
+        },
+        {
+          "row": 8292,
+          "start": 764229184,
+          "end": 764229259
+        },
+        {
+          "row": 8293,
+          "start": 764321344,
+          "end": 764321419
+        },
+        {
+          "row": 8294,
+          "start": 764413504,
+          "end": 764413579
+        },
+        {
+          "row": 8295,
+          "start": 764505664,
+          "end": 764505739
+        },
+        {
+          "row": 8296,
+          "start": 764597824,
+          "end": 764597899
+        },
+        {
+          "row": 8297,
+          "start": 764689984,
+          "end": 764690059
+        },
+        {
+          "row": 8298,
+          "start": 764782144,
+          "end": 764782219
+        },
+        {
+          "row": 8299,
+          "start": 764874304,
+          "end": 764874379
+        },
+        {
+          "row": 8300,
+          "start": 764966464,
+          "end": 764966539
+        },
+        {
+          "row": 8301,
+          "start": 765058624,
+          "end": 765058699
+        },
+        {
+          "row": 8302,
+          "start": 765150784,
+          "end": 765150859
+        },
+        {
+          "row": 8303,
+          "start": 765242944,
+          "end": 765243019
+        }
+      ],
+      "window_bytes": 1444,
+      "sha256": "fa174d3cfe5abc5321a1c6f1c96da838a5e6164b268e85c0f5e79262c1eda75c",
+      "ellipse_pixel_count": 9,
+      "ellipse_mean_slope_deg": "2.438886",
+      "ellipse_roughness_m": "1.627496",
+      "terrain_access_score": "0.918678"
+    },
+    {
+      "site_id": "VAN_DE_GRAAFF",
+      "lat_deg": "-25.3",
+      "lon_deg": "173.6",
+      "tile_id": "sldem2015_512_30s_00s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_135_180_float.img",
+      "row_start": 12944,
+      "row_end": 12962,
+      "col_start": 19753,
+      "col_end": 19773,
+      "byte_ranges": [
+        {
+          "row": 12944,
+          "start": 1192998052,
+          "end": 1192998135
+        },
+        {
+          "row": 12945,
+          "start": 1193090212,
+          "end": 1193090295
+        },
+        {
+          "row": 12946,
+          "start": 1193182372,
+          "end": 1193182455
+        },
+        {
+          "row": 12947,
+          "start": 1193274532,
+          "end": 1193274615
+        },
+        {
+          "row": 12948,
+          "start": 1193366692,
+          "end": 1193366775
+        },
+        {
+          "row": 12949,
+          "start": 1193458852,
+          "end": 1193458935
+        },
+        {
+          "row": 12950,
+          "start": 1193551012,
+          "end": 1193551095
+        },
+        {
+          "row": 12951,
+          "start": 1193643172,
+          "end": 1193643255
+        },
+        {
+          "row": 12952,
+          "start": 1193735332,
+          "end": 1193735415
+        },
+        {
+          "row": 12953,
+          "start": 1193827492,
+          "end": 1193827575
+        },
+        {
+          "row": 12954,
+          "start": 1193919652,
+          "end": 1193919735
+        },
+        {
+          "row": 12955,
+          "start": 1194011812,
+          "end": 1194011895
+        },
+        {
+          "row": 12956,
+          "start": 1194103972,
+          "end": 1194104055
+        },
+        {
+          "row": 12957,
+          "start": 1194196132,
+          "end": 1194196215
+        },
+        {
+          "row": 12958,
+          "start": 1194288292,
+          "end": 1194288375
+        },
+        {
+          "row": 12959,
+          "start": 1194380452,
+          "end": 1194380535
+        },
+        {
+          "row": 12960,
+          "start": 1194472612,
+          "end": 1194472695
+        },
+        {
+          "row": 12961,
+          "start": 1194564772,
+          "end": 1194564855
+        },
+        {
+          "row": 12962,
+          "start": 1194656932,
+          "end": 1194657015
+        }
+      ],
+      "window_bytes": 1596,
+      "sha256": "6954ea7b1ebebdb4f0fc5514f14d5cf1b7514acb849e31d00aa3a3ea2d08cf73",
+      "ellipse_pixel_count": 10,
+      "ellipse_mean_slope_deg": "1.738755",
+      "ellipse_roughness_m": "1.511104",
+      "terrain_access_score": "0.936176"
+    },
+    {
+      "site_id": "LACUS_LUXURIAE",
+      "lat_deg": "19.1",
+      "lon_deg": "175.3",
+      "tile_id": "sldem2015_512_00n_30n_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_135_180_float.img",
+      "row_start": 5571,
+      "row_end": 5589,
+      "col_start": 20624,
+      "col_end": 20643,
+      "byte_ranges": [
+        {
+          "row": 5571,
+          "start": 513505856,
+          "end": 513505935
+        },
+        {
+          "row": 5572,
+          "start": 513598016,
+          "end": 513598095
+        },
+        {
+          "row": 5573,
+          "start": 513690176,
+          "end": 513690255
+        },
+        {
+          "row": 5574,
+          "start": 513782336,
+          "end": 513782415
+        },
+        {
+          "row": 5575,
+          "start": 513874496,
+          "end": 513874575
+        },
+        {
+          "row": 5576,
+          "start": 513966656,
+          "end": 513966735
+        },
+        {
+          "row": 5577,
+          "start": 514058816,
+          "end": 514058895
+        },
+        {
+          "row": 5578,
+          "start": 514150976,
+          "end": 514151055
+        },
+        {
+          "row": 5579,
+          "start": 514243136,
+          "end": 514243215
+        },
+        {
+          "row": 5580,
+          "start": 514335296,
+          "end": 514335375
+        },
+        {
+          "row": 5581,
+          "start": 514427456,
+          "end": 514427535
+        },
+        {
+          "row": 5582,
+          "start": 514519616,
+          "end": 514519695
+        },
+        {
+          "row": 5583,
+          "start": 514611776,
+          "end": 514611855
+        },
+        {
+          "row": 5584,
+          "start": 514703936,
+          "end": 514704015
+        },
+        {
+          "row": 5585,
+          "start": 514796096,
+          "end": 514796175
+        },
+        {
+          "row": 5586,
+          "start": 514888256,
+          "end": 514888335
+        },
+        {
+          "row": 5587,
+          "start": 514980416,
+          "end": 514980495
+        },
+        {
+          "row": 5588,
+          "start": 515072576,
+          "end": 515072655
+        },
+        {
+          "row": 5589,
+          "start": 515164736,
+          "end": 515164815
+        }
+      ],
+      "window_bytes": 1520,
+      "sha256": "1cc5433a956afe646a67fad58a534e7f61c3274e6844341137a6a0519c530d94",
+      "ellipse_pixel_count": 9,
+      "ellipse_mean_slope_deg": "2.071023",
+      "ellipse_roughness_m": "0.968603",
+      "terrain_access_score": "0.937834"
+    },
+    {
+      "site_id": "VON_KARMAN",
+      "lat_deg": "-45.9",
+      "lon_deg": "177.53",
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "row_start": 8131,
+      "row_end": 8149,
+      "col_start": 21762,
+      "col_end": 21787,
+      "byte_ranges": [
+        {
+          "row": 8131,
+          "start": 749440008,
+          "end": 749440111
+        },
+        {
+          "row": 8132,
+          "start": 749532168,
+          "end": 749532271
+        },
+        {
+          "row": 8133,
+          "start": 749624328,
+          "end": 749624431
+        },
+        {
+          "row": 8134,
+          "start": 749716488,
+          "end": 749716591
+        },
+        {
+          "row": 8135,
+          "start": 749808648,
+          "end": 749808751
+        },
+        {
+          "row": 8136,
+          "start": 749900808,
+          "end": 749900911
+        },
+        {
+          "row": 8137,
+          "start": 749992968,
+          "end": 749993071
+        },
+        {
+          "row": 8138,
+          "start": 750085128,
+          "end": 750085231
+        },
+        {
+          "row": 8139,
+          "start": 750177288,
+          "end": 750177391
+        },
+        {
+          "row": 8140,
+          "start": 750269448,
+          "end": 750269551
+        },
+        {
+          "row": 8141,
+          "start": 750361608,
+          "end": 750361711
+        },
+        {
+          "row": 8142,
+          "start": 750453768,
+          "end": 750453871
+        },
+        {
+          "row": 8143,
+          "start": 750545928,
+          "end": 750546031
+        },
+        {
+          "row": 8144,
+          "start": 750638088,
+          "end": 750638191
+        },
+        {
+          "row": 8145,
+          "start": 750730248,
+          "end": 750730351
+        },
+        {
+          "row": 8146,
+          "start": 750822408,
+          "end": 750822511
+        },
+        {
+          "row": 8147,
+          "start": 750914568,
+          "end": 750914671
+        },
+        {
+          "row": 8148,
+          "start": 751006728,
+          "end": 751006831
+        },
+        {
+          "row": 8149,
+          "start": 751098888,
+          "end": 751098991
+        }
+      ],
+      "window_bytes": 1976,
+      "sha256": "6f602b1949bab07cfafd5147b0d3d74ca90a91c71c870f132fa0a370c47affb8",
+      "ellipse_pixel_count": 13,
+      "ellipse_mean_slope_deg": "1.498101",
+      "ellipse_roughness_m": "0.767160",
+      "terrain_access_score": "0.953923"
+    },
+    {
+      "site_id": "UNNAMED_SMALL_CRATER",
+      "lat_deg": "23.5",
+      "lon_deg": "181.1",
+      "tile_id": "sldem2015_512_00n_30n_180_225_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_180_225_float.img",
+      "row_start": 3319,
+      "row_end": 3336,
+      "col_start": 553,
+      "col_end": 572,
+      "byte_ranges": [
+        {
+          "row": 3319,
+          "start": 305881252,
+          "end": 305881331
+        },
+        {
+          "row": 3320,
+          "start": 305973412,
+          "end": 305973491
+        },
+        {
+          "row": 3321,
+          "start": 306065572,
+          "end": 306065651
+        },
+        {
+          "row": 3322,
+          "start": 306157732,
+          "end": 306157811
+        },
+        {
+          "row": 3323,
+          "start": 306249892,
+          "end": 306249971
+        },
+        {
+          "row": 3324,
+          "start": 306342052,
+          "end": 306342131
+        },
+        {
+          "row": 3325,
+          "start": 306434212,
+          "end": 306434291
+        },
+        {
+          "row": 3326,
+          "start": 306526372,
+          "end": 306526451
+        },
+        {
+          "row": 3327,
+          "start": 306618532,
+          "end": 306618611
+        },
+        {
+          "row": 3328,
+          "start": 306710692,
+          "end": 306710771
+        },
+        {
+          "row": 3329,
+          "start": 306802852,
+          "end": 306802931
+        },
+        {
+          "row": 3330,
+          "start": 306895012,
+          "end": 306895091
+        },
+        {
+          "row": 3331,
+          "start": 306987172,
+          "end": 306987251
+        },
+        {
+          "row": 3332,
+          "start": 307079332,
+          "end": 307079411
+        },
+        {
+          "row": 3333,
+          "start": 307171492,
+          "end": 307171571
+        },
+        {
+          "row": 3334,
+          "start": 307263652,
+          "end": 307263731
+        },
+        {
+          "row": 3335,
+          "start": 307355812,
+          "end": 307355891
+        },
+        {
+          "row": 3336,
+          "start": 307447972,
+          "end": 307448051
+        }
+      ],
+      "window_bytes": 1440,
+      "sha256": "32d91c4f1efba5b52cbfa3b5d5214d24a137419c6dcdbfb747ea68352eaf1e1f",
+      "ellipse_pixel_count": 12,
+      "ellipse_mean_slope_deg": "2.270752",
+      "ellipse_roughness_m": "1.109397",
+      "terrain_access_score": "0.931049"
+    },
+    {
+      "site_id": "TSIOLKOVSKY",
+      "lat_deg": "-22.3",
+      "lon_deg": "128.8",
+      "tile_id": "sldem2015_512_30s_00s_090_135_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_30s_00s_090_135_float.img",
+      "row_start": 11408,
+      "row_end": 11426,
+      "col_start": 19855,
+      "col_end": 19875,
+      "byte_ranges": [
+        {
+          "row": 11408,
+          "start": 1051440700,
+          "end": 1051440783
+        },
+        {
+          "row": 11409,
+          "start": 1051532860,
+          "end": 1051532943
+        },
+        {
+          "row": 11410,
+          "start": 1051625020,
+          "end": 1051625103
+        },
+        {
+          "row": 11411,
+          "start": 1051717180,
+          "end": 1051717263
+        },
+        {
+          "row": 11412,
+          "start": 1051809340,
+          "end": 1051809423
+        },
+        {
+          "row": 11413,
+          "start": 1051901500,
+          "end": 1051901583
+        },
+        {
+          "row": 11414,
+          "start": 1051993660,
+          "end": 1051993743
+        },
+        {
+          "row": 11415,
+          "start": 1052085820,
+          "end": 1052085903
+        },
+        {
+          "row": 11416,
+          "start": 1052177980,
+          "end": 1052178063
+        },
+        {
+          "row": 11417,
+          "start": 1052270140,
+          "end": 1052270223
+        },
+        {
+          "row": 11418,
+          "start": 1052362300,
+          "end": 1052362383
+        },
+        {
+          "row": 11419,
+          "start": 1052454460,
+          "end": 1052454543
+        },
+        {
+          "row": 11420,
+          "start": 1052546620,
+          "end": 1052546703
+        },
+        {
+          "row": 11421,
+          "start": 1052638780,
+          "end": 1052638863
+        },
+        {
+          "row": 11422,
+          "start": 1052730940,
+          "end": 1052731023
+        },
+        {
+          "row": 11423,
+          "start": 1052823100,
+          "end": 1052823183
+        },
+        {
+          "row": 11424,
+          "start": 1052915260,
+          "end": 1052915343
+        },
+        {
+          "row": 11425,
+          "start": 1053007420,
+          "end": 1053007503
+        },
+        {
+          "row": 11426,
+          "start": 1053099580,
+          "end": 1053099663
+        }
+      ],
+      "window_bytes": 1596,
+      "sha256": "12fc0bfa832c054d9d41a1a5829f44fa54aa5e682b25397e575fee5fb5334074",
+      "ellipse_pixel_count": 9,
+      "ellipse_mean_slope_deg": "1.473616",
+      "ellipse_roughness_m": "0.530937",
+      "terrain_access_score": "0.958404"
+    },
+    {
+      "site_id": "MARE_MOSCOVIENSE",
+      "lat_deg": "27.7",
+      "lon_deg": "151.6",
+      "tile_id": "sldem2015_512_00n_30n_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_00n_30n_135_180_float.img",
+      "row_start": 1168,
+      "row_end": 1186,
+      "col_start": 8489,
+      "col_end": 8509,
+      "byte_ranges": [
+        {
+          "row": 1168,
+          "start": 107676836,
+          "end": 107676919
+        },
+        {
+          "row": 1169,
+          "start": 107768996,
+          "end": 107769079
+        },
+        {
+          "row": 1170,
+          "start": 107861156,
+          "end": 107861239
+        },
+        {
+          "row": 1171,
+          "start": 107953316,
+          "end": 107953399
+        },
+        {
+          "row": 1172,
+          "start": 108045476,
+          "end": 108045559
+        },
+        {
+          "row": 1173,
+          "start": 108137636,
+          "end": 108137719
+        },
+        {
+          "row": 1174,
+          "start": 108229796,
+          "end": 108229879
+        },
+        {
+          "row": 1175,
+          "start": 108321956,
+          "end": 108322039
+        },
+        {
+          "row": 1176,
+          "start": 108414116,
+          "end": 108414199
+        },
+        {
+          "row": 1177,
+          "start": 108506276,
+          "end": 108506359
+        },
+        {
+          "row": 1178,
+          "start": 108598436,
+          "end": 108598519
+        },
+        {
+          "row": 1179,
+          "start": 108690596,
+          "end": 108690679
+        },
+        {
+          "row": 1180,
+          "start": 108782756,
+          "end": 108782839
+        },
+        {
+          "row": 1181,
+          "start": 108874916,
+          "end": 108874999
+        },
+        {
+          "row": 1182,
+          "start": 108967076,
+          "end": 108967159
+        },
+        {
+          "row": 1183,
+          "start": 109059236,
+          "end": 109059319
+        },
+        {
+          "row": 1184,
+          "start": 109151396,
+          "end": 109151479
+        },
+        {
+          "row": 1185,
+          "start": 109243556,
+          "end": 109243639
+        },
+        {
+          "row": 1186,
+          "start": 109335716,
+          "end": 109335799
+        }
+      ],
+      "window_bytes": 1596,
+      "sha256": "86ce391666a2253f562130c63c2e4cb93cfa94aa67be4c4b73b4d0f5949e7d54",
+      "ellipse_pixel_count": 10,
+      "ellipse_mean_slope_deg": "2.018245",
+      "ellipse_roughness_m": "1.367238",
+      "terrain_access_score": "0.932363"
+    },
+    {
+      "site_id": "THOMSON_MARE_INGENII",
+      "lat_deg": "-33.2",
+      "lon_deg": "167.4",
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "row_start": 1629,
+      "row_end": 1647,
+      "col_start": 16578,
+      "col_end": 16599,
+      "byte_ranges": [
+        {
+          "row": 1629,
+          "start": 150194952,
+          "end": 150195039
+        },
+        {
+          "row": 1630,
+          "start": 150287112,
+          "end": 150287199
+        },
+        {
+          "row": 1631,
+          "start": 150379272,
+          "end": 150379359
+        },
+        {
+          "row": 1632,
+          "start": 150471432,
+          "end": 150471519
+        },
+        {
+          "row": 1633,
+          "start": 150563592,
+          "end": 150563679
+        },
+        {
+          "row": 1634,
+          "start": 150655752,
+          "end": 150655839
+        },
+        {
+          "row": 1635,
+          "start": 150747912,
+          "end": 150747999
+        },
+        {
+          "row": 1636,
+          "start": 150840072,
+          "end": 150840159
+        },
+        {
+          "row": 1637,
+          "start": 150932232,
+          "end": 150932319
+        },
+        {
+          "row": 1638,
+          "start": 151024392,
+          "end": 151024479
+        },
+        {
+          "row": 1639,
+          "start": 151116552,
+          "end": 151116639
+        },
+        {
+          "row": 1640,
+          "start": 151208712,
+          "end": 151208799
+        },
+        {
+          "row": 1641,
+          "start": 151300872,
+          "end": 151300959
+        },
+        {
+          "row": 1642,
+          "start": 151393032,
+          "end": 151393119
+        },
+        {
+          "row": 1643,
+          "start": 151485192,
+          "end": 151485279
+        },
+        {
+          "row": 1644,
+          "start": 151577352,
+          "end": 151577439
+        },
+        {
+          "row": 1645,
+          "start": 151669512,
+          "end": 151669599
+        },
+        {
+          "row": 1646,
+          "start": 151761672,
+          "end": 151761759
+        },
+        {
+          "row": 1647,
+          "start": 151853832,
+          "end": 151853919
+        }
+      ],
+      "window_bytes": 1672,
+      "sha256": "97b83da302fb5e426aeb427bd06c5d2625705d45ce0bf18b19f279aa837d3ae3",
+      "ellipse_pixel_count": 11,
+      "ellipse_mean_slope_deg": "1.544835",
+      "ellipse_roughness_m": "0.783928",
+      "terrain_access_score": "0.952605"
+    },
+    {
+      "site_id": "LEIBNITZ",
+      "lat_deg": "-35.8",
+      "lon_deg": "179.1",
+      "tile_id": "sldem2015_512_60s_30s_135_180_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_135_180_float.img",
+      "row_start": 2960,
+      "row_end": 2978,
+      "col_start": 22568,
+      "col_end": 22590,
+      "byte_ranges": [
+        {
+          "row": 2960,
+          "start": 272883872,
+          "end": 272883963
+        },
+        {
+          "row": 2961,
+          "start": 272976032,
+          "end": 272976123
+        },
+        {
+          "row": 2962,
+          "start": 273068192,
+          "end": 273068283
+        },
+        {
+          "row": 2963,
+          "start": 273160352,
+          "end": 273160443
+        },
+        {
+          "row": 2964,
+          "start": 273252512,
+          "end": 273252603
+        },
+        {
+          "row": 2965,
+          "start": 273344672,
+          "end": 273344763
+        },
+        {
+          "row": 2966,
+          "start": 273436832,
+          "end": 273436923
+        },
+        {
+          "row": 2967,
+          "start": 273528992,
+          "end": 273529083
+        },
+        {
+          "row": 2968,
+          "start": 273621152,
+          "end": 273621243
+        },
+        {
+          "row": 2969,
+          "start": 273713312,
+          "end": 273713403
+        },
+        {
+          "row": 2970,
+          "start": 273805472,
+          "end": 273805563
+        },
+        {
+          "row": 2971,
+          "start": 273897632,
+          "end": 273897723
+        },
+        {
+          "row": 2972,
+          "start": 273989792,
+          "end": 273989883
+        },
+        {
+          "row": 2973,
+          "start": 274081952,
+          "end": 274082043
+        },
+        {
+          "row": 2974,
+          "start": 274174112,
+          "end": 274174203
+        },
+        {
+          "row": 2975,
+          "start": 274266272,
+          "end": 274266363
+        },
+        {
+          "row": 2976,
+          "start": 274358432,
+          "end": 274358523
+        },
+        {
+          "row": 2977,
+          "start": 274450592,
+          "end": 274450683
+        },
+        {
+          "row": 2978,
+          "start": 274542752,
+          "end": 274542843
+        }
+      ],
+      "window_bytes": 1748,
+      "sha256": "843203c91aeeb7e2c7fedcbd28b515843edd79662ddb3c50a2f68dd8aa963fc0",
+      "ellipse_pixel_count": 11,
+      "ellipse_mean_slope_deg": "3.340342",
+      "ellipse_roughness_m": "2.790600",
+      "terrain_access_score": "0.879260"
+    },
+    {
+      "site_id": "SOUTHERN_APOLLO",
+      "lat_deg": "-41.7",
+      "lon_deg": "204",
+      "tile_id": "sldem2015_512_60s_30s_180_225_float",
+      "image_url": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/float_img/sldem2015_512_60s_30s_180_225_float.img",
+      "row_start": 5981,
+      "row_end": 5999,
+      "col_start": 12276,
+      "col_end": 12299,
+      "byte_ranges": [
+        {
+          "row": 5981,
+          "start": 551258064,
+          "end": 551258159
+        },
+        {
+          "row": 5982,
+          "start": 551350224,
+          "end": 551350319
+        },
+        {
+          "row": 5983,
+          "start": 551442384,
+          "end": 551442479
+        },
+        {
+          "row": 5984,
+          "start": 551534544,
+          "end": 551534639
+        },
+        {
+          "row": 5985,
+          "start": 551626704,
+          "end": 551626799
+        },
+        {
+          "row": 5986,
+          "start": 551718864,
+          "end": 551718959
+        },
+        {
+          "row": 5987,
+          "start": 551811024,
+          "end": 551811119
+        },
+        {
+          "row": 5988,
+          "start": 551903184,
+          "end": 551903279
+        },
+        {
+          "row": 5989,
+          "start": 551995344,
+          "end": 551995439
+        },
+        {
+          "row": 5990,
+          "start": 552087504,
+          "end": 552087599
+        },
+        {
+          "row": 5991,
+          "start": 552179664,
+          "end": 552179759
+        },
+        {
+          "row": 5992,
+          "start": 552271824,
+          "end": 552271919
+        },
+        {
+          "row": 5993,
+          "start": 552363984,
+          "end": 552364079
+        },
+        {
+          "row": 5994,
+          "start": 552456144,
+          "end": 552456239
+        },
+        {
+          "row": 5995,
+          "start": 552548304,
+          "end": 552548399
+        },
+        {
+          "row": 5996,
+          "start": 552640464,
+          "end": 552640559
+        },
+        {
+          "row": 5997,
+          "start": 552732624,
+          "end": 552732719
+        },
+        {
+          "row": 5998,
+          "start": 552824784,
+          "end": 552824879
+        },
+        {
+          "row": 5999,
+          "start": 552916944,
+          "end": 552917039
+        }
+      ],
+      "window_bytes": 1824,
+      "sha256": "9ddd9b3a73a06c87153c848f5ff44fa2c8be6cf4891d4063dfb8b5753ab80495",
+      "ellipse_pixel_count": 12,
+      "ellipse_mean_slope_deg": "2.865432",
+      "ellipse_roughness_m": "1.662805",
+      "terrain_access_score": "0.908610"
+    }
+  ]
+}
