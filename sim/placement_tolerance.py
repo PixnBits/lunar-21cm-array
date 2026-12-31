@@ -1879,7 +1879,7 @@ def render_markdown(study: Study) -> str:
             _num(row.leakage),
         ))
     lines.append(_table(
-        ("Frequency (MHz)", "sigma_u (m)", "Gamma", "Group Gamma", "Mean |m|^2", "SNR loss", "epsilon_rms", "L"),
+        ("Frequency (MHz)", "sigma_u (m)", "Gamma", "Group Gamma", "Mean \\|m\\|^2", "SNR loss", "epsilon_rms", "L"),
         ps_body,
     ))
     lines.append("")

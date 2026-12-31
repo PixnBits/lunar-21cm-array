@@ -125,7 +125,7 @@ At sigma_u = 0 the corrected phase is numerical for every known offset in the ta
 
 ## Power-spectrum map
 
-| Frequency (MHz) | sigma_u (m) | Gamma | Group Gamma | Mean |m|^2 | SNR loss | epsilon_rms | L |
+| Frequency (MHz) | sigma_u (m) | Gamma | Group Gamma | Mean \|m\|^2 | SNR loss | epsilon_rms | L |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5.000000 | 0 | 1.000000 | 1.000000 | 1.000000 | 0 | 4.685e-16 | 1.247e-12 |
 | 5.000000 | 0.005000 | 1.000000 | 0.999999 | 1.000000 | -2.589e-9 | 8.418e-5 | 4.026e10 |
