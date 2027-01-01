@@ -1559,6 +1559,8 @@ def test_multiband_checks_pass_and_tie_printed_ratios() -> None:
 def test_program_records_dec011_gates_dec012_rank_and_test_plan_go() -> None:
     document = DOC.read_text(encoding="utf-8")
     executive = document.split("## 2.")[0]
+    assert "(calculated extrapolations)" in document.splitlines()[14]
+    assert "(calculated extrapolations)" in executive
     section5 = document.split("## 5.")[1].split("## 6.")[0]
     risk = document.split("## 6.")[1].split("## 7.")[0]
     roadmap = document.split("## 7.")[1].split("## 8.")[0]
