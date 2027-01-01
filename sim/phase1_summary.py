@@ -1,8 +1,10 @@
 """Phase-1 synthesis ledger for the pathfinder baseline.
 
 The command imports the Phase-1 simulation modules and reports their
-constants and computed outputs. It does not reimplement their formulas and
-it does not read committed result files. Cross-module checks run before any
+constants and computed outputs. It does not reimplement their formulas.
+Site ranking v3 rows are read from results/site_fom_v3.csv, and the
+old-rank check reads results/ranking_adopted.csv. Other values are not
+copied from committed result files. Cross-module checks run before any
 output is written. A failed check exits nonzero and writes nothing.
 
 Result classes are measured, calculated, planning estimate, or published.
@@ -21,7 +23,7 @@ from pathlib import Path
 from typing import Sequence
 
 from sim import adopted_ranking, beamformer_cal, cal_smoothing, delivery_relay, dipole_em_fullwave, dipole_regolith
-from sim import emissions_budget, foreground_wedge, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, placement_tolerance, position_cal, relay_orbit
+from sim import emissions_budget, foreground_wedge, halo_link, intercluster_scaling, night_power_sizing, pathfinder_ref, placement_tolerance, position_cal, relay_orbit, site_fom_v3
 from sim.rf_options import load_magnetic_flags
 from sim.site_fom import load_sites
 
@@ -2458,7 +2460,13 @@ def _position_introduction() -> str:
         + " "
         f"The shared-position bound is {joint_1000} m at 1000 h and {joint_10000} m at 10000 h (calculated). "
         + position_cal._joint_change_sentence(idx)
-        + " DEC-011 is proposed and awaiting N Oliver's acceptance. DEC-009 and DEC-010 remain accepted."
+        + " DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated. "
+        "Full reliance waits on an implemented and tested shared-position multi-band solver, "
+        "a more realistic diffuse Galactic and global-HI sky with the epsilon sweeps and leakage budgets re-run, "
+        "and a 5 MHz treatment that does not let the higher bands mask the low-band shortfall. "
+        "The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated "
+        "and the sky-model sensitivity is re-quantified. "
+        "DEC-009 and DEC-010 remain accepted. 5 MHz does not close."
     )
 
 
@@ -2831,6 +2839,7 @@ def _derived_checks() -> list[Check]:
     checks.extend(_intercluster_checks())
     # Placement, wedge, and calibration evaluations are expensive. A failure already
     # recorded above rejects the ledger, so those studies stay unrun.
+    checks.extend(_site_v3_checks())
     if any(not item.passed for item in checks):
         return checks
     checks.extend(_placement_checks())
@@ -2853,6 +2862,235 @@ def run_consistency_checks() -> tuple[Check, ...]:
     if any(not item.passed for item in checks):
         raise Phase1ConsistencyError(checks)
     return checks
+
+
+def _read_result_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _site_v3_table() -> list[dict[str, str]]:
+    return _read_result_csv(REPO_ROOT / "results" / "site_fom_v3.csv")
+
+
+def _site_v3_checks() -> list[Check]:
+    rows = _site_v3_table()
+    by_rank = sorted(rows, key=lambda row: int(row["variant_a_rank"]))
+    rank_text = ",".join(row["variant_a_rank"] for row in by_rank)
+    checks = [
+        _check(
+            "v3a_ranks_are_1_to_13",
+            "results/site_fom_v3.csv variant_a_rank",
+            rank_text,
+            "ranks 1 through 13",
+            ",".join(str(rank) for rank in range(1, 14)),
+        )
+    ]
+    by_fom = sorted(rows, key=lambda row: (-float(row["variant_a_fom"]), row["site_id"]))
+    checks.append(
+        _check(
+            "v3a_rank_matches_fom_sort",
+            "results/site_fom_v3.csv order by variant_a_rank",
+            ",".join(row["site_id"] for row in by_rank),
+            "results/site_fom_v3.csv order by descending variant_a_fom",
+            ",".join(row["site_id"] for row in by_fom),
+        )
+    )
+    checks.append(
+        _check(
+            "v3a_top3_ids",
+            "results/site_fom_v3.csv variant A ranks 1 to 3",
+            ",".join(row["site_id"] for row in by_rank[:3]),
+            "DEC-012 variant A leading sites",
+            "PAULI,MARE_MOSCOVIENSE,ISAEV",
+        )
+    )
+    weights = site_fom_v3.baseline_weight_values()
+    fom_rows = []
+    for row in rows:
+        recomputed = site_fom_v3.fom_value(
+            mean_slope_deg=float(row["mean_slope_deg"]),
+            roughness_m=float(row["roughness_m"]),
+            access=float(row["terrain_access_score"]),
+            b_nt=float(row["b_nt"]),
+            weights=weights,
+        )
+        fom_rows.append((row["site_id"], site_fom_v3._fmt(recomputed, 6) == row["variant_a_fom"]))
+    checks.append(
+        _count_check(
+            "v3a_fom_matches_weights",
+            "sim.site_fom_v3.fom_value from DEC-003 weights and CSV components",
+            "results/site_fom_v3.csv variant_a_fom",
+            fom_rows,
+        )
+    )
+    checks.append(
+        _check(
+            "v3_magnetic_weight_zero",
+            "sim.site_fom_v3.baseline_weight_values magnetic",
+            weights.magnetic,
+            "DEC-012 magnetic weight",
+            0.0,
+        )
+    )
+    sensitivity = _read_result_csv(REPO_ROOT / "results" / "site_fom_v3_sensitivity.csv")
+    baseline_rows = [
+        (f"{row['variant']} slope {row['slope_limit_deg']}", row["magnetic_weight"] == "0.000000")
+        for row in sensitivity
+        if row["is_baseline"] == "1"
+    ]
+    checks.append(
+        _count_check(
+            "v3_sensitivity_baseline_magnetic_weight",
+            "results/site_fom_v3_sensitivity.csv baseline magnetic_weight",
+            "printed magnetic weight 0.000000",
+            baseline_rows,
+        )
+    )
+    adopted = {
+        row["site_id"]: row["rank"]
+        for row in _read_result_csv(REPO_ROOT / "results" / "ranking_adopted.csv")
+    }
+    old_rows = [(row["site_id"], row["old_rank"] == adopted[row["site_id"]]) for row in rows]
+    checks.append(
+        _count_check(
+            "v3_old_rank_vs_adopted",
+            "results/site_fom_v3.csv old_rank",
+            "results/ranking_adopted.csv rank",
+            old_rows,
+        )
+    )
+    return checks
+
+
+def _append_site_v3_quantities(rows: list[Quantity]) -> None:
+    table = _site_v3_table()
+    by_a = sorted(table, key=lambda row: int(row["variant_a_rank"]))
+    by_b = sorted(table, key=lambda row: int(row["variant_b_rank"]))
+    for row in by_a:
+        rank = row["variant_a_rank"]
+        rows.append(
+            _qty(
+                f"v3a_rank_{rank}_id",
+                "Site ranking v3",
+                f"variant A rank {rank}, ranking of record",
+                "site_id",
+                row["site_id"],
+                "1",
+                "calculated",
+                "sim.site_fom_v3",
+                "DEC-012",
+            )
+        )
+        rows.append(
+            _qty(
+                f"v3a_rank_{rank}_fom",
+                "Site ranking v3",
+                f"variant A rank {rank} {row['site_id']}, ranking of record",
+                "variant A FoM",
+                row["variant_a_fom"],
+                "1",
+                "calculated",
+                "sim.site_fom_v3",
+                "DEC-012",
+            )
+        )
+    rows.append(
+        _qty(
+            "v3a_order",
+            "Site ranking v3",
+            "variant A order, ranking of record",
+            "site_id sequence",
+            ",".join(row["site_id"] for row in by_a),
+            "1",
+            "calculated",
+            "sim.site_fom_v3",
+            "DEC-012",
+        )
+    )
+    for row in by_b:
+        rank = row["variant_b_rank"]
+        rows.append(
+            _qty(
+                f"v3b_rank_{rank}_id",
+                "Site ranking v3",
+                f"variant B rank {rank}, sensitivity",
+                "site_id",
+                row["site_id"],
+                "1",
+                "calculated",
+                "sim.site_fom_v3",
+                "DEC-012",
+            )
+        )
+        rows.append(
+            _qty(
+                f"v3b_rank_{rank}_fom",
+                "Site ranking v3",
+                f"variant B rank {rank} {row['site_id']}, sensitivity",
+                "variant B FoM",
+                row["variant_b_fom"],
+                "1",
+                "calculated",
+                "sim.site_fom_v3",
+                "DEC-012",
+            )
+        )
+    rows.append(
+        _qty(
+            "v3b_order",
+            "Site ranking v3",
+            "variant B order, sensitivity",
+            "site_id sequence",
+            ",".join(row["site_id"] for row in by_b),
+            "1",
+            "calculated",
+            "sim.site_fom_v3",
+            "DEC-012",
+        )
+    )
+    rows.append(
+        _qty(
+            "v3_equator_m_per_px",
+            "Site ranking v3",
+            "one SLDEM2015 pixel at the equator; access does not certify a boulder-free landing",
+            "ground spacing",
+            f"{site_fom_v3.equator_m_per_px():.4f}",
+            "m",
+            "calculated",
+            "sim.site_fom_v3",
+            "DEC-012",
+        )
+    )
+    rows.append(
+        _qty(
+            "v3_magnetic_weight",
+            "Site ranking v3",
+            "reported magnetic column",
+            "weight",
+            _show(site_fom_v3.baseline_weight_values().magnetic),
+            "1",
+            "calculated",
+            "sim.site_fom_v3",
+            "DEC-012",
+        )
+    )
+
+
+def _site_v3_introduction() -> str:
+    pixel = f"{site_fom_v3.equator_m_per_px():.4f}"
+    return (
+        "Variant A is the DEC-012 ranking of record, read from results/site_fom_v3.csv. "
+        "Variant B is a sensitivity case and is not a ranking. "
+        "The centred disk and the 5 km diagnostic stay comparison columns. "
+        f"The access term measures whether the ~60 m pixels (one pixel {pixel} m at the equator, calculated) "
+        "inside the disk are tilted and planar. It does not certify a boulder-free landing. "
+        "Higher-resolution local DEMs (LROC NAC stereo or equivalent) are the natural next product "
+        "for the top-ranked sites Pauli, Mare Moscoviense, and Isaev. "
+        "No public lander specification is used. The 5, 10, and 15 deg slope-limit sweep stays a sensitivity study. "
+        "The magnetic column is reported at weight 0. "
+        "The DEC-003 rows in Sites are the superseded ranking."
+    )
 
 
 def _qty(
@@ -2896,9 +3134,10 @@ def build_quantities() -> tuple[Quantity, ...]:
         rank = entry["rank"]
         site_id = entry["site_id"]
         published = names[site_id]
-        rows.append(_qty(f"site_rank_{rank}_id", "Sites", f"rank {rank}", "site_id", site_id, "1", "published", "sim.adopted_ranking", "DEC-003"))
-        rows.append(_qty(f"site_rank_{rank}_name", "Sites", f"rank {rank}", "published source name", published, "1", "published", "data/candidate_sources_v1.csv", "DEC-002"))
-        rows.append(_qty(f"site_rank_{rank}_fom", "Sites", f"rank {rank} {site_id}", "adopted FoM", entry["fom"], "1", "calculated", "sim.adopted_ranking", "DEC-003"))
+        rows.append(_qty(f"site_rank_{rank}_id", "Sites", f"superseded DEC-003 rank {rank}", "site_id", site_id, "1", "published", "sim.adopted_ranking", "DEC-003"))
+        rows.append(_qty(f"site_rank_{rank}_name", "Sites", f"superseded DEC-003 rank {rank}", "published source name", published, "1", "published", "data/candidate_sources_v1.csv", "DEC-002"))
+        rows.append(_qty(f"site_rank_{rank}_fom", "Sites", f"superseded DEC-003 rank {rank} {site_id}", "adopted FoM", entry["fom"], "1", "calculated", "sim.adopted_ranking", "DEC-003"))
+    _append_site_v3_quantities(rows)
 
     night = night_power_sizing.NIGHT_HOURS_EQUATORIAL
     kg_per_w = night_power_sizing.storage_mass_kg(
@@ -3167,7 +3406,8 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
     area = pathfinder_ref.format_fixed(pathfinder_ref.A_EFF_M2, 0)
     eps = pathfinder_ref.format_fixed(dipole_regolith.EPS_FARSIDE, 2)
     introductions = {
-        "Sites": "Top five sites kept by the DEC-003 screen, in adopted rank order. FoM is calculated. The published source name is the FarView table spelling.",
+        "Sites": "Top five sites of the superseded DEC-003 ranking, in adopted rank order. DEC-012 Variant A is the ranking of record and is in Site ranking v3. FoM is calculated. The published source name is the FarView table spelling.",
+        "Site ranking v3": _site_v3_introduction(),
         "Night power": (
             f"The {night_h} h duration is the published equatorial night used to size storage. "
             "DEC-010 also uses that length as the deployment-time comparison window. "
@@ -3246,7 +3486,8 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "# Phase-1 summary v1",
         "",
         "Deterministic ledger from `python3 -m sim.phase1_summary`. "
-        "Values come from the simulation modules. They are not copied from committed result files. "
+        "Site ranking v3 rows are read from `results/site_fom_v3.csv`. "
+        "Other values come from the simulation modules and are not copied from committed result files. "
         "Classes are measured, calculated, planning estimate, or published. "
         "A row may list more than one class when both apply.",
         "",

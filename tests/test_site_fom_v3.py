@@ -1,4 +1,4 @@
-"""Offline checks for the proposed v3 site figure of merit."""
+"""Offline checks for the v3 site figure of merit."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ from sim.site_fom_v3 import (
 REPO = Path(__file__).resolve().parents[1]
 
 # SHA-256 of docs/decision-log.md before DEC-012 was appended.
-_DECISION_LOG_BEFORE_DEC012 = "a77ddd3dc19ddcc63b7789234eb8a603869662df54b12bcade500b9b22847b8e"
+_DECISION_LOG_BEFORE_DEC012 = "6256a6fd6bdb71285e843e4bd93ed627620454afb67716ebd9aa7e9eca14a801"
 
 _PROTECTED = {
     "results/ranking_adopted.csv": "907eb9b1403f4cc8c6cf41b0c86566c8d71872d58a3608f94568f78a76d609eb",
@@ -367,8 +367,20 @@ def test_outputs_match_the_renderer_and_baseline_is_stable() -> None:
     assert definition["slope_limit_deg"] == SLOPE_LIMIT_DEG
     assert definition["fraction_in_score"] is False
     doc = (REPO / "docs" / "site-ranking-v3.md").read_text(encoding="utf-8")
-    assert "open sub-decision" in doc
-    assert "does not select" in doc
+    results_md = (REPO / "results" / "site_fom_v3.md").read_text(encoding="utf-8")
+    status = "Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31"
+    for text in (doc, results_md):
+        assert status in text
+        assert "Variant A is the ranking of record" in text
+        assert "Variant B is a sensitivity case" in text
+        assert "does not certify a boulder-free landing" in text
+        assert "Pauli, Mare Moscoviense, and Isaev" in text
+        assert "proposed" not in text.lower()
+        assert "not accepted" not in text.lower()
+        assert "open sub-decision" not in text
+        assert "does not select" not in text
+        assert "remains the ranking of record" not in text
+        assert "remains the accepted ranking" not in text
     assert "Proposed order" not in doc
     centred_fracs = [rec.centred.frac_le_5 for rec in study.records if rec.kept]
     assert centred_fracs
@@ -396,7 +408,8 @@ def test_prior_decisions_and_v1_outputs_are_unchanged() -> None:
     assert marker in raw
     prefix = raw.split(marker, 1)[0]
     assert hashlib.sha256(prefix).hexdigest() == _DECISION_LOG_BEFORE_DEC012
-    assert b"**Status:** Proposed, awaiting N Oliver's acceptance" in raw.split(marker, 1)[1]
+    dec012 = raw.split(marker, 1)[1]
+    assert b"**Status:** Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31" in dec012
     for relative, digest in _PROTECTED.items():
         assert hashlib.sha256((REPO / relative).read_bytes()).hexdigest() == digest
 
@@ -496,10 +509,10 @@ def _patch_rebuild_tail(monkeypatch: pytest.MonkeyPatch, change4_sha: str) -> No
     def fake_change4_bounds(_geo):
         return (2, 2, 2, 2)
 
-    def fake_change4(_cache, _geo, _stderr):
+    def fake_change4(_cache, _geo, _stderr, **_ignored):
         return {"sha256": change4_sha, "within_tolerance": True}
 
-    def fake_grid(_path):
+    def fake_grid(_path, blob=None):
         return MagneticGrid(total_nt=(), sigma_nt=(), max_abs_hypot_gap_nt=0.0)
 
     def fake_access(site, geo, _elev, *, row0, row1, col0, col1, window):
@@ -703,6 +716,119 @@ def test_symlink_cache_file_is_not_followed(tmp_path: Path, monkeypatch: pytest.
         site_fom_v3.rebuild(root, io.StringIO())
     assert not escaped.exists()
     assert manifest_path.read_bytes() == recorded
+
+
+def test_atomic_cache_write_keeps_the_original_when_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "raw"
+    cache.mkdir()
+    path = cache / "window.bin"
+    path.write_bytes(b"original")
+
+    def fail_replace(_src, _dst):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(site_fom_v3.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="replace failed"):
+        site_fom_v3._atomic_write_bytes(path, b"new-bytes")
+    assert path.read_bytes() == b"original"
+    assert list(cache.glob(".*")) == []
+
+
+def test_derived_write_is_atomic_and_rejects_a_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = tmp_path / "results"
+    results.mkdir()
+    path = results / "site_fom_v3.csv"
+    path.write_text("original\n", encoding="utf-8")
+
+    def fail_replace(_src, _dst):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(site_fom_v3.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="replace failed"):
+        site_fom_v3._write(path, "new\n")
+    assert path.read_text(encoding="utf-8") == "original\n"
+    assert list(results.glob(".*")) == []
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    outside = tmp_path / "outside.md"
+    link = docs / "site-ranking-v3.md"
+    link.symlink_to(outside)
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="symlinked cache file"):
+        site_fom_v3._write(link, "nope\n")
+    assert not outside.exists()
+    assert path.read_text(encoding="utf-8") == "original\n"
+
+
+def test_redirect_body_read_is_capped() -> None:
+    handler = site_fom_v3._AllowlistedRedirect()
+    opened: dict[str, str] = {}
+
+    class Parent:
+        def open(self, req, timeout=None):
+            opened["url"] = req.full_url
+            return "payload"
+
+    handler.parent = Parent()
+    request = urllib.request.Request("https://pds-geosciences.wustl.edu/a.lbl")
+    request.timeout = 120
+    headers = {"location": "https://data.darts.isas.jaxa.jp/moved.lbl"}
+
+    class Body:
+        def __init__(self, blob: bytes) -> None:
+            self.blob = blob
+            self.requested: int | None = None
+
+        def read(self, n: int = -1) -> bytes:
+            self.requested = n
+            if n is None or n < 0:
+                return self.blob
+            return self.blob[:n]
+
+        def close(self) -> None:
+            return None
+
+    short = Body(b"abc")
+    assert handler.http_error_302(request, short, 302, "Found", headers) == "payload"
+    assert short.requested == site_fom_v3.REDIRECT_BODY_CAP + 1
+    assert opened["url"] == "https://data.darts.isas.jaxa.jp/moved.lbl"
+    opened.clear()
+    overlong = Body(b"x" * (site_fom_v3.REDIRECT_BODY_CAP + 1))
+    with pytest.raises(site_fom_v3.SiteFomV3Error, match="redirect body exceeds"):
+        handler.http_error_302(request, overlong, 302, "Found", headers)
+    assert opened == {}
+    assert overlong.requested == site_fom_v3.REDIRECT_BODY_CAP + 1
+
+
+def test_rebuild_reuses_verified_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_network(monkeypatch)
+    root = _one_site_root(tmp_path)
+    _plant_jaxa(root / "data" / "raw", monkeypatch)
+    label = b"NEW-LABEL\n"
+    site_window = struct.pack("<f", 1.0)
+    change4_window = struct.pack("<f", 2.0)
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_LABEL_SHA256", _sha(label))
+    monkeypatch.setattr(site_fom_v3, "CHANGE4_WINDOW_SHA256", _sha(change4_window))
+    recorded = _manifest_bytes("1" * 64, "2" * 64, "3" * 64)
+    (root / "data" / "extraction_manifest_v3.json").write_bytes(recorded)
+    _patch_downloads(monkeypatch, label, site_window, change4_window)
+    _patch_rebuild_tail(monkeypatch, _sha(change4_window))
+    reads: list[str] = []
+    real_read = Path.read_bytes
+
+    def spy(self: Path) -> bytes:
+        reads.append(self.name)
+        return real_read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", spy)
+    site_fom_v3.rebuild(root, io.StringIO(), accept_new_data=True)
+    assert reads.count("MA_GDOP_001.dat") == 1
+    tile = site_fom_v3.CHANGE4_TILE_ID
+    assert f"{tile}.lbl" not in reads
+    assert not any(name.endswith(".bin") for name in reads)
 
 
 def test_atomic_cache_write_replaces_a_file_and_rejects_a_symlink(tmp_path: Path) -> None:
