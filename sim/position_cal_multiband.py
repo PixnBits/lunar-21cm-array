@@ -1526,38 +1526,65 @@ def _eps_phrase(idx, frequency: float, sigma: float) -> str:
     return printed
 
 
-def render_markdown(study: Study) -> str:
+def _dec011_status(idx) -> str:
+    ratio_1000 = idx[("gate4", "position", "hours=1000.000000", "ratio")]
+    ratio_10000 = idx[("gate4", "position", "hours=10000.000000", "ratio")]
+    return (
+        "DEC-011 is accepted (reversible decision-point baseline; reliance gated) "
+        "by N Oliver on 2026-12-31. Reliance is gated on (1) a demonstrated "
+        "shared-position multi-band solver, (2) a realistic sky model with re-run "
+        "epsilon sweeps and leakage budgets, and (3) 5 MHz treated as a special case. "
+        "The DEC-010 placement tolerance is not relaxed. This study establishes that "
+        f"gate 1 is demonstrated (MC/CRLB {ratio_1000} at 1000 h and {ratio_10000} "
+        "at 10000 h, calculated; 1000 h and 10000 h are planning estimates), that "
+        "gate 2 has a first realisation with documented limitations, and that "
+        "gate 3 (5 MHz) is not met (calculated). Issue #28 remains open "
+        "([PixnBits/lunar-21cm-array#28](https://github.com/PixnBits/lunar-21cm-array/issues/28))."
+    )
+
+
+def render_markdown(study: Study, *, include_status: bool = True) -> str:
     idx = _index(study.rows)
     five_status = idx[("five_mhz", "grid", "", "status")]
     lines = [
         "# Shared-position multi-band calibration (v1)",
         "",
-        "Question: on a diffuse Galactic plus global-HI sky, does a solver that shares element positions "
-        "across the four clock bands, with a degree-1 complex log-gain in each band, put the residual "
-        "position error inside the PR #25 degree-1 conservative horizon allowance, and does that residual "
-        "stay within a small factor of the joint Cramér-Rao bound?",
-        "",
-        f"5 MHz {five_status} the PR #25 allowance of {idx[('five_mhz', 'allowance', '', 'm')]} m "
-        f"on the tested grid of 1000 h and 10000 h (calculated). "
-        f"The joint CRLB at 1000 h is {idx[('crlb', 'joint', 'hours=1000.000000', 'position_rms_m')]} m "
-        f"and at 10000 h is {idx[('crlb', 'joint', 'hours=10000.000000', 'position_rms_m')]} m (calculated). "
-        f"The Monte Carlo position RMS at epsilon = 0 is "
-        f"{idx[('five_mhz', 'position', 'hours=1000.000000', 'mc_rms_m')]} m at 1000 h and "
-        f"{idx[('five_mhz', 'position', 'hours=10000.000000', 'mc_rms_m')]} m at 10000 h (calculated). "
-        f"Closing 5 MHz on the joint CRLB takes {idx[('five_mhz', 'requirement', 'crlb', 't_req_h')]} h, "
-        f"and closing it on the Monte Carlo residual takes {idx[('five_mhz', 'requirement', 'mc', 't_req_h')]} h "
-        "(calculated extrapolations, 1/sqrt(t), noiseless floor removed). "
-        "The higher bands are in the headline table. They do not change the 5 MHz result.",
-        "",
-        "## Headline",
-        "",
-        "Position RMS is the shared-position residual after the mean translation is removed. "
-        "It is one number at each integration. The allowance and the leakage are per frequency. "
-        "Monte Carlo rows use epsilon = 0, sigma = 0.050000 m, and "
-        f"{idx[('anchor', 'realizations', 'mc', 'count')]} draws (planning estimate of the draw count). "
-        "The joint CRLB is the unit-gain bound on this sky (calculated).",
-        "",
     ]
+    if include_status:
+        lines.extend([_dec011_status(idx), ""])
+    lines.extend(
+        [
+            "Question: on a diffuse Galactic plus global-HI sky, does a solver that shares element positions "
+            "across the four clock bands, with a degree-1 complex log-gain in each band, put the residual "
+            "position error inside the PR #25 degree-1 conservative horizon allowance, and does that residual "
+            "stay within a small factor of the joint Cramér-Rao bound?",
+            "",
+        ]
+    )
+    lines.extend(
+        [
+            f"5 MHz {five_status} the PR #25 allowance of {idx[('five_mhz', 'allowance', '', 'm')]} m "
+            f"on the tested grid of 1000 h and 10000 h (calculated). "
+            f"The joint CRLB at 1000 h is {idx[('crlb', 'joint', 'hours=1000.000000', 'position_rms_m')]} m "
+            f"and at 10000 h is {idx[('crlb', 'joint', 'hours=10000.000000', 'position_rms_m')]} m (calculated). "
+            f"The Monte Carlo position RMS at epsilon = 0 is "
+            f"{idx[('five_mhz', 'position', 'hours=1000.000000', 'mc_rms_m')]} m at 1000 h and "
+            f"{idx[('five_mhz', 'position', 'hours=10000.000000', 'mc_rms_m')]} m at 10000 h (calculated). "
+            f"Closing 5 MHz on the joint CRLB takes {idx[('five_mhz', 'requirement', 'crlb', 't_req_h')]} h, "
+            f"and closing it on the Monte Carlo residual takes {idx[('five_mhz', 'requirement', 'mc', 't_req_h')]} h "
+            "(calculated extrapolations, 1/sqrt(t), noiseless floor removed). "
+            "The higher bands are in the headline table. They do not change the 5 MHz result.",
+            "",
+            "## Headline",
+            "",
+            "Position RMS is the shared-position residual after the mean translation is removed. "
+            "It is one number at each integration. The allowance and the leakage are per frequency. "
+            "Monte Carlo rows use epsilon = 0, sigma = 0.050000 m, and "
+            f"{idx[('anchor', 'realizations', 'mc', 'count')]} draws (planning estimate of the draw count). "
+            "The joint CRLB is the unit-gain bound on this sky (calculated).",
+            "",
+        ]
+    )
     head = []
     for frequency in clock_frequencies_hz():
         mhz = _mhz(frequency)
@@ -1921,7 +1948,7 @@ def render_markdown(study: Study) -> str:
 def render_document(study: Study | None = None) -> str:
     result = study if study is not None else evaluate_study()
     idx = _index(result.rows)
-    embedded_lines = render_markdown(result).splitlines()
+    embedded_lines = render_markdown(result, include_status=False).splitlines()
     if embedded_lines and embedded_lines[0].startswith("# "):
         embedded_lines = embedded_lines[1:]
         if embedded_lines and embedded_lines[0] == "":
@@ -1929,7 +1956,7 @@ def render_document(study: Study | None = None) -> str:
     embedded = "\n".join(embedded_lines).rstrip()
     text = f"""# Shared-position multi-band calibration on a Galactic and global-HI sky (v1)
 
-This note asks whether a demonstrated solver that shares element positions across the four clock bands, on a diffuse Galactic sky plus a global 21-cm monopole, meets the PR #25 conservative horizon allowance and stays near the joint Cramér-Rao bound. It informs DEC-011 (issue #28). It changes no decision. It closes no issue. DEC-011 stays proposed. Issue #28 remains open ([PixnBits/lunar-21cm-array#28](https://github.com/PixnBits/lunar-21cm-array/issues/28)).
+This note asks whether a demonstrated solver that shares element positions across the four clock bands, on a diffuse Galactic sky plus a global 21-cm monopole, meets the PR #25 conservative horizon allowance and stays near the joint Cramér-Rao bound. It informs DEC-011 (issue #28). It changes no decision. It closes no issue. {_dec011_status(idx)}
 
 Regenerate the tables with `python3 -m sim.position_cal_multiband`. That command writes `results/position_cal_multiband_v1.csv` and `results/position_cal_multiband_v1.md`. This narrative is `render_document()` in `sim/position_cal_multiband.py` and embeds that result text. Pass `--write-doc` to write this file. The default command does not.
 

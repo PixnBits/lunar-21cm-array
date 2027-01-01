@@ -22,6 +22,7 @@ from sim.position_cal_multiband import (
     SIGMAS,
     STOP_STEP_M,
     SkyParams,
+    _dec011_status,
     _legacy_coupling_off_inputs,
     _tau_ff,
     diffuse_components,
@@ -215,11 +216,32 @@ def test_artifacts_cover_the_gates_and_the_sources() -> None:
     assert float(idx[("anchor", "transmission", "5mhz_pole", "1")]) < 1.0
     opening = [line for line in md_text.split("## Headline", 1)[0].splitlines() if line.strip()]
     assert opening[0].startswith("# ")
-    assert opening[2].startswith("5 MHz ")
+    assert opening[1].startswith("DEC-011 is accepted")
+    assert opening[2].startswith("Question:")
+    assert opening[3].startswith("5 MHz ")
     assert "## 5 MHz" in md_text
     assert "## 5 MHz" in doc_text
     assert "3 of 4" not in md_text
     assert "3 of 4" not in doc_text
+    status_tokens = (
+        "DEC-011 is accepted (reversible decision-point baseline; reliance gated)",
+        "by N Oliver on 2026-12-31",
+        "demonstrated shared-position multi-band solver",
+        "realistic sky model with re-run epsilon sweeps and leakage budgets",
+        "5 MHz treated as a special case",
+        "The DEC-010 placement tolerance is not relaxed",
+        "gate 1 is demonstrated",
+        "MC/CRLB",
+        "gate 2 has a first realisation with documented limitations",
+        "gate 3 (5 MHz) is not met (calculated)",
+        "Issue #28 remains open",
+        "PixnBits/lunar-21cm-array#28",
+    )
+    for text in (md_text, doc_text):
+        for token in status_tokens:
+            assert token in text
+        assert "stays proposed" not in text
+        assert text.count("DEC-011 is accepted") == 1
     for token in (
         "Cane 1979",
         "Guzmán",
@@ -286,6 +308,29 @@ def test_artifacts_cover_the_gates_and_the_sources() -> None:
     embedded = doc_text.split("## Results", 1)[1]
     assert "## 5 MHz" in embedded
     assert "Shared-position multi-band calibration (v1)" not in embedded
+    assert "DEC-011 is accepted" not in embedded
+    assert "DEC-011 is accepted" in doc_text.split("## Results", 1)[0]
+    ratio_1000 = idx[("gate4", "position", "hours=1000.000000", "ratio")]
+    ratio_10000 = idx[("gate4", "position", "hours=10000.000000", "ratio")]
+    for text in (md_text, doc_text):
+        assert f"MC/CRLB {ratio_1000} at 1000 h and {ratio_10000} at 10000 h, calculated" in text
+        assert "1000 h and 10000 h are planning estimates" in text
+
+
+def test_dec011_status_uses_study_ratios_and_not_proposed() -> None:
+    text = _dec011_status(
+        {
+            ("gate4", "position", "hours=1000.000000", "ratio"): "8.593e-1",
+            ("gate4", "position", "hours=10000.000000", "ratio"): "9.469e-1",
+        }
+    )
+    assert "DEC-011 stays proposed" not in text
+    assert "stays proposed" not in text
+    assert "8.593e-1" in text
+    assert "9.469e-1" in text
+    assert "The DEC-010 placement tolerance is not relaxed." in text
+    assert "gate 3 (5 MHz) is not met (calculated)." in text
+    assert "https://github.com/PixnBits/lunar-21cm-array/issues/28" in text
 
 
 def test_regeneration_matches_committed_bytes(tmp_path: Path) -> None:
