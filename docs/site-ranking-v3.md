@@ -1,16 +1,16 @@
-# Site ranking v3 (proposed)
+# Site ranking v3
 
-DEC-012 proposes two access variants and is not accepted. It does not select between them. DEC-003 in `results/ranking_adopted.md` remains the ranking of record. The model is `sim/site_fom_v3.py`. Tables are `results/site_fom_v3.md`, `results/site_fom_v3.csv`, and `results/site_fom_v3_sensitivity.csv`.
+DEC-012 is Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31. Variant A is the ranking of record and supersedes the DEC-003 ranking in `results/ranking_adopted.md`. Variant B is a sensitivity case. The centred disk and the 5 km diagnostic stay published comparison columns, not ranking variants. The access term measures whether the ~60 m pixels (one pixel 59.2253 m at the equator, calculated) inside the disk are tilted and planar. It does not certify a boulder-free landing. Higher-resolution local DEMs (LROC NAC stereo or equivalent) are the natural next product for the top-ranked sites Pauli, Mare Moscoviense, and Isaev. The model is `sim/site_fom_v3.py`. Tables are `results/site_fom_v3.md`, `results/site_fom_v3.csv`, and `results/site_fom_v3_sensitivity.csv`.
 
 ## Slope and roughness
 
 The slope and roughness that enter the FoM are the 7 km values already stored in `data/candidate_sites_v1.csv`. They were calculated from SLDEM2015 global 128 px/deg windows (PDS product SLDEM2015_128_60S_60N_000_360_FLOAT, dataset LRO-L-LOLA-4-GDR-V1.0), not from placeholders. The product label, the per-site window SHA-256 values, and the Chang'e-4 check are in `data/extraction_manifest_v1.json`. Label URL: `https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/global/float_img/sldem2015_128_60s_60n_000_360_float.lbl`. This study does not recompute those two columns. Their Pearson correlation on the 13 kept sites is 0.947390 (calculated).
 
-Those 7 km terms stay in the FoM beside the 500 m access term. Terrain therefore enters at two scales. That two-scale count is a disclosed property of this proposal.
+Those 7 km terms stay in the FoM beside the 500 m access term. Terrain therefore enters at two scales. That two-scale count is a disclosed property of this score.
 
 ## Access score
 
-Whether the latitude proxy stays in the access input is an open sub-decision. Variant A drops it. Variant B keeps half of it. Neither variant is selected here. The proxy remains computable and reproduces `results/ranking_adopted.csv`. No illumination or delta-v term is included.
+Variant A drops the latitude proxy and is the ranking of record. Variant B keeps half of that proxy and is a sensitivity case. The proxy remains computable and reproduces `results/ranking_adopted.csv`. No illumination or delta-v term is included.
 
 The terrain score is calculated from SLDEM2015 tiles at 512 px/deg (dataset LRO-L-LOLA-4-GDR-V1.0, the same PDS release as the global product). Tiles are 30 deg in latitude by 45 deg in longitude. A site at latitude -30 is assigned to the southern tile, and a site at longitude 180 is assigned to the eastern tile. None of the 13 sites falls on those edges. The global mosaic is not downloaded. Each window covers a radius of 5500 m (calculated: the 5000 m diagnostic search plus the 500 m disk) and a one-pixel slope stencil. That cover is inside the existing 7 km array-site window. Byte ranges and SHA-256 values are in `data/extraction_manifest_v3.json`.
 
@@ -49,7 +49,7 @@ The RF screen is unchanged: theta + 1e-6 deg >= 115. All 13 candidates pass (cal
 
 ## Variant A and variant B
 
-Ranks use the rounded access values in `data/site_access_v3.csv` and the rounded field values in `data/magnetic_samples_v3.csv`. The two full rankings below use the DEC-003 weights and magnetic weight 0. They are sorted only so each ranking can be read. Sorting one table does not select that variant.
+Ranks use the rounded access values in `data/site_access_v3.csv` and the rounded field values in `data/magnetic_samples_v3.csv`. The two full rankings below use the DEC-003 weights and magnetic weight 0. Variant A is the ranking of record. Variant B is a sensitivity case. Each table is sorted so that ranking can be read.
 
 Top 5, variant A (calculated): PAULI 0.903041, MARE_MOSCOVIENSE 0.838591, ISAEV 0.825024, THOMSON_MARE_INGENII 0.819425, LEIBNITZ 0.818818.
 
@@ -169,7 +169,7 @@ Sites that hold rank 1 in at least one variant B weight scenario: PAULI 22/35, I
 | B | CROCCO | 12 | 12 | 0 | 0 | 0 | 12 | 12 | 35 |
 | B | UNNAMED_SMALL_CRATER | 13 | 13 | 0 | 0 | 0 | 13 | 13 | 35 |
 
-The scenario table is `results/site_fom_v3_sensitivity.csv`. `is_baseline` marks the DEC-003 access weight and magnetic weight 0 at slope limit 5 deg. Each variant has one such row. That row has Spearman correlation 1 with its own variant (calculated). Neither row selects the variant.
+The scenario table is `results/site_fom_v3_sensitivity.csv`. `is_baseline` marks the DEC-003 access weight and magnetic weight 0 at slope limit 5 deg. Each variant has one such row. That row has Spearman correlation 1 with its own variant (calculated). The variant A baseline is the ranking of record. The variant B baseline is the sensitivity case.
 
 ## Sources
 

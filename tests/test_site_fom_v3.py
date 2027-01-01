@@ -1,4 +1,4 @@
-"""Offline checks for the proposed v3 site figure of merit."""
+"""Offline checks for the v3 site figure of merit."""
 
 from __future__ import annotations
 
@@ -367,8 +367,20 @@ def test_outputs_match_the_renderer_and_baseline_is_stable() -> None:
     assert definition["slope_limit_deg"] == SLOPE_LIMIT_DEG
     assert definition["fraction_in_score"] is False
     doc = (REPO / "docs" / "site-ranking-v3.md").read_text(encoding="utf-8")
-    assert "open sub-decision" in doc
-    assert "does not select" in doc
+    results_md = (REPO / "results" / "site_fom_v3.md").read_text(encoding="utf-8")
+    status = "Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31"
+    for text in (doc, results_md):
+        assert status in text
+        assert "Variant A is the ranking of record" in text
+        assert "Variant B is a sensitivity case" in text
+        assert "does not certify a boulder-free landing" in text
+        assert "Pauli, Mare Moscoviense, and Isaev" in text
+        assert "proposed" not in text.lower()
+        assert "not accepted" not in text.lower()
+        assert "open sub-decision" not in text
+        assert "does not select" not in text
+        assert "remains the ranking of record" not in text
+        assert "remains the accepted ranking" not in text
     assert "Proposed order" not in doc
     centred_fracs = [rec.centred.frac_le_5 for rec in study.records if rec.kept]
     assert centred_fracs

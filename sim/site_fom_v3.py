@@ -13,7 +13,8 @@ public JAXA/PDS grid MA_GDOP_001 is reported and is not scored at magnetic
 weight 0.
 
 The latitude proxy stays computable and reproduces DEC-003. The rendered
-study tables keep their published comparison prose.
+study records Variant A as the ranking of record and Variant B as a
+sensitivity case.
 
 The default command reads the derived tables and does not use the network.
 `--rebuild` reads `data/raw/` and range-fetches any missing SLDEM2015
@@ -1507,12 +1508,19 @@ def render_results_md(study: Study) -> str:
     screened = [rec.site.site_id for rec in study.records if not rec.kept]
     screened_text = "none" if not screened else ", ".join(screened)
     kept = [rec for rec in study.records if rec.kept]
+    pixel_m = f"{equator_m_per_px():.4f}"
     preamble = (
-        "# Proposed site ranking (v3, DEC-012)\n"
+        "# Site ranking v3 (DEC-012)\n"
         "\n"
-        "DEC-012 is proposed and is not accepted. DEC-003 remains the accepted ranking. "
-        "Variant A and variant B are equal alternatives. This table does not select one. "
-        "The latitude choice is an open sub-decision. "
+        "DEC-012 is Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31. "
+        "Variant A is the ranking of record and supersedes the DEC-003 ranking. "
+        "Variant B is a sensitivity case. "
+        "The centred disk and the 5 km diagnostic stay comparison columns. "
+        "The access term measures whether the ~60 m pixels "
+        f"(one pixel {pixel_m} m at the equator, calculated) inside the disk are tilted and planar. "
+        "It does not certify a boulder-free landing. "
+        "Higher-resolution local DEMs (LROC NAC stereo or equivalent) are the natural next product "
+        "for the top-ranked sites Pauli, Mare Moscoviense, and Isaev. "
         "A site is kept when theta + 1e-6 deg >= 115 (calculated). "
         "Slope and roughness are the 7 km SLDEM2015 values in "
         "`data/candidate_sites_v1.csv` (calculated). "
@@ -1556,7 +1564,7 @@ def render_results_md(study: Study) -> str:
         "\n"
         f"{_variant_rank_table(study, study.variant_b)}\n"
         "\n"
-        "The column dump below is sorted by `site_id` so the file order does not select a variant.\n"
+        "The column dump below is sorted by `site_id`.\n"
         "\n"
     )
     table = _md_table(
@@ -1678,11 +1686,18 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         frac_note += "That span is under 0.05, so the fraction would not separate these patches. "
     frac_note += "It is reported and is not in the access score."
     parts = [
-        "# Site ranking v3 (proposed)",
+        "# Site ranking v3",
         "",
-        "DEC-012 proposes two access variants and is not accepted. It does not select "
-        "between them. DEC-003 in `results/ranking_adopted.md` remains the ranking of "
-        "record. The model is `sim/site_fom_v3.py`. Tables are `results/site_fom_v3.md`, "
+        "DEC-012 is Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31. "
+        "Variant A is the ranking of record and supersedes the DEC-003 ranking in "
+        "`results/ranking_adopted.md`. Variant B is a sensitivity case. "
+        "The centred disk and the 5 km diagnostic stay published comparison columns, "
+        "not ranking variants. "
+        f"The access term measures whether the ~60 m pixels (one pixel {eq_m:.4f} m at the equator, "
+        "calculated) inside the disk are tilted and planar. It does not certify a boulder-free landing. "
+        "Higher-resolution local DEMs (LROC NAC stereo or equivalent) are the natural next product "
+        "for the top-ranked sites Pauli, Mare Moscoviense, and Isaev. "
+        "The model is `sim/site_fom_v3.py`. Tables are `results/site_fom_v3.md`, "
         "`results/site_fom_v3.csv`, and `results/site_fom_v3_sensitivity.csv`.",
         "",
         "## Slope and roughness",
@@ -1700,13 +1715,13 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "",
         "Those 7 km terms stay in the FoM beside the 500 m access term. Terrain "
         "therefore enters at two scales. That two-scale count is a disclosed "
-        "property of this proposal.",
+        "property of this score.",
         "",
         "## Access score",
         "",
-        "Whether the latitude proxy stays in the access input is an open "
-        "sub-decision. Variant A drops it. Variant B keeps half of it. Neither "
-        "variant is selected here. The proxy remains computable and reproduces "
+        "Variant A drops the latitude proxy and is the ranking of record. "
+        "Variant B keeps half of that proxy and is a sensitivity case. "
+        "The proxy remains computable and reproduces "
         "`results/ranking_adopted.csv`. No illumination or delta-v term is included.",
         "",
         "The terrain score is calculated from SLDEM2015 tiles at 512 px/deg "
@@ -1862,8 +1877,8 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "Ranks use the rounded access values in `data/site_access_v3.csv` "
         "and the rounded field values in `data/magnetic_samples_v3.csv`. "
         "The two full rankings below use the DEC-003 weights and magnetic weight 0. "
-        "They are sorted only so each ranking can be read. Sorting one table "
-        "does not select that variant.",
+        "Variant A is the ranking of record. Variant B is a sensitivity case. "
+        "Each table is sorted so that ranking can be read.",
         "",
         f"Top 5, variant A (calculated): {_top_text(study.variant_a)}.",
         "",
@@ -2036,7 +2051,8 @@ def render_doc(study: Study, manifest: Mapping[str, object]) -> str:
         "`is_baseline` marks the DEC-003 access weight and magnetic weight 0 "
         "at slope limit 5 deg. Each variant has one such row. "
         "That row has Spearman correlation 1 with its own variant (calculated). "
-        "Neither row selects the variant.",
+        "The variant A baseline is the ranking of record. "
+        "The variant B baseline is the sensitivity case.",
         "",
         "## Sources",
         "",
