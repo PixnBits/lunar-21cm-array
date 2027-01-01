@@ -3,9 +3,11 @@
 The command imports the Phase-1 simulation modules and reports their
 constants and computed outputs. It does not reimplement their formulas.
 Site ranking v3 rows are read from results/site_fom_v3.csv, and the
-old-rank check reads results/ranking_adopted.csv. Other values are not
-copied from committed result files. Cross-module checks run before any
-output is written. A failed check exits nonzero and writes nothing.
+old-rank check reads results/ranking_adopted.csv. Shared-position
+multi-band rows are read from results/position_cal_multiband_v1.csv.
+That study is not re-run here. Other values are not copied from
+committed result files. Cross-module checks run before any output is
+written. A failed check exits nonzero and writes nothing.
 
 Result classes are measured, calculated, planning estimate, or published.
 A row may carry more than one class when both apply.
@@ -2461,9 +2463,9 @@ def _position_introduction() -> str:
         f"The shared-position bound is {joint_1000} m at 1000 h and {joint_10000} m at 10000 h (calculated). "
         + position_cal._joint_change_sentence(idx)
         + " DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated. "
-        "Full reliance waits on an implemented and tested shared-position multi-band solver, "
-        "a more realistic diffuse Galactic and global-HI sky with the epsilon sweeps and leakage budgets re-run, "
-        "and a 5 MHz treatment that does not let the higher bands mask the low-band shortfall. "
+        "Gate 1, the shared-position multi-band solver, is demonstrated; "
+        "gate 2 has a first realisation with documented limitations; "
+        "gate 3, 5 MHz, is not met; and DEC-010 is not relaxed. "
         "The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated "
         "and the sky-model sensitivity is re-quantified. "
         "DEC-009 and DEC-010 remain accepted. 5 MHz does not close."
@@ -2581,6 +2583,442 @@ def _append_position_quantities(rows: list[Quantity]) -> None:
             "sim.position_cal",
             "DEC-011",
         ))
+
+
+_MB_SECTION = "Shared-position multi-band calibration"
+_MB_MODULE = "sim.position_cal_multiband"
+_MB_DECISION = "DEC-011"
+_MB_CSV = "results/position_cal_multiband_v1.csv"
+_MB_HOURS = (("1000.000000", "1000"), ("10000.000000", "10000"))
+_MB_CLOCKS = (
+    ("5.000000", "5"),
+    ("17.000000", "17"),
+    ("27.315495", "27"),
+    ("50.000000", "50"),
+)
+
+
+def _mb_table() -> list[dict[str, str]]:
+    return _read_result_csv(REPO_ROOT / "results" / "position_cal_multiband_v1.csv")
+
+
+def _mb_index() -> dict[tuple[str, str, str, str], dict[str, str]]:
+    def load() -> dict[tuple[str, str, str, str], dict[str, str]]:
+        index: dict[tuple[str, str, str, str], dict[str, str]] = {}
+        for row in _mb_table():
+            key = (row["record"], row["item"], row["case"], row["quantity"])
+            if key in index:
+                raise RuntimeError(f"duplicate multi-band row {key}")
+            index[key] = row
+        return index
+
+    return _once("mb_index", load)
+
+
+def _mb(record: str, item: str, case: str, quantity: str) -> dict[str, str]:
+    key = (record, item, case, quantity)
+    try:
+        return _mb_index()[key]
+    except KeyError as exc:
+        raise RuntimeError(f"position_cal_multiband row is missing: {key}") from exc
+
+
+def _mb_value(record: str, item: str, case: str, quantity: str) -> str:
+    return _mb(record, item, case, quantity)["value"]
+
+
+def _mb_qty(rows: list[Quantity], quantity_id: str, item: str, quantity: str, row: dict[str, str]) -> None:
+    rows.append(_qty(
+        quantity_id,
+        _MB_SECTION,
+        item,
+        quantity,
+        row["value"],
+        row["unit"],
+        row["result_class"],
+        _MB_MODULE,
+        _MB_DECISION,
+    ))
+
+
+def _mb_hour_phrase(hour_token: str) -> str:
+    return f"{hour_token} h is a planning estimate"
+
+
+def _mb_headline_position(mhz: str, hours: str) -> str:
+    flag = _mb_value("verdict", "position", f"f={mhz};hours={hours}", "mc_meets")
+    if mhz == "17.000000" and hours == "1000.000000" and flag == "meets":
+        return "meets (not robust)"
+    return flag
+
+
+def _mb_introduction() -> str:
+    ratio_1000 = _mb_value("gate4", "position", "hours=1000.000000", "ratio")
+    ratio_10000 = _mb_value("gate4", "position", "hours=10000.000000", "ratio")
+    mc_1000 = _mb_value("five_mhz", "position", "hours=1000.000000", "mc_rms_m")
+    mc_10000 = _mb_value("five_mhz", "position", "hours=10000.000000", "mc_rms_m")
+    crlb_1000 = _mb_value("crlb", "joint", "hours=1000.000000", "position_rms_m")
+    crlb_10000 = _mb_value("crlb", "joint", "hours=10000.000000", "position_rms_m")
+    allowance = _mb_value("five_mhz", "allowance", "", "m")
+    hours_crlb = _mb_value("five_mhz", "requirement", "crlb", "t_req_h")
+    hours_mc = _mb_value("five_mhz", "requirement", "mc", "t_req_h")
+    status = _mb_value("five_mhz", "grid", "", "status")
+    factor = _mb_value("anchor", "gate4", "", "factor")
+    trigger_1000 = _mb_value("gate4", "position", "hours=1000.000000", "trigger")
+    trigger_10000 = _mb_value("gate4", "position", "hours=10000.000000", "trigger")
+    pixels = _mb_value("anchor", "pixels", "diffuse", "count")
+    leak_17 = _mb_value("leak", "conservative", "f=17.000000;sigma=0.050000;eps=2.000e-7", "horizon_shell")
+    leak_27 = _mb_value("leak", "conservative", "f=27.315495;sigma=0.050000;eps=2.000e-7", "horizon_shell")
+    noisy_17 = _mb_value("verdict", "mc_leak", "f=17.000000;hours=1000.000000", "horizon_conservative")
+    noisy_27 = _mb_value("verdict", "mc_leak", "f=27.315495;hours=1000.000000", "horizon_conservative")
+    pred_17 = _mb_value("mc", "leak_pred", "f=17.000000;hours=1000.000000", "horizon_conservative")
+    pred_27 = _mb_value("mc", "leak_pred", "f=27.315495;hours=1000.000000", "horizon_conservative")
+    ratio_17 = _mb_value("mc", "leak_ratio", "f=17.000000;hours=1000.000000", "horizon")
+    ratio_27 = _mb_value("mc", "leak_ratio", "f=27.315495;hours=1000.000000", "horizon")
+    return (
+        "Shared-position multi-band calibration on a diffuse Galactic sky plus a global-HI monopole, "
+        f"read from {_MB_CSV}. sim.position_cal_multiband.evaluate_study is not re-run here. "
+        f"The sky has {pixels} diffuse pixels (calculated). "
+        "It is not a HEALPix realisation of the Guzmán, Dowell, or Cong maps, it is not polarised, "
+        "and it does not rotate with LST. Several parameters are planning estimates. "
+        "The sky-model sweep moves the joint CRLB by a few percent (calculated). "
+        f"Gate 1 is demonstrated: MC/CRLB is {ratio_1000} at 1000 h and {ratio_10000} at 10000 h "
+        "(calculated; 1000 h and 10000 h are planning estimates). "
+        "Gate 2 has a first realisation with the limitations above. "
+        f"Gate 3, 5 MHz, {status} the PR #25 allowance of {allowance} m: "
+        f"Monte Carlo RMS {mc_1000} m at 1000 h and {mc_10000} m at 10000 h, "
+        f"joint CRLB {crlb_1000} m and {crlb_10000} m (calculated). "
+        f"Closing it takes {hours_crlb} h on the joint CRLB or {hours_mc} h on the Monte Carlo residual "
+        "(calculated extrapolations). "
+        f"Gate 4 uses the factor {factor} (planning estimate) and {trigger_1000} at 1000 h "
+        f"and {trigger_10000} at 10000 h. "
+        "At 17 MHz and 1000 h the headline position flag is meets (not robust). "
+        f"At 17 MHz and 27.315495 MHz the noiseless shared solve at epsilon = 2.000e-7 and sigma = 0.050000 m "
+        f"gives conservative horizon leakage {leak_17} and {leak_27} (calculated). "
+        f"The noisy Monte Carlo horizon leakage at 1000 h is {noisy_17} and {noisy_27} (calculated). "
+        f"The CRLB-sized prediction that refits degree-1 gains is {pred_17} and {pred_27} "
+        f"(calculated; ratios {ratio_17} and {ratio_27}). "
+        "Thermal noise in the gain refit, not the position residual, dominates those leakage misses. "
+        "The DEC-010 placement tolerance is not relaxed. "
+        "The legacy-sky joint bound in Position calibration is a Cramér-Rao bound, not a demonstrated solver result."
+    )
+
+
+def _append_mb_quantities(rows: list[Quantity]) -> None:
+    for hours, token in _MB_HOURS:
+        phrase = _mb_hour_phrase(token)
+        _mb_qty(
+            rows,
+            f"mb_mc_rms_{token}",
+            f"shared-position Monte Carlo RMS at epsilon = 0, sigma = 0.050000 m, {token} h; {phrase}",
+            "position RMS",
+            _mb("five_mhz", "position", f"hours={hours}", "mc_rms_m"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_crlb_{token}",
+            f"joint CRLB on the diffuse sky at {token} h; {phrase}",
+            "position RMS",
+            _mb("crlb", "joint", f"hours={hours}", "position_rms_m"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_ratio_{token}",
+            f"MC/CRLB at {token} h; {phrase}",
+            "ratio",
+            _mb("gate4", "position", f"hours={hours}", "ratio"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_gate4_{token}",
+            f"Gate 4 trigger at {token} h, factor {_mb_value('anchor', 'gate4', '', 'factor')} (planning estimate); {phrase}",
+            "comparison",
+            _mb("gate4", "position", f"hours={hours}", "trigger"),
+        )
+    _mb_qty(
+        rows,
+        "mb_five_status",
+        "5 MHz on the tested 1000 h and 10000 h grid against the PR #25 allowance; both hours are planning estimates",
+        "comparison",
+        _mb("five_mhz", "grid", "", "status"),
+    )
+    _mb_qty(
+        rows,
+        "mb_five_allowance",
+        "5 MHz PR #25 degree-1 conservative horizon SNR = 1 allowance",
+        "allowance",
+        _mb("five_mhz", "allowance", "", "m"),
+    )
+    _mb_qty(
+        rows,
+        "mb_five_hours_crlb",
+        "integration that puts the 5 MHz joint CRLB on the PR #25 allowance; calculated extrapolation",
+        "integration",
+        _mb("five_mhz", "requirement", "crlb", "t_req_h"),
+    )
+    _mb_qty(
+        rows,
+        "mb_five_hours_mc",
+        "integration that puts the 5 MHz Monte Carlo residual on the PR #25 allowance; calculated extrapolation",
+        "integration",
+        _mb("five_mhz", "requirement", "mc", "t_req_h"),
+    )
+    for mhz, token in _MB_CLOCKS:
+        _mb_qty(
+            rows,
+            f"mb_eps_{token}",
+            f"{mhz} MHz tolerable epsilon at sigma = 0.050000 m, noiseless shared solve",
+            "fractional sky-model error",
+            _mb("verdict", "epsilon", f"f={mhz};sigma=0.050000", "tolerable"),
+        )
+        for hours, hour_token in _MB_HOURS:
+            case = f"f={mhz};hours={hours}"
+            phrase = _mb_hour_phrase(hour_token)
+            if mhz == "17.000000" and hours == "1000.000000":
+                rows.append(_qty(
+                    "mb_pos_17_1000",
+                    _MB_SECTION,
+                    f"17.000000 MHz headline position flag at 1000 h; {phrase}; meets (not robust) when the CSV flag is meets",
+                    "comparison",
+                    _mb_headline_position(mhz, hours),
+                    "text",
+                    "calculated",
+                    _MB_MODULE,
+                    _MB_DECISION,
+                ))
+            else:
+                _mb_qty(
+                    rows,
+                    f"mb_pos_{token}_{hour_token}",
+                    f"{mhz} MHz Monte Carlo position against the PR #25 allowance at {hour_token} h; {phrase}",
+                    "comparison",
+                    _mb("verdict", "position", case, "mc_meets"),
+                )
+            _mb_qty(
+                rows,
+                f"mb_leak_flag_{token}_{hour_token}",
+                f"{mhz} MHz conservative horizon leakage against 1 at {hour_token} h; {phrase}",
+                "comparison",
+                _mb("verdict", "mc_leak", case, "horizon_meets"),
+            )
+    for mhz, token, eps_case in (
+        ("17.000000", "17", "f=17.000000;sigma=0.050000;eps=2.000e-7"),
+        ("27.315495", "27", "f=27.315495;sigma=0.050000;eps=2.000e-7"),
+    ):
+        _mb_qty(
+            rows,
+            f"mb_noiseless_h_{token}",
+            f"{mhz} MHz noiseless shared solve, epsilon = 2.000e-7, sigma = 0.050000 m, conservative horizon leakage",
+            "horizon leakage",
+            _mb("leak", "conservative", eps_case, "horizon_shell"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_mc_h_{token}_1000",
+            f"{mhz} MHz Monte Carlo conservative horizon leakage at 1000 h; 1000 h is a planning estimate",
+            "horizon leakage",
+            _mb("verdict", "mc_leak", f"f={mhz};hours=1000.000000", "horizon_conservative"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_pred_h_{token}_1000",
+            f"{mhz} MHz CRLB-sized horizon leakage at 1000 h, degree-1 gains refit on the noisy visibilities; 1000 h is a planning estimate",
+            "horizon leakage",
+            _mb("mc", "leak_pred", f"f={mhz};hours=1000.000000", "horizon_conservative"),
+        )
+        _mb_qty(
+            rows,
+            f"mb_leak_ratio_{token}_1000",
+            f"{mhz} MHz Monte Carlo horizon leakage over the CRLB-sized prediction at 1000 h; 1000 h is a planning estimate",
+            "ratio",
+            _mb("mc", "leak_ratio", f"f={mhz};hours=1000.000000", "horizon"),
+        )
+    _mb_qty(
+        rows,
+        "mb_gate4_factor",
+        "Gate 4 trigger factor",
+        "factor",
+        _mb("anchor", "gate4", "", "factor"),
+    )
+    _mb_qty(
+        rows,
+        "mb_pixels",
+        "diffuse Galactic sky pixel count; not a HEALPix realisation of the Guzmán, Dowell, or Cong maps",
+        "count",
+        _mb("anchor", "pixels", "diffuse", "count"),
+    )
+
+
+def _mb_quotient_check(name: str, numerator: str, denominator: str, stored: str, left_source: str, right_source: str) -> Check:
+    quotient = pathfinder_ref.format_sci(float(numerator) / float(denominator))
+    return Check(name, left_source, quotient, right_source, stored, quotient == stored)
+
+
+def _mb_checks() -> list[Check]:
+    """Tie the multi-band CSV to itself and to the legacy joint bound.
+
+    The CSV is the study output. evaluate_study is not called.
+    """
+
+    checks: list[Check] = []
+    for hours, token in _MB_HOURS:
+        mc = _mb_value("five_mhz", "position", f"hours={hours}", "mc_rms_m")
+        crlb = _mb_value("five_mhz", "position", f"hours={hours}", "crlb_m")
+        stored = _mb_value("gate4", "position", f"hours={hours}", "ratio")
+        # The stored ratio is the study's full-precision quotient, then printed
+        # to four significant figures. Dividing the printed RMS strings can move
+        # the last digit. 2.0e-4 relative is the check bound for that rounding.
+        quotient = pathfinder_ref.format_sci(float(mc) / float(crlb))
+        relative = abs(float(mc) / float(crlb) - float(stored)) / float(stored)
+        checks.append(Check(
+            f"mb_ratio_{token}_matches_printed_quotient",
+            f"format_sci of {_MB_CSV} five_mhz MC RMS over joint CRLB at {token} h",
+            quotient,
+            f"{_MB_CSV} gate4 ratio at {token} h; exact, or within 2.0e-4 relative",
+            stored,
+            quotient == stored or relative <= 2.0e-4,
+        ))
+        factor = _mb_value("anchor", "gate4", "", "factor")
+        trigger = _mb_value("gate4", "position", f"hours={hours}", "trigger")
+        expected = "does not fire" if float(stored) <= float(factor) else "fires"
+        checks.append(Check(
+            f"mb_gate4_{token}_quiet",
+            f"{_MB_CSV} Gate 4 trigger at {token} h",
+            trigger,
+            f"ratio compared with the Gate 4 factor at {token} h",
+            expected,
+            trigger == expected,
+        ))
+        shared = _mb_value("mc", "position", f"sigma=0.050000;hours={hours};eps=0", "position_rms_m")
+        verdict = _mb_value("verdict", "position", f"f=17.000000;hours={hours}", "mc_rms_m")
+        joint = _mb_value("crlb", "joint", f"hours={hours}", "position_rms_m")
+        left = f"{mc}|{verdict}|{crlb}"
+        right = f"{shared}|{shared}|{joint}"
+        checks.append(Check(
+            f"mb_rms_{token}_one_number",
+            f"{_MB_CSV} five_mhz, verdict, and five_mhz CRLB at {token} h",
+            left,
+            f"{_MB_CSV} shared Monte Carlo RMS and joint CRLB at {token} h",
+            right,
+            mc == shared == verdict and crlb == joint,
+        ))
+    allowance = _mb_value("five_mhz", "allowance", "", "m")
+    status = _mb_value("five_mhz", "grid", "", "status")
+    misses = []
+    for hours, _token in _MB_HOURS:
+        mc = float(_mb_value("five_mhz", "position", f"hours={hours}", "mc_rms_m"))
+        crlb = float(_mb_value("five_mhz", "position", f"hours={hours}", "crlb_m"))
+        misses.append(mc > float(allowance) and crlb > float(allowance))
+    expected_status = "does not meet" if all(misses) else "meets"
+    checks.append(Check(
+        "mb_five_mhz_verdict",
+        f"{_MB_CSV} five_mhz grid status",
+        status,
+        "MC RMS and joint CRLB both above the PR #25 allowance at 1000 h and 10000 h",
+        expected_status,
+        status == expected_status and all(misses),
+    ))
+    for kind, name in (("crlb", "mb_five_hours_crlb_outside_grid"), ("mc", "mb_five_hours_mc_outside_grid")):
+        text = _mb_value("five_mhz", "requirement", kind, "t_req_h")
+        checks.append(Check(
+            name,
+            f"{_MB_CSV} 5 MHz {kind} required hours",
+            text,
+            "upper edge of the tested 1000 h and 10000 h grid",
+            "10000",
+            float(text) > 10000.0,
+        ))
+    for mhz, token in (("17.000000", "17"), ("27.315495", "27")):
+        noisy = _mb_value("verdict", "mc_leak", f"f={mhz};hours=1000.000000", "horizon_conservative")
+        pred = _mb_value("mc", "leak_pred", f"f={mhz};hours=1000.000000", "horizon_conservative")
+        stored = _mb_value("mc", "leak_ratio", f"f={mhz};hours=1000.000000", "horizon")
+        checks.append(_mb_quotient_check(
+            f"mb_leak_ratio_{token}_1000_is_quotient",
+            noisy,
+            pred,
+            stored,
+            f"format_sci of {mhz} MHz Monte Carlo leakage over the CRLB-sized prediction",
+            f"{_MB_CSV} leak_ratio at {mhz} MHz and 1000 h",
+        ))
+        noiseless = _mb_value("leak", "conservative", f"f={mhz};sigma=0.050000;eps=2.000e-7", "horizon_shell")
+        checks.append(_below_check(
+            f"mb_noiseless_below_mc_{token}",
+            f"{_MB_CSV} noiseless conservative horizon leakage at {mhz} MHz, epsilon 2.000e-7",
+            float(noiseless),
+            f"{_MB_CSV} Monte Carlo conservative horizon leakage at {mhz} MHz and 1000 h",
+            float(noisy),
+        ))
+    near_rows = []
+    for mhz, token in (("17.000000", "17"), ("27.315495", "27")):
+        stored = _mb_value("mc", "leak_ratio", f"f={mhz};hours=1000.000000", "horizon")
+        near_rows.append((f"{token} MHz", abs(float(stored) - 1.0) <= 0.1))
+    checks.append(_count_check(
+        "mb_leak_ratios_near_one",
+        f"{_MB_CSV} 1000 h leakage ratios at 17 MHz and 27.315495 MHz",
+        "ratios within 0.1 of 1",
+        near_rows,
+    ))
+    eps = {
+        token: _mb_value("verdict", "epsilon", f"f={mhz};sigma=0.050000", "tolerable")
+        for mhz, token in _MB_CLOCKS
+    }
+    tighter = float(eps["5"]) < float(eps["17"]) and eps["17"] == eps["27"] == eps["50"]
+    checks.append(Check(
+        "mb_five_epsilon_tighter",
+        f"{_MB_CSV} tolerable epsilon at 5 MHz and sigma 0.050000 m",
+        eps["5"],
+        f"{_MB_CSV} tolerable epsilon at 17, 27.315495, and 50 MHz",
+        eps["17"],
+        tighter,
+    ))
+    mc_meets = _mb_value("verdict", "position", "f=17.000000;hours=1000.000000", "mc_meets")
+    crlb_meets = _mb_value("verdict", "position", "f=17.000000;hours=1000.000000", "crlb_meets")
+    headline = _mb_headline_position("17.000000", "1000.000000")
+    flag_text = f"{mc_meets}|{crlb_meets}|{headline}"
+    expected_flag = "meets|does not meet|meets (not robust)"
+    checks.append(Check(
+        "mb_17_1000_not_robust",
+        f"{_MB_CSV} 17 MHz 1000 h Monte Carlo flag, joint-CRLB flag, and headline flag",
+        flag_text,
+        "headline condition meets, joint CRLB does not meet, flag meets (not robust)",
+        expected_flag,
+        flag_text == expected_flag,
+    ))
+    diffuse = _mb_value("anchor", "pixels", "diffuse", "count")
+    legacy = _mb_value("anchor", "pixels", "legacy", "count")
+    checks.append(Check(
+        "mb_pixels_exceed_legacy",
+        f"{_MB_CSV} diffuse pixel count",
+        diffuse,
+        f"{_MB_CSV} legacy pixel count",
+        legacy,
+        int(diffuse) > int(legacy),
+    ))
+    idx = _pc_index()
+    for hours, token in _MB_HOURS:
+        csv_value = _mb_value("identity", "legacy_joint_crlb", f"hours={hours}", "position_rms_m")
+        live = _pc(idx, "joint_crlb", "shared", f"hours={_num(float(token))}", "position_rms_m")
+        checks.append(Check(
+            f"mb_legacy_crlb_{token}_vs_position",
+            f"{_MB_CSV} identity legacy joint CRLB at {token} h",
+            csv_value,
+            f"sim.position_cal joint CRLB at {token} h",
+            live,
+            csv_value == live,
+        ))
+    ratio_rows = []
+    for mhz, _token in _MB_CLOCKS:
+        for hours, hour_token in _MB_HOURS:
+            verdict = _mb_value("verdict", "position", f"f={mhz};hours={hours}", "ratio")
+            gate = _mb_value("gate4", "position", f"hours={hours}", "ratio")
+            ratio_rows.append((f"{mhz} {hour_token}", verdict == gate))
+    checks.append(_count_check(
+        "mb_verdict_ratio_matches_gate4",
+        f"{_MB_CSV} per-frequency verdict MC/CRLB",
+        f"{_MB_CSV} Gate 4 MC/CRLB",
+        ratio_rows,
+    ))
+    return checks
 
 
 def _cheap_checks() -> list[Check]:
@@ -2846,6 +3284,7 @@ def _derived_checks() -> list[Check]:
     checks.extend(_wedge_checks())
     checks.extend(_calibration_checks())
     checks.extend(_position_checks())
+    checks.extend(_mb_checks())
     return checks
 
 
@@ -3313,6 +3752,7 @@ def build_quantities() -> tuple[Quantity, ...]:
     _append_wedge_quantities(rows)
     _append_calibration_quantities(rows)
     _append_position_quantities(rows)
+    _append_mb_quantities(rows)
     return tuple(rows)
 
 
@@ -3454,6 +3894,7 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Foreground wedge": _wedge_introduction(),
         "Calibration smoothing": _calibration_introduction(),
         "Position calibration": _position_introduction(),
+        "Shared-position multi-band calibration": _mb_introduction(),
     }
     for section in seen:
         body = [
@@ -3487,6 +3928,7 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "",
         "Deterministic ledger from `python3 -m sim.phase1_summary`. "
         "Site ranking v3 rows are read from `results/site_fom_v3.csv`. "
+        "Shared-position multi-band rows are read from `results/position_cal_multiband_v1.csv`. "
         "Other values come from the simulation modules and are not copied from committed result files. "
         "Classes are measured, calculated, planning estimate, or published. "
         "A row may list more than one class when both apply.",

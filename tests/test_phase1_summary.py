@@ -23,7 +23,7 @@ from sim import (
 )
 from sim.emissions_budget import format_mk
 from sim.intercluster_scaling import ANALYTIC_E1, COMPACT, FULLWAVE, INCOHERENT, PLACEHOLDER, VISIBILITY
-from sim.pathfinder_ref import Z_EVAL, format_fixed, observed_frequency_hz
+from sim.pathfinder_ref import Z_EVAL, format_fixed, format_sci, observed_frequency_hz
 from sim.phase1_summary import (
     CSV_NAME,
     MD_NAME,
@@ -1357,3 +1357,250 @@ def test_program_records_calibration_as_the_lead_risk() -> None:
     assert "DEC-008 and issue #10 remain open pending Package 3 measurement" in document
     assert "not found / not yet costed" in document
     assert "Dark Ages power-spectrum detection is out of scope" in document
+
+
+_MB_QUANTITIES = (
+    "mb_mc_rms_1000",
+    "mb_crlb_1000",
+    "mb_ratio_1000",
+    "mb_gate4_1000",
+    "mb_mc_rms_10000",
+    "mb_crlb_10000",
+    "mb_ratio_10000",
+    "mb_gate4_10000",
+    "mb_five_status",
+    "mb_five_allowance",
+    "mb_five_hours_crlb",
+    "mb_five_hours_mc",
+    "mb_eps_5",
+    "mb_pos_5_1000",
+    "mb_leak_flag_5_1000",
+    "mb_pos_5_10000",
+    "mb_leak_flag_5_10000",
+    "mb_eps_17",
+    "mb_pos_17_1000",
+    "mb_leak_flag_17_1000",
+    "mb_pos_17_10000",
+    "mb_leak_flag_17_10000",
+    "mb_eps_27",
+    "mb_pos_27_1000",
+    "mb_leak_flag_27_1000",
+    "mb_pos_27_10000",
+    "mb_leak_flag_27_10000",
+    "mb_eps_50",
+    "mb_pos_50_1000",
+    "mb_leak_flag_50_1000",
+    "mb_pos_50_10000",
+    "mb_leak_flag_50_10000",
+    "mb_noiseless_h_17",
+    "mb_mc_h_17_1000",
+    "mb_pred_h_17_1000",
+    "mb_leak_ratio_17_1000",
+    "mb_noiseless_h_27",
+    "mb_mc_h_27_1000",
+    "mb_pred_h_27_1000",
+    "mb_leak_ratio_27_1000",
+    "mb_gate4_factor",
+    "mb_pixels",
+)
+
+_MB_CHECKS = (
+    "mb_ratio_1000_matches_printed_quotient",
+    "mb_gate4_1000_quiet",
+    "mb_rms_1000_one_number",
+    "mb_ratio_10000_matches_printed_quotient",
+    "mb_gate4_10000_quiet",
+    "mb_rms_10000_one_number",
+    "mb_five_mhz_verdict",
+    "mb_five_hours_crlb_outside_grid",
+    "mb_five_hours_mc_outside_grid",
+    "mb_leak_ratio_17_1000_is_quotient",
+    "mb_noiseless_below_mc_17",
+    "mb_leak_ratio_27_1000_is_quotient",
+    "mb_noiseless_below_mc_27",
+    "mb_leak_ratios_near_one",
+    "mb_five_epsilon_tighter",
+    "mb_17_1000_not_robust",
+    "mb_pixels_exceed_legacy",
+    "mb_legacy_crlb_1000_vs_position",
+    "mb_legacy_crlb_10000_vs_position",
+    "mb_verdict_ratio_matches_gate4",
+)
+
+_MB_EQUAL_CHECKS = (
+    "mb_ratio_1000_matches_printed_quotient",
+    "mb_gate4_1000_quiet",
+    "mb_gate4_10000_quiet",
+    "mb_rms_1000_one_number",
+    "mb_rms_10000_one_number",
+    "mb_five_mhz_verdict",
+    "mb_leak_ratio_17_1000_is_quotient",
+    "mb_leak_ratio_27_1000_is_quotient",
+    "mb_leak_ratios_near_one",
+    "mb_17_1000_not_robust",
+    "mb_legacy_crlb_1000_vs_position",
+    "mb_legacy_crlb_10000_vs_position",
+    "mb_verdict_ratio_matches_gate4",
+)
+
+
+def _mb_row(rows: list[dict[str, str]], **wanted: str) -> dict[str, str]:
+    matches = [row for row in rows if all(row.get(key) == value for key, value in wanted.items())]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def test_multiband_ledger_rows_match_the_study_csv() -> None:
+    qty = _quantities()
+    rows = _read_csv(RESULTS / "position_cal_multiband_v1.csv")
+    assert tuple(qty)[-len(_MB_QUANTITIES):] == _MB_QUANTITIES
+    expected = {
+        "mb_mc_rms_1000": _mb_row(rows, record="five_mhz", item="position", case="hours=1000.000000", quantity="mc_rms_m"),
+        "mb_mc_rms_10000": _mb_row(rows, record="five_mhz", item="position", case="hours=10000.000000", quantity="mc_rms_m"),
+        "mb_crlb_1000": _mb_row(rows, record="crlb", item="joint", case="hours=1000.000000", quantity="position_rms_m"),
+        "mb_crlb_10000": _mb_row(rows, record="crlb", item="joint", case="hours=10000.000000", quantity="position_rms_m"),
+        "mb_ratio_1000": _mb_row(rows, record="gate4", item="position", case="hours=1000.000000", quantity="ratio"),
+        "mb_ratio_10000": _mb_row(rows, record="gate4", item="position", case="hours=10000.000000", quantity="ratio"),
+        "mb_gate4_1000": _mb_row(rows, record="gate4", item="position", case="hours=1000.000000", quantity="trigger"),
+        "mb_gate4_10000": _mb_row(rows, record="gate4", item="position", case="hours=10000.000000", quantity="trigger"),
+        "mb_five_status": _mb_row(rows, record="five_mhz", item="grid", case="", quantity="status"),
+        "mb_five_allowance": _mb_row(rows, record="five_mhz", item="allowance", case="", quantity="m"),
+        "mb_five_hours_crlb": _mb_row(rows, record="five_mhz", item="requirement", case="crlb", quantity="t_req_h"),
+        "mb_five_hours_mc": _mb_row(rows, record="five_mhz", item="requirement", case="mc", quantity="t_req_h"),
+        "mb_noiseless_h_17": _mb_row(
+            rows, record="leak", item="conservative", case="f=17.000000;sigma=0.050000;eps=2.000e-7", quantity="horizon_shell",
+        ),
+        "mb_noiseless_h_27": _mb_row(
+            rows, record="leak", item="conservative", case="f=27.315495;sigma=0.050000;eps=2.000e-7", quantity="horizon_shell",
+        ),
+        "mb_mc_h_17_1000": _mb_row(
+            rows, record="verdict", item="mc_leak", case="f=17.000000;hours=1000.000000", quantity="horizon_conservative",
+        ),
+        "mb_mc_h_27_1000": _mb_row(
+            rows, record="verdict", item="mc_leak", case="f=27.315495;hours=1000.000000", quantity="horizon_conservative",
+        ),
+        "mb_pred_h_17_1000": _mb_row(
+            rows, record="mc", item="leak_pred", case="f=17.000000;hours=1000.000000", quantity="horizon_conservative",
+        ),
+        "mb_pred_h_27_1000": _mb_row(
+            rows, record="mc", item="leak_pred", case="f=27.315495;hours=1000.000000", quantity="horizon_conservative",
+        ),
+        "mb_leak_ratio_17_1000": _mb_row(
+            rows, record="mc", item="leak_ratio", case="f=17.000000;hours=1000.000000", quantity="horizon",
+        ),
+        "mb_leak_ratio_27_1000": _mb_row(
+            rows, record="mc", item="leak_ratio", case="f=27.315495;hours=1000.000000", quantity="horizon",
+        ),
+        "mb_gate4_factor": _mb_row(rows, record="anchor", item="gate4", case="", quantity="factor"),
+        "mb_pixels": _mb_row(rows, record="anchor", item="pixels", case="diffuse", quantity="count"),
+    }
+    for quantity_id, source in expected.items():
+        assert qty[quantity_id]["value"] == source["value"]
+        assert qty[quantity_id]["result_class"] == source["result_class"]
+    assert qty["mb_pos_17_1000"]["value"] == "meets (not robust)"
+    assert qty["mb_pos_17_1000"]["result_class"] == "calculated"
+    for mhz, token in (("5.000000", "5"), ("17.000000", "17"), ("27.315495", "27"), ("50.000000", "50")):
+        epsilon = _mb_row(rows, record="verdict", item="epsilon", case=f"f={mhz};sigma=0.050000", quantity="tolerable")
+        assert qty[f"mb_eps_{token}"]["value"] == epsilon["value"]
+        for hours, hour_token in (("1000.000000", "1000"), ("10000.000000", "10000")):
+            case = f"f={mhz};hours={hours}"
+            leak = _mb_row(rows, record="verdict", item="mc_leak", case=case, quantity="horizon_meets")
+            assert qty[f"mb_leak_flag_{token}_{hour_token}"]["value"] == leak["value"]
+            if not (mhz == "17.000000" and hours == "1000.000000"):
+                position = _mb_row(rows, record="verdict", item="position", case=case, quantity="mc_meets")
+                assert qty[f"mb_pos_{token}_{hour_token}"]["value"] == position["value"]
+    assert qty["mb_five_status"]["value"] == "does not meet"
+    assert qty["mb_gate4_1000"]["value"] == "does not fire"
+    assert qty["mb_gate4_10000"]["value"] == "does not fire"
+    assert qty["mb_gate4_factor"]["result_class"] == "planning estimate"
+    for quantity_id in _MB_QUANTITIES:
+        row = qty[quantity_id]
+        assert row["section"] == "Shared-position multi-band calibration"
+        assert row["source_module"] == "sim.position_cal_multiband"
+        assert row["source_decision"] == "DEC-011"
+        assert all(part.strip() in _ALLOWED_CLASSES for part in row["result_class"].split(","))
+    source = MODULE.read_text(encoding="utf-8")
+    assert source.count("position_cal.evaluate_study") == 1
+    assert "position_cal_v1" not in source
+    assert source.count("sim.position_cal_multiband.evaluate_study is not re-run") == 1
+    assert "results/position_cal_multiband_v1.csv" in source
+
+
+def test_multiband_checks_pass_and_tie_printed_ratios() -> None:
+    checks = {row["quantity_id"]: row for row in _checks()}
+    assert set(_MB_CHECKS) <= set(checks)
+    for name in _MB_CHECKS:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+    for name in _MB_EQUAL_CHECKS:
+        row = checks[name]
+        assert row["value"] == row["source_module"]
+    rows = _read_csv(RESULTS / "position_cal_multiband_v1.csv")
+    for token, hours in (("1000", "1000.000000"), ("10000", "10000.000000")):
+        mc = float(_mb_row(rows, record="five_mhz", item="position", case=f"hours={hours}", quantity="mc_rms_m")["value"])
+        crlb = float(_mb_row(rows, record="five_mhz", item="position", case=f"hours={hours}", quantity="crlb_m")["value"])
+        stored = _mb_row(rows, record="gate4", item="position", case=f"hours={hours}", quantity="ratio")["value"]
+        row = checks[f"mb_ratio_{token}_matches_printed_quotient"]
+        assert row["value"] == format_sci(mc / crlb)
+        assert row["source_module"] == stored
+        assert abs(mc / crlb - float(stored)) / float(stored) <= 2.0e-4
+    assert checks["mb_17_1000_not_robust"]["value"] == "meets|does not meet|meets (not robust)"
+    assert float(checks["mb_five_hours_crlb_outside_grid"]["value"]) > float(checks["mb_five_hours_crlb_outside_grid"]["source_module"])
+    assert float(checks["mb_five_hours_mc_outside_grid"]["value"]) > float(checks["mb_five_hours_mc_outside_grid"]["source_module"])
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    assert "## Shared-position multi-band calibration" in ledger
+    assert "Gate 1 is demonstrated" in ledger
+    assert "sim.position_cal_multiband.evaluate_study is not re-run here." in ledger
+    assert "not a demonstrated solver result" in ledger
+
+
+def test_program_records_dec011_gates_dec012_rank_and_test_plan_go() -> None:
+    document = DOC.read_text(encoding="utf-8")
+    executive = document.split("## 2.")[0]
+    section5 = document.split("## 5.")[1].split("## 6.")[0]
+    risk = document.split("## 6.")[1].split("## 7.")[0]
+    roadmap = document.split("## 7.")[1].split("## 8.")[0]
+    asks = document.split("## 10.", 1)[1]
+    for place in (executive, risk):
+        assert "Gate 1 is demonstrated" in place
+        assert "8.593e-1" in place
+        assert "9.469e-1" in place
+        assert "DEC-010 is not relaxed" in place
+        assert "Issue #28 stays open" in place
+        assert "5 MHz does not close" in place
+    for token in (
+        "0.903041",
+        "0.838591",
+        "0.825024",
+        "Variant B is a sensitivity case",
+        "Issue #30 stays open",
+        "7.870e-1",
+        "5.277e-2",
+        "2.113e1",
+        "2.312e0",
+        "2.019e1",
+        "2.165e0",
+        "1.047e0",
+        "1.068e0",
+        "2.107e5",
+        "1.556e5",
+        "meets (not robust)",
+        "3.000000",
+        "does not fire",
+    ):
+        assert token in executive
+    assert "docs/test-plans/" in section5
+    assert "Each of Packages 2-6 requires N Oliver's explicit go before any hardware work." in section5
+    assert "Packages 2-6 remain gated on Nick's explicit hardware go" in section5
+    assert "not found / not yet costed" in section5
+    assert "The funding target, the audience, and the proposal format are TBD." in asks
+    assert "LROC NAC stereo or equivalent" in asks
+    assert "Each of Packages 2-6 requires N Oliver's explicit go before any hardware work." in asks
+    for token in ("12896", "69888", "182674", "203814", "1104583", "2887183"):
+        assert token in roadmap
+    assert "DEC-005" in roadmap
+    assert "DEC-008 E1" in roadmap
+    assert "No public Starship lander specification" in risk
+    assert "Issue #30 stays open" in document
