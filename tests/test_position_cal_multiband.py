@@ -12,7 +12,7 @@ from pathlib import Path
 from sim.beamformer_cal import clock_frequencies_hz
 from sim.foreground_wedge import _mhz, _num
 from sim.pathfinder_ref import ABSORPTION_MK, D2S_MK2, GLOBAL_NU_MHZ, format_sci
-from sim.position_cal import _crlb_hours, recovery_probe
+from sim.position_cal import _crlb_hours, _gauge_rms, _joint_solve
 from sim.position_cal_multiband import (
     CSV_NAME,
     DOC_NAME,
@@ -20,14 +20,16 @@ from sim.position_cal_multiband import (
     HI_WIDTH_MHZ,
     MD_NAME,
     SIGMAS,
+    STOP_STEP_M,
     SkyParams,
+    _legacy_coupling_off_inputs,
     _tau_ff,
     diffuse_components,
     legacy_joint_crlb_1h,
     legacy_per_band_crlb_1h,
     main,
-    per_band_identity_rms,
     shared_probe,
+    solve_shared,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -111,14 +113,65 @@ def test_legacy_crlb_matches_pr29() -> None:
         assert text == LEGACY_PER_1000[_mhz(frequency)]
 
 
+def _translation_offsets(pos, other) -> list[tuple[float, float, float]]:
+    """Position difference after the common translation is removed."""
+
+    n_ant = len(pos)
+    means = tuple(sum(pos[ant][axis] - other[ant][axis] for ant in range(n_ant)) / n_ant for axis in range(3))
+    return [tuple(pos[ant][axis] - other[ant][axis] - means[axis] for axis in range(3)) for ant in range(n_ant)]
+
+
 def test_per_band_mode_matches_recovery_probe() -> None:
+    """One uncoupled legacy band through solve_shared matches _joint_solve.
+
+    The published identity RMS rows stay the legacy solver. The comparison is
+    the solved positions after the shared translation is removed.
+    """
+
     idx = _index(_rows(RESULTS_CSV.read_text(encoding="utf-8")))
     for frequency in clock_frequencies_hz():
-        left = per_band_identity_rms(1.0e-4, 0.0, frequency, 0)
-        right = recovery_probe(1.0e-4, 0.0, frequency, 0)
-        assert left == right
+        case = _legacy_coupling_off_inputs(1.0e-4, 0.0, frequency, 0)
+        assert case["band"]["weights"] is None
+        legacy, _legacy_gain, _cap = _joint_solve(
+            case["start"],
+            case["comps"],
+            case["obs_ln"],
+            case["obs_ph"],
+            case["pack"],
+            case["cache"],
+            case["eq_i"],
+            case["eq_j"],
+            case["n_ant"],
+            case["sigma"],
+            None,
+            epsilon=case["epsilon"],
+        )
+        shared, _shared_gains, _info = solve_shared(
+            case["start"],
+            [case["band"]],
+            case["eq_i"],
+            case["eq_j"],
+            case["n_ant"],
+            STOP_STEP_M,
+        )
+        offsets = _translation_offsets(shared, legacy)
+        rms = math.sqrt(sum(x * x + y * y + z * z for x, y, z in offsets) / len(offsets))
+        worst = max(abs(component) for row in offsets for component in row)
         mhz = _mhz(frequency)
-        assert idx[("identity", "per_band", f"f={mhz}", "position_rms_m")] == format_sci(left)
+        # 1e-9 m at 50 MHz allows the disclosed legacy iteration-cap residual.
+        # That cap leaves about 2.0e-10 m residual to truth. Tester measured
+        # about 5.3e-10 m between the solvers. The shared solver reaches about
+        # 3.5e-14 m from truth.
+        tol = 1.0e-9 if mhz == "50.000000" else 1.0e-12
+        legacy_truth = _gauge_rms(legacy, case["truth"])
+        shared_truth = _gauge_rms(shared, case["truth"])
+        detail = (
+            f"{mhz} MHz gauge RMS {rms:.6e} m, max component {worst:.6e} m, "
+            f"legacy to truth {legacy_truth:.6e} m, shared to truth {shared_truth:.6e} m"
+        )
+        assert rms <= tol, detail
+        assert worst <= tol, detail
+        assert idx[("identity", "per_band", f"f={mhz}", "position_rms_m")] == format_sci(legacy_truth)
         assert idx[("identity", "difference", f"f={mhz}", "m")] == "0"
 
 

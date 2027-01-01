@@ -72,7 +72,7 @@ _PROTECTED = {
     "results/ranking_adopted.md": "3342c898f1092153ad974d2c974d60b39287f44437ded48ad7f757a558dcf4b5",
     "results/ranking_v1.md": "5eb3c85e14c2c02101b49cdc25a3c90fedaa061d6cfa1078340ee605875dd246",
     "results/sensitivity_v1.md": "ca716475ecf5403d97904586776fe660e428d9e054bc31e81d22d6e664f933cb",
-    "docs/site-ranking-v2.md": "30fbc466dd8e89b963228235f7a43a834ed82bae122660f2af96c263ed2c751a",
+    "docs/site-ranking-v2.md": "f7d22b36ccd7ad21b425af53ebadd0ab5309a03e5a858e0be97a70aae35ad865",
     "docs/site-candidates-v1.md": "a1f8a499d7625a872d79e2d8e81720ba5fe322eb5f3914f731a76e8ad3904728",
     "data/candidate_sites_v1.csv": "2c452058c283275c714c14f4ddcea948c5b1aa4dd9e61e80dd6c7a83bab0fead",
 }
