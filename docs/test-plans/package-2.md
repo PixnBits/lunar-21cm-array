@@ -34,12 +34,12 @@ Until N Oliver records the binding area and the binding distance in the go refer
 | Four incoherent neighbors, added to one emitter | dB | Comparison reference. Not the acceptance. | `docs/emissions-budget-v1.md` Section 7: +6.021. The minimum becomes 75.756. | calculated |
 | Unmet attenuation after the largest published 10 MHz feedthrough | dB | Comparison reference. Not spare margin and not an assumed enclosure. | `docs/emissions-budget-v1.md` Section 5 and Section 7: 1.756 remains after 74 dB on the minimum four-neighbor core-spacing dipole row. | calculated; 74 dB is published |
 | Feedthrough minimum insertion loss at 10 MHz | dB | Not an acceptance at 5, 17, 27.315495, or 50 MHz. No value is interpolated. The measurement replaces this column at the study frequencies. | `docs/emissions-budget-v1.md` Section 2.4: 21 (10 nF), 34 (47 nF), 40 (100 nF), 52 (470 nF), 60 (1000 nF), 74 (4700 nF). | published |
-| Element-enclosure shielding effectiveness at 5–50 MHz | dB | No value is assumed. A measured value is recorded and is not subtracted unless N Oliver adopts it in a later decision. | `docs/emissions-budget-v1.md` Section 2.4 and Section 9: not found in the sources reviewed. | not found |
+| Element-enclosure shielding effectiveness at 5–50 MHz | dB | No value is assumed. A measured value is recorded and is not subtracted unless N Oliver adopts it in a later decision. | `docs/emissions-budget-v1.md` Section 2.4 and Section 9: not found in the sources reviewed. | TBD. Measured in this package if an enclosure is present. N Oliver adopts it, if at all, in a later decision. |
 | RE102 reference levels from 2 MHz to 100 MHz | dBµV/m | Reference levels, not measurements of project hardware and not the acceptance. | `docs/emissions-budget-v1.md` Section 2.2: 24, 34, and 44. Which curve a space procurement would apply is not established. | published |
 | RE102 measurement bandwidth | kHz | Use these bandwidths for the emission measurement unless the go reference names another. Do not apply a bandwidth correction factor to the reported spectrum. | `docs/emissions-budget-v1.md` Section 2.2, citing MIL-STD-461G Table II: 10 at 5, 17, and 27.315495 MHz; 100 at 50 MHz. | published |
 | Measurement-antenna distance from the test-setup boundary | m | Chamber geometry for the radiated measurement. This is not the undefined own-electronics separation. | `docs/emissions-budget-v1.md` Section 2.2, citing MIL-STD-461G 5.18.3.3: 1. | published |
 | Near-field boundary, λ / (2π) | m | A referral with distance below this boundary is a reference coupling, not a design value. | `docs/emissions-budget-v1.md` Section 5: 9.54269e0 at 5 MHz, 2.80667e0 at 17 MHz, 1.74675e0 at 27.315495 MHz, 9.54269e-1 at 50 MHz. | calculated |
-| Picket-fence bin occupancy | bins | Record which bins are occupied. No decibel credit. No harmonic list is adopted. | `docs/emissions-budget-v1.md` Section 8, item 3, and Section 9. | not calculated |
+| Picket-fence bin occupancy | bins | Record which bins are occupied. No decibel credit. No harmonic list is adopted. | `docs/emissions-budget-v1.md` Section 8, item 3, and Section 9. | TBD. This package records the occupied bins. No adopted harmonic list exists from which to calculate a loss. |
 | Repeat count | count | TBD. The count N Oliver writes in the go reference is the count that will be used. | Not stated in the program. | TBD |
 
 N Oliver can adopt a binding area and a binding distance, and can set a repeat count, from the measured spectra plus the two open referral inputs above. That selection is what turns the delivered referrals into a single pass or fail against the adopted temperatures. The temperatures themselves are already defined.
@@ -57,12 +57,12 @@ The RE102 antenna distance and the Table II bandwidths cited above are the only 
 1. Confirm that the go reference from N Oliver is on file and that it identifies the articles. If it also names the binding collecting area, the binding referral distance, the repeat count, the antenna type, and the conducted-fixture class, copy those fields into the metadata. Absent fields stay TBD. Do not start if the go reference is absent.
 2. Pre-test checks, with transmitters off and articles unpowered. Identify every cable, the measurement antenna, the spectrum receiver, and the insertion-loss instrument. Record serial or facility identifiers as marked on the instruments. Confirm the chamber contains no unrelated emitter. Record the as-built spacing from each article to the measurement antenna and, if an enclosure is present, whether the measurement is inside or outside that enclosure.
 3. Calibrate the spectrum receiver, the measurement antenna factor, and the insertion-loss instrument against the calibration artifacts named by the facility. Record the calibration identifier and date for each. Set the receiver bandwidth to the Table II values in the quantities table unless the go reference names another bandwidth. Do not apply a bandwidth correction factor to the reported spectrum (published statement of MIL-STD-461G 4.3.10.3.1, as cited in `docs/emissions-budget-v1.md` Section 2.2).
-4. Ambient sweep from 5 MHz to 50 MHz with articles unpowered, in the radiated geometry and in the conducted geometry. Store the sweeps.
+4. Ambient sweep from 5 MHz to 50 MHz (planning estimate, published) with articles unpowered, in the radiated geometry and in the conducted geometry. Store the sweeps.
 5. Conducted emissions. Power one article at a time in the configuration named in the go reference. Sweep 5 MHz to 50 MHz. If the conducted-fixture class is still TBD, skip this step, record the skip, and do not substitute an unstated fixture.
 6. Radiated emissions. Place the measurement antenna 1 m from the front edge of the test-setup boundary. Power one article at a time. Sweep 5 MHz to 50 MHz. Include the study frequencies 5, 17, 27.315495, and 50 MHz in the stored spectrum. Then measure any combined configuration the go reference names. If no combination is named, leave the combined configuration TBD.
 7. Insertion loss of each feedthrough or filter the go reference names, at 5, 17, 27.315495, and 50 MHz. Record the published 10 MHz column beside the measurement when the device is one of the six tabulated capacitance rows. Do not interpolate that column. If no device is named, record insertion loss as TBD.
 8. Enclosure attenuation at the same four frequencies, if an enclosure is part of the article. Measure it. Do not enter an assumed shielding effectiveness. If no enclosure is present, record that none was measured.
-9. Picket-fence check. Power the article with its own clock. Record the clock frequency as implemented and the spectral bins inside 5–50 MHz that the clock and its harmonics occupy. No project harmonic list exists to check against. Apply no decibel credit.
+9. Picket-fence check. Power the article with its own clock. Record the clock frequency as implemented and the spectral bins inside 5–50 MHz (planning estimate, published) that the clock and its harmonics occupy. No project harmonic list exists to check against. Apply no decibel credit.
 10. Repeats. Perform steps 4 through 9 once. If the go reference sets a repeat count, perform that count and keep every repeat. If it does not, the repeat count remains TBD and the single pass is the delivered measurement, not a statistical sample.
 11. Shutdown. Set sources to zero, unpower every article, and return the chamber to the pre-test state. Copy the files in "Data products and file formats" and write their checksums before leaving the facility.
 
@@ -70,13 +70,16 @@ The RE102 antenna distance and the Table II bandwidths cited above are the only 
 
 The hazard is powered radio-frequency equipment inside a shielded chamber: shock, stored energy in filters and converters, and human exposure to the radiated field. A radiated measurement can also emit out of the chamber if a door or a feedthrough is open.
 
-An RF-exposure limit for personnel during this test: to be confirmed. Numeric exposure limits are TBD. They are not taken from MIL-STD-461G. That standard, as used in this repository, sets the RE102 reference levels and the measurement method cited above. It is not cited here as a human-exposure limit.
+An RF-exposure limit for personnel during this test: to be confirmed.
+Numeric exposure limits are TBD. They are not taken from MIL-STD-461G. That standard, as used in this repository, sets the RE102 reference levels and the measurement method cited above. It is not cited here as a human-exposure limit.
 
-Earth authorization for any radiator that is not closed inside the chamber: to be confirmed. The applicable license or laboratory rule is TBD. ITU-R RA.479-5, as cited in `docs/halo-link-v1.md` Section 3 and `docs/decision-log.md` DEC-010, is the lunar shielded-zone frame. It does not set the Earth chamber limit.
+Earth authorization for any radiator that is not closed inside the chamber: to be confirmed.
+The applicable license or laboratory rule is TBD. ITU-R RA.479-5, as cited in `docs/halo-link-v1.md` Section 3 and `docs/decision-log.md` DEC-010, is the lunar shielded-zone frame. It does not set the Earth chamber limit.
 
 Controls, all generic: the go reference is present before power is applied; the chamber is closed during radiated sweeps; personnel are outside the radiated volume while an article is powered; interlocks or an equivalent door control are used if the facility provides them; conductors are discharged and lockout is applied before a connection is changed; an abort condition recorded in the go reference removes power. The numeric content of that abort condition is TBD until N Oliver writes it.
 
-CISPR 32 / EN 55032 Class B numeric radiated limits: not found in the sources reviewed (`docs/emissions-budget-v1.md` Section 2.3). No number from that family is used.
+CISPR 32 / EN 55032 Class B is the radiated-limit family recorded in `docs/emissions-budget-v1.md` Section 2.3. No number from that family is used.
+A numeric radiated limit from that family: to be confirmed.
 
 ## Data products and file formats
 
@@ -110,7 +113,7 @@ This package requires N Oliver's explicit go before any hardware work. The gate 
 
 Entry. The go reference is recorded. It names the articles. Computational Package 1 is complete and is not a hardware input to this package. No earlier hardware package exists. Instrument calibration identifiers are recorded before the first powered sweep. Binding area, binding distance, repeat count, antenna type, and conducted-fixture class may be TBD at entry; those TBDs limit what may be called a pass, and they do not replace the go.
 
-Exit. The data products and checksums exist. Ambient sweeps exist. Each powered configuration in the go reference has a radiated spectrum from 5 MHz to 50 MHz, or a recorded skip with a reason. Referrals at both areas and at the budget distances are tabulated, with near-field flags. N Oliver records whether any binding row meets the adopted temperatures. That record does not by itself change DEC-007. A trigger on issue #8 reopens the decision. It does not authorize further hardware.
+Exit. The data products and checksums exist. Ambient sweeps exist. Each powered configuration in the go reference has a radiated spectrum from 5 MHz to 50 MHz (planning estimate, published), or a recorded skip with a reason. Referrals at both areas and at the budget distances are tabulated, with near-field flags. N Oliver records whether any binding row meets the adopted temperatures. That record does not by itself change DEC-007. A trigger on issue #8 reopens the decision. It does not authorize further hardware.
 
 ## Cost and schedule
 
