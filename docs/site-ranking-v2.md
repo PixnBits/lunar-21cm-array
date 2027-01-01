@@ -1,6 +1,6 @@
 # Far-side site ranking refinement (v2)
 
-This note records the Unnamed Small Crater check, fixed scoring anchors, three RF options, and unscored magnetic flags. DEC-003 adopted option (c). The ranking of record is `results/ranking_adopted.md`. `sim.site_fom` still defaults to min-max scoring so the v1 table stays reproducible. FoM values are calculated and are not comparable across options. Tables are `results/ranking_adopted.md`, `results/outlier_check_v2.md`, and `results/rf_options_v2.md`.
+This note records the Unnamed Small Crater check, fixed scoring anchors, three RF options, and unscored magnetic flags. DEC-003 adopted option (c). The DEC-003 ranking of record was `results/ranking_adopted.md`; it was superseded on 2026-12-31 by DEC-012 Variant A; see `docs/site-ranking-v3.md`. `sim.site_fom` still defaults to min-max scoring so the v1 table stays reproducible. FoM values are calculated and are not comparable across options. Tables are `results/ranking_adopted.md`, `results/outlier_check_v2.md`, and `results/rf_options_v2.md`.
 
 The LCRT citation arXiv:2612.11828 is the NIAC Phase II report "Lunar Crater Radio Telescope (LCRT) on the Far-Side of the Moon" (Bandyopadhyay et al., dated 4 March 2023, posted 4 December 2026; a 350 m reflector in a 1.3 km crater, published), and the citation stands.
 

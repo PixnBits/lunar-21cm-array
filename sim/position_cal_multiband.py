@@ -612,6 +612,63 @@ def per_band_identity_rms(sigma: float = 1.0e-4, epsilon: float = 0.0, frequency
     return _gauge_rms(solved, truth)
 
 
+def _legacy_coupling_off_inputs(
+    sigma: float = 1.0e-4,
+    epsilon: float = 0.0,
+    frequency: float = 50.0e6,
+    realization: int = 0,
+) -> dict:
+    """Start, gains, and observations for one uncoupled legacy-sky solve.
+
+    Test support. The study tables still call per_band_identity_rms, which
+    calls sim.position_cal._joint_solve. Coupling off is one band and uniform
+    weights. The draws match that identity call.
+    """
+
+    ctx = _context()
+    pack = ctx["legacy_bands"][frequency]
+    n_ant = ctx["n_ant"]
+    eq_i = ctx["eq_i"]
+    eq_j = ctx["eq_j"]
+    rng_g = make_rng("gains", realization)
+    rng_p = make_rng("position", realization, _sigma_tag(sigma), _freq_tag(frequency))
+    _eta, _phi, _gains = _draw_gains(rng_g, n_ant)
+    truth = _as_xyz(_perturb(ctx["system"].coords, sigma, rng_p))
+    comps = _components(epsilon)
+    obs_ln, obs_ph, _skies, _mags = _observe(truth, _gains, comps, pack["ks"], eq_i, eq_j)
+    cache = _legacy_band_cache(ctx["nominal"], comps, pack["ks"], pack["xs"], eq_i, eq_j, n_ant, pack["gain_factor"])
+
+    def deriv(pos, with_deriv, comps=comps, ks=pack["ks"]):
+        return _sky_rows(pos, comps, ks, eq_i, eq_j, with_deriv)
+
+    band = {
+        "frequency": frequency,
+        "xs": pack["xs"],
+        "ks": pack["ks"],
+        "gain_factor": pack["gain_factor"],
+        "n_ant": n_ant,
+        "obs_ln": obs_ln,
+        "obs_ph": obs_ph,
+        "weights": None,
+        "deriv": deriv,
+    }
+    return {
+        "start": [row[:] for row in ctx["nominal"]],
+        "comps": comps,
+        "obs_ln": obs_ln,
+        "obs_ph": obs_ph,
+        "pack": pack,
+        "cache": cache,
+        "eq_i": eq_i,
+        "eq_j": eq_j,
+        "n_ant": n_ant,
+        "sigma": sigma,
+        "epsilon": epsilon,
+        "band": band,
+        "truth": truth,
+    }
+
+
 def shared_probe(sigma: float = 1.0e-6, epsilon: float = 0.0, realization: int = 0) -> dict:
     """One noiseless shared-position solve on the diffuse sky.
 
@@ -1507,6 +1564,12 @@ def render_markdown(study: Study) -> str:
         for hours in HOURS:
             case = f"f={mhz};hours={_num(hours)}"
             leak_case = case
+            position_cell = idx[("verdict", "position", case, "mc_meets")]
+            # Printed comparison only. The Monte Carlo margin, 1.38e-7 m, is
+            # below the per-draw SD, 1.64e-7 m, and the joint CRLB is over the
+            # allowance. The CSV verdict is unchanged.
+            if case == "f=17.000000;hours=1000.000000" and position_cell == "meets":
+                position_cell = "meets (not robust)"
             head.append(
                 (
                     mhz,
@@ -1515,7 +1578,7 @@ def render_markdown(study: Study) -> str:
                     idx[("verdict", "position", case, "crlb_m")],
                     idx[("verdict", "position", case, "ratio")],
                     idx[("verdict", "position", case, "allowance_m")],
-                    idx[("verdict", "position", case, "mc_meets")],
+                    position_cell,
                     idx[("verdict", "mc_leak", leak_case, "horizon_conservative")],
                     idx[("verdict", "mc_leak", leak_case, "horizon_meets")],
                     _eps_phrase(idx, frequency, MC_SIGMA),
