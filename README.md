@@ -2,11 +2,11 @@
 
 Phase-1 ground program for a modular, pathfinder-first lunar far-side 21 cm array. The science target is the redshifted 21 cm signal from the Cosmic Dark Ages (measured rest-frame HI transition). Architecture and program decisions are recorded in [`docs/decision-log.md`](docs/decision-log.md).
 
-The funding brief that gathers DEC-001 through DEC-010 is [`docs/phase1-program-v1.md`](docs/phase1-program-v1.md). Regenerate its ledger with `python3 -m sim.phase1_summary`.
+The funding brief is [`docs/phase1-program-v1.md`](docs/phase1-program-v1.md). It gathers DEC-001 through DEC-010 and records DEC-011 (accepted 2026-12-31, reliance gated) and DEC-012 (accepted 2026-12-31, Variant A). Regenerate its ledger with `python3 -m sim.phase1_summary`.
 
-The adopted far-side site ranking is [`results/ranking_adopted.md`](results/ranking_adopted.md) (DEC-003, accepted). It keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
+DEC-003 in [`results/ranking_adopted.md`](results/ranking_adopted.md) (accepted 2026-12-29) keeps a site when theta from the sub-Earth point satisfies theta + 1e-6 deg >= 115, and it scores slope, roughness, and access on fixed anchors. DEC-012 supersedes that ranking of record. The method (RF screen, fixed anchors, and weights) is otherwise unchanged. The v1 min-max ranking in [`results/ranking_v1.md`](results/ranking_v1.md) is retained for reproducibility. The decision record is [`docs/site-ranking-v2.md`](docs/site-ranking-v2.md). Candidate provenance is [`docs/site-candidates-v1.md`](docs/site-candidates-v1.md).
 
-A proposed terrain-access ranking is [`results/site_fom_v3.md`](results/site_fom_v3.md) (DEC-012, proposed, not accepted). Variant A and variant B are equal alternatives and neither is selected. Both use the best 500 m patch inside the DEC-005 1 km maximum baseline on SLDEM2015 at 512 px/deg. The centred 500 m disk stays for comparison, and a 5 km search is reported as a diagnostic. A 30 km magnetic sample is reported and is not scored. DEC-003 remains the accepted ranking. Regenerate with `python3 -m sim.site_fom_v3`.
+The ranking of record is Variant A of the terrain-access study [`results/site_fom_v3.md`](results/site_fom_v3.md) (DEC-012, accepted 2026-12-31, Variant A). Variant B (0.5 latitude proxy plus 0.5 terrain access) stays a sensitivity case. Both use the best 500 m patch inside the DEC-005 1 km maximum baseline on SLDEM2015 at 512 px/deg. The centred 500 m disk stays for comparison, and a 5 km search is reported as a diagnostic. The access term measures whether the ~60 m pixels (one pixel 59.2253 m at the equator, calculated) inside the disk are tilted and planar. It does not certify a boulder-free landing. A 30 km magnetic sample is reported at weight 0. DEC-003 in [`results/ranking_adopted.md`](results/ranking_adopted.md) remains computable and is the superseded ranking. Regenerate with `python3 -m sim.site_fom_v3`.
 
 The lunar-night power trade study is [`docs/night-power-trade-v1.md`](docs/night-power-trade-v1.md) (DEC-004 accepted, 2026-12-29).
 
@@ -44,9 +44,9 @@ python3 -m sim.adopted_ranking
 
 A site is kept when theta + 1e-6 deg >= 115 (calculated). Fixed anchors, worst to best, are planning estimates: mean slope 5 deg to 0, roughness 6 m to 0, access score 0 to 1. The RF weight is 0. The remaining weights renormalize to 0.4167, 0.2500, and 0.3333 (calculated). The access estimate carries one third of that weight. Magnetic flags are copied onto the table and are not scored. `not_identified` does not establish a weak field. Inputs are `data/candidate_sites_v1.csv` and `data/magnetic_flags_v2.csv`.
 
-## Proposed site FoM (DEC-012)
+## Site FoM v3 (DEC-012)
 
-Not accepted. DEC-003 remains the ranking of record. The default command does not use the network.
+Accepted, Variant A (terrain-only access), by N Oliver on 2026-12-31. Variant A is the ranking of record. Variant B is a sensitivity case. The access term measures whether the ~60 m pixels (one pixel 59.2253 m at the equator, calculated) inside the disk are tilted and planar. It does not certify a boulder-free landing. No public Starship slope or ellipse is used. DEC-003 remains the superseded ranking. The default command does not use the network.
 
 ```bash
 python3 -m sim.site_fom_v3

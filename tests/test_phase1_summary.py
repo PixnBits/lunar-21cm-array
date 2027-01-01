@@ -1285,10 +1285,17 @@ def test_program_records_calibration_as_the_lead_risk() -> None:
         "calibration must determine the actual antenna positions, "
         "or a stronger calibration constraint is required"
     )
-    proposed = "DEC-011 is proposed and awaiting N Oliver's acceptance."
+    accepted = "DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated."
+    gated = (
+        "The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated "
+        "and the sky-model sensitivity is re-quantified."
+    )
     assert stale not in document
-    assert proposed in executive
-    assert proposed in risk
+    assert "DEC-011 is proposed and awaiting N Oliver's acceptance." not in document
+    assert accepted in executive
+    assert accepted in risk
+    assert gated in executive
+    assert gated in risk
     assert consequence in executive
     assert consequence in risk
     assert "six-point" not in executive

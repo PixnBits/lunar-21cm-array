@@ -1,30 +1,93 @@
 # Phase-1 summary v1
 
-Deterministic ledger from `python3 -m sim.phase1_summary`. Values come from the simulation modules. They are not copied from committed result files. Classes are measured, calculated, planning estimate, or published. A row may list more than one class when both apply.
+Deterministic ledger from `python3 -m sim.phase1_summary`. Site ranking v3 rows are read from `results/site_fom_v3.csv`. Other values come from the simulation modules and are not copied from committed result files. Classes are measured, calculated, planning estimate, or published. A row may list more than one class when both apply.
 
 The 354 h figure is the published equatorial lunar-night duration used for storage sizing. DEC-010 also uses that length as the deployment-time comparison window.
 
 ## Sites
 
-Top five sites kept by the DEC-003 screen, in adopted rank order. FoM is calculated. The published source name is the FarView table spelling.
+Top five sites of the superseded DEC-003 ranking, in adopted rank order. DEC-012 Variant A is the ranking of record and is in Site ranking v3. FoM is calculated. The published source name is the FarView table spelling.
 
 | ID | Item | Quantity | Value | Unit | Class | Module | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| site_rank_1_id | rank 1 | site_id | ISAEV | 1 | published | sim.adopted_ranking | DEC-003 |
-| site_rank_1_name | rank 1 | published source name | Isaev | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
-| site_rank_1_fom | rank 1 ISAEV | adopted FoM | 0.814013 | 1 | calculated | sim.adopted_ranking | DEC-003 |
-| site_rank_2_id | rank 2 | site_id | MARE_MOSCOVIENSE | 1 | published | sim.adopted_ranking | DEC-003 |
-| site_rank_2_name | rank 2 | published source name | Mare Muscoviense | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
-| site_rank_2_fom | rank 2 MARE_MOSCOVIENSE | adopted FoM | 0.808113 | 1 | calculated | sim.adopted_ranking | DEC-003 |
-| site_rank_3_id | rank 3 | site_id | TSIOLKOVSKY | 1 | published | sim.adopted_ranking | DEC-003 |
-| site_rank_3_name | rank 3 | published source name | Tsiolkovsky | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
-| site_rank_3_fom | rank 3 TSIOLKOVSKY | adopted FoM | 0.802917 | 1 | calculated | sim.adopted_ranking | DEC-003 |
-| site_rank_4_id | rank 4 | site_id | THOMSON_MARE_INGENII | 1 | published | sim.adopted_ranking | DEC-003 |
-| site_rank_4_name | rank 4 | published source name | Thomson/Mare Ingenii | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
-| site_rank_4_fom | rank 4 THOMSON_MARE_INGENII | adopted FoM | 0.773004 | 1 | calculated | sim.adopted_ranking | DEC-003 |
-| site_rank_5_id | rank 5 | site_id | LEIBNITZ | 1 | published | sim.adopted_ranking | DEC-003 |
-| site_rank_5_name | rank 5 | published source name | Leibnitz | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
-| site_rank_5_fom | rank 5 LEIBNITZ | adopted FoM | 0.755688 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_1_id | superseded DEC-003 rank 1 | site_id | ISAEV | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_1_name | superseded DEC-003 rank 1 | published source name | Isaev | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_1_fom | superseded DEC-003 rank 1 ISAEV | adopted FoM | 0.814013 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_2_id | superseded DEC-003 rank 2 | site_id | MARE_MOSCOVIENSE | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_2_name | superseded DEC-003 rank 2 | published source name | Mare Muscoviense | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_2_fom | superseded DEC-003 rank 2 MARE_MOSCOVIENSE | adopted FoM | 0.808113 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_3_id | superseded DEC-003 rank 3 | site_id | TSIOLKOVSKY | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_3_name | superseded DEC-003 rank 3 | published source name | Tsiolkovsky | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_3_fom | superseded DEC-003 rank 3 TSIOLKOVSKY | adopted FoM | 0.802917 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_4_id | superseded DEC-003 rank 4 | site_id | THOMSON_MARE_INGENII | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_4_name | superseded DEC-003 rank 4 | published source name | Thomson/Mare Ingenii | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_4_fom | superseded DEC-003 rank 4 THOMSON_MARE_INGENII | adopted FoM | 0.773004 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+| site_rank_5_id | superseded DEC-003 rank 5 | site_id | LEIBNITZ | 1 | published | sim.adopted_ranking | DEC-003 |
+| site_rank_5_name | superseded DEC-003 rank 5 | published source name | Leibnitz | 1 | published | data/candidate_sources_v1.csv | DEC-002 |
+| site_rank_5_fom | superseded DEC-003 rank 5 LEIBNITZ | adopted FoM | 0.755688 | 1 | calculated | sim.adopted_ranking | DEC-003 |
+
+## Site ranking v3
+
+Variant A is the DEC-012 ranking of record, read from results/site_fom_v3.csv. Variant B is a sensitivity case and is not a ranking. The centred disk and the 5 km diagnostic stay comparison columns. The access term measures whether the ~60 m pixels (one pixel 59.2253 m at the equator, calculated) inside the disk are tilted and planar. It does not certify a boulder-free landing. Higher-resolution local DEMs (LROC NAC stereo or equivalent) are the natural next product for the top-ranked sites Pauli, Mare Moscoviense, and Isaev. No public lander specification is used. The 5, 10, and 15 deg slope-limit sweep stays a sensitivity study. The magnetic column is reported at weight 0. The DEC-003 rows in Sites are the superseded ranking.
+
+| ID | Item | Quantity | Value | Unit | Class | Module | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v3a_rank_1_id | variant A rank 1, ranking of record | site_id | PAULI | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_1_fom | variant A rank 1 PAULI, ranking of record | variant A FoM | 0.903041 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_2_id | variant A rank 2, ranking of record | site_id | MARE_MOSCOVIENSE | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_2_fom | variant A rank 2 MARE_MOSCOVIENSE, ranking of record | variant A FoM | 0.838591 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_3_id | variant A rank 3, ranking of record | site_id | ISAEV | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_3_fom | variant A rank 3 ISAEV, ranking of record | variant A FoM | 0.825024 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_4_id | variant A rank 4, ranking of record | site_id | THOMSON_MARE_INGENII | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_4_fom | variant A rank 4 THOMSON_MARE_INGENII, ranking of record | variant A FoM | 0.819425 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_5_id | variant A rank 5, ranking of record | site_id | LEIBNITZ | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_5_fom | variant A rank 5 LEIBNITZ, ranking of record | variant A FoM | 0.818818 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_6_id | variant A rank 6, ranking of record | site_id | TSIOLKOVSKY | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_6_fom | variant A rank 6 TSIOLKOVSKY, ranking of record | variant A FoM | 0.812506 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_7_id | variant A rank 7, ranking of record | site_id | VON_KARMAN | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_7_fom | variant A rank 7 VON_KARMAN, ranking of record | variant A FoM | 0.763232 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_8_id | variant A rank 8, ranking of record | site_id | VAN_DE_GRAAFF | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_8_fom | variant A rank 8 VAN_DE_GRAAFF, ranking of record | variant A FoM | 0.759643 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_9_id | variant A rank 9, ranking of record | site_id | LACUS_LUXURIAE | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_9_fom | variant A rank 9 LACUS_LUXURIAE, ranking of record | variant A FoM | 0.709637 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_10_id | variant A rank 10, ranking of record | site_id | KOHLSCHUTTER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_10_fom | variant A rank 10 KOHLSCHUTTER, ranking of record | variant A FoM | 0.659697 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_11_id | variant A rank 11, ranking of record | site_id | CROCCO | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_11_fom | variant A rank 11 CROCCO, ranking of record | variant A FoM | 0.642449 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_12_id | variant A rank 12, ranking of record | site_id | SOUTHERN_APOLLO | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_12_fom | variant A rank 12 SOUTHERN_APOLLO, ranking of record | variant A FoM | 0.631181 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_13_id | variant A rank 13, ranking of record | site_id | UNNAMED_SMALL_CRATER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_rank_13_fom | variant A rank 13 UNNAMED_SMALL_CRATER, ranking of record | variant A FoM | 0.255028 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3a_order | variant A order, ranking of record | site_id sequence | PAULI,MARE_MOSCOVIENSE,ISAEV,THOMSON_MARE_INGENII,LEIBNITZ,TSIOLKOVSKY,VON_KARMAN,VAN_DE_GRAAFF,LACUS_LUXURIAE,KOHLSCHUTTER,CROCCO,SOUTHERN_APOLLO,UNNAMED_SMALL_CRATER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_1_id | variant B rank 1, sensitivity | site_id | PAULI | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_1_fom | variant B rank 1 PAULI, sensitivity | variant B FoM | 0.828981 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_2_id | variant B rank 2, sensitivity | site_id | MARE_MOSCOVIENSE | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_2_fom | variant B rank 2 MARE_MOSCOVIENSE, sensitivity | variant B FoM | 0.823352 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_3_id | variant B rank 3, sensitivity | site_id | ISAEV | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_3_fom | variant B rank 3 ISAEV, sensitivity | variant B FoM | 0.819518 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_4_id | variant B rank 4, sensitivity | site_id | TSIOLKOVSKY | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_4_fom | variant B rank 4 TSIOLKOVSKY, sensitivity | variant B FoM | 0.807711 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_5_id | variant B rank 5, sensitivity | site_id | THOMSON_MARE_INGENII | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_5_fom | variant B rank 5 THOMSON_MARE_INGENII, sensitivity | variant B FoM | 0.796215 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_6_id | variant B rank 6, sensitivity | site_id | LEIBNITZ | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_6_fom | variant B rank 6 LEIBNITZ, sensitivity | variant B FoM | 0.787253 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_7_id | variant B rank 7, sensitivity | site_id | VAN_DE_GRAAFF | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_7_fom | variant B rank 7 VAN_DE_GRAAFF, sensitivity | variant B FoM | 0.749367 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_8_id | variant B rank 8, sensitivity | site_id | VON_KARMAN | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_8_fom | variant B rank 8 VON_KARMAN, sensitivity | variant B FoM | 0.715533 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_9_id | variant B rank 9, sensitivity | site_id | LACUS_LUXURIAE | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_9_fom | variant B rank 9 LACUS_LUXURIAE, sensitivity | variant B FoM | 0.713552 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_10_id | variant B rank 10, sensitivity | site_id | KOHLSCHUTTER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_10_fom | variant B rank 10 KOHLSCHUTTER, sensitivity | variant B FoM | 0.668813 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_11_id | variant B rank 11, sensitivity | site_id | SOUTHERN_APOLLO | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_11_fom | variant B rank 11 SOUTHERN_APOLLO, sensitivity | variant B FoM | 0.598976 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_12_id | variant B rank 12, sensitivity | site_id | CROCCO | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_12_fom | variant B rank 12 CROCCO, sensitivity | variant B FoM | 0.582608 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_13_id | variant B rank 13, sensitivity | site_id | UNNAMED_SMALL_CRATER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_rank_13_fom | variant B rank 13 UNNAMED_SMALL_CRATER, sensitivity | variant B FoM | 0.250664 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3b_order | variant B order, sensitivity | site_id sequence | PAULI,MARE_MOSCOVIENSE,ISAEV,TSIOLKOVSKY,THOMSON_MARE_INGENII,LEIBNITZ,VAN_DE_GRAAFF,VON_KARMAN,LACUS_LUXURIAE,KOHLSCHUTTER,SOUTHERN_APOLLO,CROCCO,UNNAMED_SMALL_CRATER | 1 | calculated | sim.site_fom_v3 | DEC-012 |
+| v3_equator_m_per_px | one SLDEM2015 pixel at the equator; access does not certify a boulder-free landing | ground spacing | 59.2253 | m | calculated | sim.site_fom_v3 | DEC-012 |
+| v3_magnetic_weight | reported magnetic column | weight | 0 | 1 | calculated | sim.site_fom_v3 | DEC-012 |
 
 ## Night power
 
@@ -708,7 +771,7 @@ Headline allowances are the minima of the six-point shell and window grid (half-
 
 ## Position calibration
 
-Joint solution of element positions and degree-1 log-gains on the diffuse sky, from sim.position_cal (calculated). The solver treats each clock band separately. A joint multi-band Cramér-Rao bound shares the element positions and keeps a degree-1 log-gain in each band. The bands are independent, so the shared-position information is the sum of the per-band position information after those gains are marginalized (calculated). That bound is not a demonstrated solver result. At epsilon = 0 the joint solve recovers a 0.200000 m start to 3.554e-14 m through 1.845e-13 m (calculated). At 50.000000 MHz and epsilon = 0 the joint recovered RMS is 8.186e-13 m at sigma 1.000e-7 m, 8.403e-11 m at 1.000e-6 m, and 7.198e-9 m at 1.000e-5 m, against 3.554e-14 m at 0.200000 m (calculated). That elevation is an iteration-cap residual, not a stopping-tolerance residual. At epsilon = 0 the cap is 1 when sigma is at most 1.000e-5 m and 2 at 1.000e-4 m. The residual stays far below the PR #25 allowance of 2.067e-6 m at this frequency (calculated). The largest fractional sky-model error that still lets the joint horizon SNR = 1 allowance reach 0.050000 m is 5.000000 MHz 0; 17.000000 MHz 1.000e-7; 27.315495 MHz 1.000e-6; 50.000000 MHz 1.000e-6 (calculated). The stricter figure, horizon and buffer at SNR = 1 and SNR = 5, is 5.000000 MHz 0; 17.000000 MHz 1.000e-8; 27.315495 MHz 1.000e-7; 50.000000 MHz 1.000e-7 (calculated). The epsilon grid is decade-spaced (0, 1.000e-8, 1.000e-7, 1.000e-6, 1.000e-5, 1.000e-4, 0.001000, 0.010000; planning estimate), so these tolerances are resolved only to within a decade (calculated). The per-band bound meets the PR #25 allowance at 27.315495 MHz at 1000 h, 17.000000 MHz at 10000 h, 27.315495 MHz at 10000 h, 50.000000 MHz at 10000 h, and does not meet it at 5.000000 MHz at 1000 h, 17.000000 MHz at 1000 h, 50.000000 MHz at 1000 h, 5.000000 MHz at 10000 h (calculated). The shared-position bound is 1.348e-6 m at 1000 h and 4.263e-7 m at 10000 h (calculated). The joint bound changes the per-band result at 17.000000 MHz at 1000 h (does not meet per band, meets for the joint bound); 50.000000 MHz at 1000 h (does not meet per band, meets for the joint bound) (calculated). DEC-011 is proposed and awaiting N Oliver's acceptance. DEC-009 and DEC-010 remain accepted.
+Joint solution of element positions and degree-1 log-gains on the diffuse sky, from sim.position_cal (calculated). The solver treats each clock band separately. A joint multi-band Cramér-Rao bound shares the element positions and keeps a degree-1 log-gain in each band. The bands are independent, so the shared-position information is the sum of the per-band position information after those gains are marginalized (calculated). That bound is not a demonstrated solver result. At epsilon = 0 the joint solve recovers a 0.200000 m start to 3.554e-14 m through 1.845e-13 m (calculated). At 50.000000 MHz and epsilon = 0 the joint recovered RMS is 8.186e-13 m at sigma 1.000e-7 m, 8.403e-11 m at 1.000e-6 m, and 7.198e-9 m at 1.000e-5 m, against 3.554e-14 m at 0.200000 m (calculated). That elevation is an iteration-cap residual, not a stopping-tolerance residual. At epsilon = 0 the cap is 1 when sigma is at most 1.000e-5 m and 2 at 1.000e-4 m. The residual stays far below the PR #25 allowance of 2.067e-6 m at this frequency (calculated). The largest fractional sky-model error that still lets the joint horizon SNR = 1 allowance reach 0.050000 m is 5.000000 MHz 0; 17.000000 MHz 1.000e-7; 27.315495 MHz 1.000e-6; 50.000000 MHz 1.000e-6 (calculated). The stricter figure, horizon and buffer at SNR = 1 and SNR = 5, is 5.000000 MHz 0; 17.000000 MHz 1.000e-8; 27.315495 MHz 1.000e-7; 50.000000 MHz 1.000e-7 (calculated). The epsilon grid is decade-spaced (0, 1.000e-8, 1.000e-7, 1.000e-6, 1.000e-5, 1.000e-4, 0.001000, 0.010000; planning estimate), so these tolerances are resolved only to within a decade (calculated). The per-band bound meets the PR #25 allowance at 27.315495 MHz at 1000 h, 17.000000 MHz at 10000 h, 27.315495 MHz at 10000 h, 50.000000 MHz at 10000 h, and does not meet it at 5.000000 MHz at 1000 h, 17.000000 MHz at 1000 h, 50.000000 MHz at 1000 h, 5.000000 MHz at 10000 h (calculated). The shared-position bound is 1.348e-6 m at 1000 h and 4.263e-7 m at 10000 h (calculated). The joint bound changes the per-band result at 17.000000 MHz at 1000 h (does not meet per band, meets for the joint bound); 50.000000 MHz at 1000 h (does not meet per band, meets for the joint bound) (calculated). DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated. Full reliance waits on an implemented and tested shared-position multi-band solver, a more realistic diffuse Galactic and global-HI sky with the epsilon sweeps and leakage budgets re-run, and a 5 MHz treatment that does not let the higher bands mask the low-band shortfall. The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated and the sky-model sensitivity is re-quantified. DEC-009 and DEC-010 remain accepted. 5 MHz does not close.
 
 | ID | Item | Quantity | Value | Unit | Class | Module | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -925,6 +988,13 @@ Each check reads two module entry points. A failed check prevents this file from
 | ic_compact_rate_1000_vs_pathfinder | sim.intercluster_scaling compact N_c=1000 correlator_mbit_s | 8191744 | sim.pathfinder_ref.correlator_mbit_s(32000) | 8191744 | pass |
 | ic_visibility_thresholds_vs_compact | sim.intercluster_scaling coherent_visibility_stack threshold N_c, elements, landings | 128954:4126528:975:3345,644770:20632640:4874:16723,25791:825312:195:669,128954:4126528:975:3345,12896:412672:98:335,64477:2063264:488:1673,698874:22363968:5283:18126,3494369:111819808:26413:90628,139775:4472800:1057:3626,698874:22363968:5283:18126,69888:2236416:529:1813,349437:11181984:2642:9063,1826733:58455456:13808:47377,9133661:292277152:69038:236885,365347:11691104:2762:9476,1826733:58455456:13808:47377,182674:5845568:1381:4738,913367:29227744:6904:23689 | sim.intercluster_scaling full_coherent_compact_core threshold N_c, elements, landings | 128954:4126528:975:3345,644770:20632640:4874:16723,25791:825312:195:669,128954:4126528:975:3345,12896:412672:98:335,64477:2063264:488:1673,698874:22363968:5283:18126,3494369:111819808:26413:90628,139775:4472800:1057:3626,698874:22363968:5283:18126,69888:2236416:529:1813,349437:11181984:2642:9063,1826733:58455456:13808:47377,9133661:292277152:69038:236885,365347:11691104:2762:9476,1826733:58455456:13808:47377,182674:5845568:1381:4738,913367:29227744:6904:23689 | pass |
 | ic_incoherent_nc_exceeds_linear | sim.intercluster_scaling incoherent threshold rows with N_c above the linear law | 18 | sim.intercluster_scaling threshold grid size | 18 | pass |
+| v3a_ranks_are_1_to_13 | results/site_fom_v3.csv variant_a_rank | 1,2,3,4,5,6,7,8,9,10,11,12,13 | ranks 1 through 13 | 1,2,3,4,5,6,7,8,9,10,11,12,13 | pass |
+| v3a_rank_matches_fom_sort | results/site_fom_v3.csv order by variant_a_rank | PAULI,MARE_MOSCOVIENSE,ISAEV,THOMSON_MARE_INGENII,LEIBNITZ,TSIOLKOVSKY,VON_KARMAN,VAN_DE_GRAAFF,LACUS_LUXURIAE,KOHLSCHUTTER,CROCCO,SOUTHERN_APOLLO,UNNAMED_SMALL_CRATER | results/site_fom_v3.csv order by descending variant_a_fom | PAULI,MARE_MOSCOVIENSE,ISAEV,THOMSON_MARE_INGENII,LEIBNITZ,TSIOLKOVSKY,VON_KARMAN,VAN_DE_GRAAFF,LACUS_LUXURIAE,KOHLSCHUTTER,CROCCO,SOUTHERN_APOLLO,UNNAMED_SMALL_CRATER | pass |
+| v3a_top3_ids | results/site_fom_v3.csv variant A ranks 1 to 3 | PAULI,MARE_MOSCOVIENSE,ISAEV | DEC-012 variant A leading sites | PAULI,MARE_MOSCOVIENSE,ISAEV | pass |
+| v3a_fom_matches_weights | sim.site_fom_v3.fom_value from DEC-003 weights and CSV components | 13 | results/site_fom_v3.csv variant_a_fom | 13 | pass |
+| v3_magnetic_weight_zero | sim.site_fom_v3.baseline_weight_values magnetic | 0 | DEC-012 magnetic weight | 0 | pass |
+| v3_sensitivity_baseline_magnetic_weight | results/site_fom_v3_sensitivity.csv baseline magnetic_weight | 2 | printed magnetic weight 0.000000 | 2 | pass |
+| v3_old_rank_vs_adopted | results/site_fom_v3.csv old_rank | 13 | results/ranking_adopted.csv rank | 13 | pass |
 | pt_spacing_limit_vs_pathfinder | sim.placement_tolerance.spacing_limit_m | 15.300000 | sim.placement_tolerance.SPACING_KEEP_FRACTION * sim.pathfinder_ref.SPACING_M | 15.300000 | pass |
 | pt_frequencies_vs_clock | sim.placement_tolerance.frequencies_hz | 5.000000,17.000000,27.315495,50.000000 | sim.beamformer_cal.clock_frequencies_hz | 5.000000,17.000000,27.315495,50.000000 | pass |
 | pt_phase_rms_0p05_vs_beamformer | sim.placement_tolerance unknown rms_phase_deg at 0.050000 m | 0.702684 | sim.beamformer_cal noiseless position rms_phase_deg | 0.702684 | pass |

@@ -1,19 +1,19 @@
-"""Proposed site FoM v3 (DEC-012). Not an accepted ranking.
+"""Terrain-access site FoM v3 (DEC-012).
 
-The accepted ranking remains DEC-003 (`sim.adopted_ranking`). This module
-scores a 500 m disk of SLDEM2015 at 512 px/deg. The scored patch is the
-best 500 m disk whose center lies inside 1 km of the published coordinate.
-That radius is the DEC-005 maximum baseline (calculated). DEC-005 places
-the P32 halo on a 500 m ring (planning estimate). Variant A uses that
-terrain score alone. Variant B uses 0.5 * latitude proxy + 0.5 * the same
-terrain score (assumption). The two variants are equal alternatives. This
-module does not select one. The centred 500 m disk is kept for comparison.
-A 5 km search is reported as a diagnostic and is not ranked. A magnetic
-sample from the public JAXA/PDS grid MA_GDOP_001 is reported and is not
-scored at magnetic weight 0.
+DEC-012 accepts Variant A (terrain-only access) as the ranking of record.
+Variant B stays computable as a sensitivity case. This module scores a
+500 m disk of SLDEM2015 at 512 px/deg. The scored patch is the best 500 m
+disk whose center lies inside 1 km of the published coordinate. That radius
+is the DEC-005 maximum baseline (calculated). DEC-005 places the P32 halo
+on a 500 m ring (planning estimate). Variant A uses that terrain score
+alone. Variant B uses 0.5 * latitude proxy + 0.5 * the same terrain score
+(assumption). The centred 500 m disk is kept for comparison. A 5 km search
+is reported as a diagnostic and is not ranked. A magnetic sample from the
+public JAXA/PDS grid MA_GDOP_001 is reported and is not scored at magnetic
+weight 0.
 
-The latitude proxy stays computable and reproduces DEC-003. Whether it
-remains in the access input is an open sub-decision.
+The latitude proxy stays computable and reproduces DEC-003. The rendered
+study tables keep their published comparison prose.
 
 The default command reads the derived tables and does not use the network.
 `--rebuild` reads `data/raw/` and range-fetches any missing SLDEM2015
@@ -2134,6 +2134,48 @@ def _require_https(url: str) -> urllib.parse.SplitResult:
     return parsed
 
 
+# A redirect body is discarded. Cap that read so a redirect cannot stream an
+# unbounded payload before the next request.
+REDIRECT_BODY_CAP = 65_536
+
+
+class _CappedRedirectBody:
+    """Expose a redirect body whose unbounded read stops at the cap."""
+
+    def __init__(self, raw: object, limit: int) -> None:
+        self._raw = raw
+        self._limit = limit
+
+    def read(self, amt: int | None = -1) -> bytes:
+        if amt is None or amt < 0:
+            request = self._limit + 1
+        else:
+            request = amt
+        reader = getattr(self._raw, "read")
+        blob = reader(request)
+        if isinstance(blob, bytearray):
+            blob = bytes(blob)
+        if not isinstance(blob, bytes):
+            raise SiteFomV3Error("redirect body is not bytes")
+        if len(blob) > self._limit:
+            raise SiteFomV3Error(f"redirect body exceeds {self._limit} bytes")
+        return blob
+
+    def close(self) -> None:
+        raw = self._raw
+        self._raw = None
+        if raw is None:
+            return
+        close = getattr(raw, "close", None)
+        if close is not None:
+            close()
+
+    def __getattr__(self, name: str) -> object:
+        if self._raw is None:
+            raise SiteFomV3Error("redirect body is closed")
+        return getattr(self._raw, name)
+
+
 class _AllowlistedRedirect(urllib.request.HTTPRedirectHandler):
     """Apply the HTTPS host allowlist to every redirect target."""
 
@@ -2141,6 +2183,15 @@ class _AllowlistedRedirect(urllib.request.HTTPRedirectHandler):
         absolute = urllib.parse.urljoin(req.full_url, newurl)
         _require_https(absolute)
         return super().redirect_request(req, fp, code, msg, headers, absolute)
+
+    def http_error_302(self, req, fp, code, msg, headers):
+        capped = _CappedRedirectBody(fp, REDIRECT_BODY_CAP)
+        try:
+            return super().http_error_302(req, capped, code, msg, headers)
+        finally:
+            capped.close()
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 # Largest full object is MA_GDOP_001.dat at 6,186,240 bytes. The format PDF
@@ -2678,12 +2729,25 @@ def bilinear_km(
     )
 
 
-def change4_check(cache: Path, geo: TileGeometry, stderr: TextIO) -> dict[str, object]:
+def change4_check(
+    cache: Path,
+    geo: TileGeometry,
+    stderr: TextIO,
+    *,
+    blob: bytes | None = None,
+    ranges: list[dict[str, int]] | None = None,
+) -> dict[str, object]:
     if geo.tile_id != CHANGE4_TILE_ID:
         raise SiteFomV3Error("Chang'e-4 check requires the 60S-30S / 135-180 tile")
     row_f, col_f = geo.continuous_index(CHANGE4_LAT_DEG, CHANGE4_LON_DEG)
     row0, row1, col0, col1 = _change4_bounds(geo)
-    elev_m, blob, ranges = load_window(cache, geo.tile_id, row0, row1, col0, col1, stderr=stderr)
+    if blob is None:
+        elev_m, blob, ranges = load_window(cache, geo.tile_id, row0, row1, col0, col1, stderr=stderr)
+    else:
+        if ranges is None:
+            raise SiteFomV3Error("Chang'e-4 check needs the window byte ranges with the verified bytes")
+        cache_name = _window_cache_path(cache, geo.tile_id, row0, row1, col0, col1).name
+        elev_m = _elevations_from_window(blob, row0, row1, col0, col1, cache_name)
     digest = _sha256(blob)
     if digest != CHANGE4_WINDOW_SHA256:
         raise SiteFomV3Error(f"Chang'e-4 window SHA-256 is {digest}; expected the checked window")
@@ -2723,8 +2787,9 @@ class MagneticGrid:
     max_abs_hypot_gap_nt: float
 
 
-def load_magnetic_grid(path: Path) -> MagneticGrid:
-    blob = path.read_bytes()
+def load_magnetic_grid(path: Path, blob: bytes | None = None) -> MagneticGrid:
+    if blob is None:
+        blob = path.read_bytes()
     if _sha256(blob) != MAG_DAT_SHA256:
         raise SiteFomV3Error("MA_GDOP_001.dat SHA-256 does not match the checked product")
     text = blob.replace(b"\r\n", b"\n").decode("ascii")
@@ -2933,7 +2998,7 @@ def _magnetic_row(site: Site, grid: MagneticGrid) -> dict[str, object]:
 
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    _atomic_write_bytes(path, text.encode("utf-8"))
 
 
 def _stage_cache(pending: dict[Path, bytes], path: Path, blob: bytes, needs_write: bool) -> None:
@@ -2995,7 +3060,7 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
     change4_geo = geometries[CHANGE4_TILE_ID]
     change4_rows = _change4_bounds(change4_geo)
     change4_path = _window_cache_path(cache, CHANGE4_TILE_ID, *change4_rows)
-    change4_blob, _change4_ranges, change4_new = _window_bytes(
+    change4_blob, change4_ranges, change4_new = _window_bytes(
         cache,
         CHANGE4_TILE_ID,
         change4_rows[0],
@@ -3004,15 +3069,15 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
         change4_rows[3],
         stderr=stderr,
     )
-    site_windows: list[tuple[str, Path, bytes, bool]] = []
+    site_windows: list[tuple[str, Path, bytes, list[dict[str, int]], bool]] = []
     for site in sites:
         tile_id = tile_id_for(site.lat_deg, site.lon_deg)
         geo = geometries[tile_id]
         pixels = pixels_in_disk(geo, site.lat_deg, site.lon_deg, COVER_RADIUS_M)
         bounds = window_bounds(pixels, lines=geo.lines, samples=geo.samples)
         path = _window_cache_path(cache, tile_id, *bounds)
-        blob, _ranges, needs_write = _window_bytes(cache, tile_id, *bounds, stderr=stderr)
-        site_windows.append((site.site_id, path, blob, needs_write))
+        blob, ranges, needs_write = _window_bytes(cache, tile_id, *bounds, stderr=stderr)
+        site_windows.append((site.site_id, path, blob, ranges, needs_write))
     for tile_id, _path, blob, _needs_write in labels:
         _require_manifest_hash(
             f"{tile_id} label",
@@ -3020,7 +3085,7 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
             pins.labels.get(tile_id),
             accept_new_data=accept_new_data,
         )
-    for site_id, _path, blob, _needs_write in site_windows:
+    for site_id, _path, blob, _ranges, _needs_write in site_windows:
         _require_manifest_hash(
             f"{site_id} window",
             _sha256(blob),
@@ -3046,25 +3111,22 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
     for _tile_id, path, blob, needs_write in labels:
         _stage_cache(pending, path, blob, needs_write)
     _stage_cache(pending, change4_path, change4_blob, change4_new)
-    for _site_id, path, blob, needs_write in site_windows:
+    for _site_id, path, blob, _ranges, needs_write in site_windows:
         _stage_cache(pending, path, blob, needs_write)
     _commit_cache_files(cache, pending)
-    grid = load_magnetic_grid(dat_path)
-    geometries: dict[str, TileGeometry] = {}
-    label_sha: dict[str, str] = {}
-    needed = []
-    for site in sites:
-        tile_id = tile_id_for(site.lat_deg, site.lon_deg)
-        if tile_id not in needed:
-            needed.append(tile_id)
-    # The Chang'e-4 tile is one of the site tiles; still name it explicitly.
-    if CHANGE4_TILE_ID not in needed:
-        needed.append(CHANGE4_TILE_ID)
-    for tile_id in needed:
-        text, digest = _load_cached_label(cache, tile_id, stderr)
-        geometries[tile_id] = parse_tile_label(text, tile_id)
-        label_sha[tile_id] = digest
-    change4 = change4_check(cache, geometries[CHANGE4_TILE_ID], stderr)
+    dat_blob = next(blob for path, blob, _needs_write in jaxa if path == dat_path)
+    grid = load_magnetic_grid(dat_path, dat_blob)
+    label_sha = {tile_id: _sha256(blob) for tile_id, _path, blob, _needs_write in labels}
+    change4 = change4_check(
+        cache,
+        geometries[CHANGE4_TILE_ID],
+        stderr,
+        blob=change4_blob,
+        ranges=change4_ranges,
+    )
+    stored_windows = {
+        site_id: (blob, ranges) for site_id, _path, blob, ranges, _needs_write in site_windows
+    }
     access_rows: list[dict[str, object]] = []
     mag_rows: list[dict[str, object]] = []
     site_manifest: list[dict[str, object]] = []
@@ -3073,9 +3135,9 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
         geo = geometries[tile_id]
         pixels = pixels_in_disk(geo, site.lat_deg, site.lon_deg, COVER_RADIUS_M)
         row0, row1, col0, col1 = window_bounds(pixels, lines=geo.lines, samples=geo.samples)
-        elev_m, blob, ranges = load_window(
-            cache, tile_id, row0, row1, col0, col1, stderr=stderr
-        )
+        blob, ranges = stored_windows[site.site_id]
+        cache_name = _window_cache_path(cache, tile_id, row0, row1, col0, col1).name
+        elev_m = _elevations_from_window(blob, row0, row1, col0, col1, cache_name)
         _validate_km(elev_m, geo)
         access = _access_row(
             site, geo, elev_m, row0=row0, row1=row1, col0=col0, col1=col1, window=blob
@@ -3195,7 +3257,7 @@ def rebuild(root: Path, stderr: TextIO, *, accept_new_data: bool = False) -> Non
             "data_sha256": MAG_DAT_SHA256,
             "label_sha256": MAG_LBL_SHA256,
             "format_pdf_sha256": MAG_PDF_SHA256,
-            "data_bytes": (cache / "MA_GDOP_001.dat").stat().st_size,
+            "data_bytes": len(dat_blob),
             "records": MAG_RECORD_COUNT,
             "f_max_nt": f"{MAG_F_MAX_NT:.2f}",
             "f_max_lat_deg": MAG_F_MAX_LAT,
@@ -3307,7 +3369,7 @@ def write_outputs(root: Path, _stderr: TextIO | None = None) -> Study:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Proposed terrain-access site FoM (DEC-012).")
+    parser = argparse.ArgumentParser(description="Terrain-access site FoM (DEC-012, Variant A ranking of record).")
     parser.add_argument(
         "--rebuild",
         action="store_true",
