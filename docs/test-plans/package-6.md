@@ -10,7 +10,7 @@ Measure where a rover or other placement mechanism puts articles relative to a s
 
 The package produces evidence for the risk-register rows "Placement" and "Unknown-position chromatic leakage" (`docs/phase1-program-v1.md` Section 6). Those rows point at Package 6 and state that the pass/fail statistic is not yet defined. Placement evidence also bears on DEC-009, [issue #11](https://github.com/PixnBits/lunar-21cm-array/issues/11), DEC-010, and [issue #13](https://github.com/PixnBits/lunar-21cm-array/issues/13). `docs/beamformer-cal-v1.md` Section 11 names a measured placement of a 6 by 4 grid at the 0.05 m to 0.20 m level as a ground test that would support or reopen DEC-009. That level is a planning-estimate reference, not a pass/fail statistic (`docs/phase1-program-v1.md` Section 5).
 
-DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated (`docs/decision-log.md` DEC-011). Reliance is gated. The DEC-010 placement tolerance is not relaxed. `docs/position-cal-multiband-v1.md` still opens with the statement that DEC-011 stays proposed. This plan uses the decision-log status. The leakage numbers below are the calculated results in that note.
+DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated (`docs/decision-log.md` DEC-011). Reliance is gated. The DEC-010 placement tolerance is not relaxed. The leakage numbers below are the calculated results in `docs/position-cal-multiband-v1.md`.
 
 This package does not by itself change any decision. It must not be read as a relaxation of the DEC-010 placement tolerance. Position accuracy alone is not a sufficient leakage criterion.
 

@@ -45,8 +45,6 @@ DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point bas
 
 At 17 MHz, conservative horizon leakage does not meet at 1000 h or at 10000 h (calculated ratios 2.113e1 and 2.703e0). At 27.315495 MHz, leakage does not meet at 1000 h (calculated ratio 2.312e0) and meets at 10000.000000 h (`docs/position-cal-multiband-v1.md`, headline table). That leakage is attributed to thermal noise in the per-band gain refit rather than to position error. Gate 4 of the same note builds the comparison by holding position error at the joint Cramér-Rao bound and fitting degree-1 gains to the same noisy visibilities. The 5 MHz section states that this column matches the thermal leakage and that the thermal leakage is therefore not the position residual alone. Position accuracy alone is not a sufficient leakage criterion. Package 6 states the same limit and does not present the placement tolerance as relaxed.
 
-`docs/position-cal-multiband-v1.md` opens by saying DEC-011 stays proposed. The status of record used here is the decision log.
-
 ## TBD and unverified items
 
 Numeric exposure, eye-safety, battery, and machinery limits from standards the repository does not cite are unverified. They are marked "to be confirmed" in the package files. No number was taken from those standards.
@@ -113,4 +111,3 @@ Package 6:
 - Numeric limits TBD. The DEC-010 0.05 m/s figure is a planning estimate for lunar traverse duration. It is not a safety limit.
 - DEC-010 placement tolerance: not relaxed. Position accuracy alone is not a sufficient leakage criterion.
 - 5 MHz does not meet 1.053e-7 m at 1000 h or at 10000 h (calculated).
-- The opening sentence of `docs/position-cal-multiband-v1.md` still says DEC-011 stays proposed. The decision log records acceptance with reliance gated.
