@@ -49,7 +49,7 @@ RMS values are the root-mean-square of the coefficient variance across the core.
 | 50.000000 | 1000.000000 | 7.800e-1 | 2.189e-2 | 7.800e-1 | 8.026e-1 | yes | 1.033e0 |
 | 50.000000 | 10000.000000 | 8.635e-2 | 1.663e-2 | 8.635e-2 | 8.949e-2 | yes | 1.887e-1 |
 
-The replay uses the PR #34 gain draw, position draw, and thermal seeds. The position is held on the line from the truth to the catalogue at the joint Cramér-Rao length, and the degree-1 gains are refit with `sim.position_cal._gain_solve`. The published prediction is `mc, leak_pred` in the multi-band CSV. The z column is (published joint MC − replay) / sample standard deviation of the four replay draws. The Fisher horizon is a different calculation: unit gains at the catalogue, with positions known. The replay draws the PR #34 gain scatter and holds a Cramér-Rao position error. Both numbers are calculated and are listed side by side above.
+The replay uses the PR #34 gain draw, position draw, and thermal seeds. The position is held on the line from the truth to the catalogue at the joint Cramér-Rao length, and the degree-1 gains are refit with `sim.position_cal._gain_solve`. The published prediction is `mc, leak_pred` in the multi-band CSV. The identity replay reproduces the PR #34 prediction column (`mc, leak_pred`) exactly, and the PR #34 noisy joint MC within scatter. z is (published joint MC − replay) / sample standard deviation of the four replay draws. The eight calculated z values are 1.635e-1 (5.000000 MHz, 1000.000000 h); 3.699e-1 (5.000000 MHz, 10000.000000 h); 1.361e-1 (17.000000 MHz, 1000.000000 h); 4.695e-1 (17.000000 MHz, 10000.000000 h); 1.727e-1 (27.315495 MHz, 1000.000000 h); 2.200e-2 (27.315495 MHz, 10000.000000 h); 1.033e0 (50.000000 MHz, 1000.000000 h); 1.887e-1 (50.000000 MHz, 10000.000000 h). The Fisher horizon is a different calculation: unit gains at the catalogue, with positions known. The replay draws the PR #34 gain scatter and holds a Cramér-Rao position error. Both numbers are calculated and are listed side by side above.
 
 ## Array configuration
 
@@ -204,7 +204,7 @@ Adjacent clocks are tied by a Gaussian penalty on the difference of physical slo
 
 The baseline gain solution uses the full campaign as its averaging window, which is the PR #34 weight. If the degree-1 gain is constant over a shorter or longer window (planning estimate), the horizon ratio is the 1000 h Fisher ratio times 1000/t. A window longer than the time on which the gain is actually stable is outside this model.
 
-| MHz | t_req (h) | 1.000000 h | 10.000000 h | 100.000000 h | 1000.000000 h | 10000.000000 h |
+| MHz | t_req (h) | horizon leakage ratio, 1.000000 h | horizon leakage ratio, 10.000000 h | horizon leakage ratio, 100.000000 h | horizon leakage ratio, 1000.000000 h | horizon leakage ratio, 10000.000000 h |
 | --- | --- | --- | --- | --- | --- | --- |
 | 5.000000 | 7.257e6 | 7.257e6 | 7.257e5 | 7.257e4 | 7.257e3 | 7.257e2 |
 | 17.000000 | 2.060e4 | 2.060e4 | 2.060e3 | 2.060e2 | 2.060e1 | 2.060e0 |
@@ -247,7 +247,7 @@ At 17 MHz, 1000 h, and point scale 10.000000, Fisher/MC is 1.001e0 (calculated).
 
 ## What closes
 
-Closes means conservative horizon leakage at or below 1. The prior column is the smallest tested kappa whose flat-truth variance leakage meets that line. The checkerboard-total column is the smallest kappa, including zero, whose noise-plus-bias leakage meets. That bias uses the stated checkerboard (planning estimate). The share and point-source columns are the same search on those grids, for a flat truth. None on the grid means every tested strength still misses.
+Closes means conservative horizon leakage at or below 1. The prior column is the smallest tested kappa, including zero, whose flat-truth variance leakage meets that line. A reported 0 means the baseline already meets. The checkerboard-total column is the smallest kappa, including zero, whose noise-plus-bias leakage meets. That bias uses the stated checkerboard (planning estimate). The share and point-source columns are the smallest positive strength on those grids, for a flat truth. None on the grid means every tested strength still misses.
 
 | MHz | hours | baseline | smallest prior kappa | checkerboard total | smallest share kappa | smallest point scale | t_req Fisher (h) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -256,9 +256,9 @@ Closes means conservative horizon leakage at or below 1. The prior column is the
 | 17.000000 | 1000.000000 | does not meet | 1.000e1 | none on the grid | none on the grid | none on the grid | 2.060e4 |
 | 17.000000 | 10000.000000 | does not meet | 1.000e1 | none on the grid | 1.000e2 | 10.000000 | 2.060e4 |
 | 27.315495 | 1000.000000 | does not meet | 1.000e0 | none on the grid | 1.000e2 | 10.000000 | 2.386e3 |
-| 27.315495 | 10000.000000 | meets | 1.000e-4 | 0 | 1.000e-2 | 10.000000 | 2.386e3 |
-| 50.000000 | 1000.000000 | meets | 1.000e-4 | 0 | 1.000e-2 | 10.000000 | 8.125e2 |
-| 50.000000 | 10000.000000 | meets | 1.000e-4 | 0 | 1.000e-2 | 10.000000 | 8.125e2 |
+| 27.315495 | 10000.000000 | meets | 0 | 0 | 1.000e-2 | 10.000000 | 2.386e3 |
+| 50.000000 | 1000.000000 | meets | 0 | 0 | 1.000e-2 | 10.000000 | 8.125e2 |
+| 50.000000 | 10000.000000 | meets | 0 | 0 | 1.000e-2 | 10.000000 | 8.125e2 |
 
 ## DEC-011 and DEC-010
 

@@ -1353,14 +1353,13 @@ def _table(headers: Sequence[str], body: Sequence[Sequence[str]]) -> str:
     return "\n".join(lines)
 
 
-def _first_kappa(idx, frequency: float, hours: float, record: str, key_prefix: str) -> str:
+def _first_kappa(idx, frequency: float, hours: float, record: str, _key_prefix: str) -> str:
     for kappa in KAPPA:
-        if kappa == 0.0:
-            continue
-        tag = f"k={format_sci(kappa)}"
+        tag = "k=0" if kappa == 0.0 else f"k={format_sci(kappa)}"
         case = _case("P32", frequency, hours, tag)
-        if idx[(record, "variance" if record == "prior" else "fisher", case, "horizon_meets")] == "meets":
-            return format_sci(kappa)
+        item = "variance" if record == "prior" else "fisher"
+        if idx[(record, item, case, "horizon_meets")] == "meets":
+            return "0" if kappa == 0.0 else format_sci(kappa)
     return "none on the grid"
 
 
@@ -1533,17 +1532,42 @@ def render_markdown(study: Study) -> str:
             ident_rows,
         )
     )
+    z_terms = []
+    predictions_match = True
+    for frequency in clock_frequencies_hz():
+        for hours in HOURS:
+            case = _case("P32", frequency, hours)
+            if idx[("identity", "replay", case, "matches_pred")] != "yes":
+                predictions_match = False
+            z_terms.append(
+                f"{idx[('identity', 'replay', case, 'z_vs_published_mc')]} "
+                f"({_mhz(frequency)} MHz, {_num(hours)} h)"
+            )
+    if predictions_match:
+        identity_claim = (
+            "The identity replay reproduces the PR #34 prediction column (`mc, leak_pred`) exactly, "
+            "and the PR #34 noisy joint MC within scatter."
+        )
+    else:
+        identity_claim = "The identity replay does not reproduce every cell of the PR #34 prediction column."
+    identity_text = " ".join(
+        [
+            "The replay uses the PR #34 gain draw, position draw, and thermal seeds.",
+            "The position is held on the line from the truth to the catalogue at the joint Cramér-Rao length, "
+            "and the degree-1 gains are refit with `sim.position_cal._gain_solve`.",
+            "The published prediction is `mc, leak_pred` in the multi-band CSV.",
+            identity_claim,
+            "z is (published joint MC − replay) / sample standard deviation of the four replay draws.",
+            "The eight calculated z values are " + "; ".join(z_terms) + ".",
+            "The Fisher horizon is a different calculation: unit gains at the catalogue, with positions known.",
+            "The replay draws the PR #34 gain scatter and holds a Cramér-Rao position error.",
+            "Both numbers are calculated and are listed side by side above.",
+        ]
+    )
     lines.extend(
         [
             "",
-            "The replay uses the PR #34 gain draw, position draw, and thermal seeds. "
-            "The position is held on the line from the truth to the catalogue at the joint Cramér-Rao length, "
-            "and the degree-1 gains are refit with `sim.position_cal._gain_solve`. "
-            "The published prediction is `mc, leak_pred` in the multi-band CSV. "
-            "The z column is (published joint MC − replay) / sample standard deviation of the four replay draws. "
-            "The Fisher horizon is a different calculation: unit gains at the catalogue, with positions known. "
-            "The replay draws the PR #34 gain scatter and holds a Cramér-Rao position error. "
-            "Both numbers are calculated and are listed side by side above.",
+            identity_text,
             "",
             "## Array configuration",
             "",
@@ -1713,7 +1737,7 @@ def render_markdown(study: Study) -> str:
         stable_rows.append(row)
     lines.append(
         _table(
-            ["MHz", "t_req (h)"] + [f"{_num(hours)} h" for hours in STABILITY_H],
+            ["MHz", "t_req (h)"] + [f"horizon leakage ratio, {_num(hours)} h" for hours in STABILITY_H],
             stable_rows,
         )
     )
@@ -1774,10 +1798,11 @@ def render_markdown(study: Study) -> str:
             "## What closes",
             "",
             "Closes means conservative horizon leakage at or below 1. "
-            "The prior column is the smallest tested kappa whose flat-truth variance leakage meets that line. "
+            "The prior column is the smallest tested kappa, including zero, whose flat-truth variance leakage meets that line. "
+            "A reported 0 means the baseline already meets. "
             "The checkerboard-total column is the smallest kappa, including zero, whose noise-plus-bias leakage meets. "
             "That bias uses the stated checkerboard (planning estimate). "
-            "The share and point-source columns are the same search on those grids, for a flat truth. "
+            "The share and point-source columns are the smallest positive strength on those grids, for a flat truth. "
             "None on the grid means every tested strength still misses.",
             "",
         ]

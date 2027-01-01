@@ -163,6 +163,78 @@ def _sci(kappa: float) -> str:
     return format_sci(kappa)
 
 
+def _section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    rest = text[start + len(heading) :]
+    nxt = rest.find("\n## ")
+    return rest if nxt < 0 else rest[:nxt]
+
+
+def _table_body(section: str) -> tuple[list[str], list[list[str]]]:
+    rows: list[list[str]] = []
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells and all(set(cell) <= set("-: ") for cell in cells):
+            continue
+        rows.append(cells)
+    assert rows
+    return rows[0], rows[1:]
+
+
+def test_presentation_reports_baseline_kappa_and_quotes_identity() -> None:
+    study = _study()
+    md = RESULTS_MD.read_text(encoding="utf-8")
+    doc = DOC_PATH.read_text(encoding="utf-8")
+    bands = ("5.000000", "17.000000", "27.315495", "50.000000")
+    hours = ("1000.000000", "10000.000000")
+    for text in (md, doc):
+        closes = _section(text, "## What closes")
+        assert "The prior column is the smallest tested kappa, including zero," in closes
+        assert "A reported 0 means the baseline already meets." in closes
+        assert "smallest positive strength on those grids" in closes
+        header, body = _table_body(closes)
+        prior = header.index("smallest prior kappa")
+        share = header.index("smallest share kappa")
+        points = header.index("smallest point scale")
+        by_key = {(row[0], row[1]): row for row in body}
+        for key in (
+            ("27.315495", "10000.000000"),
+            ("50.000000", "1000.000000"),
+            ("50.000000", "10000.000000"),
+        ):
+            assert by_key[key][prior] == "0"
+            assert by_key[key][share] == "1.000e-2"
+            assert by_key[key][points] == "10.000000"
+        assert by_key[("17.000000", "1000.000000")][prior] == "1.000e1"
+        assert by_key[("27.315495", "1000.000000")][prior] == "1.000e0"
+        assert by_key[("5.000000", "1000.000000")][prior] == "1.000e2"
+
+        averaging = _section(text, "## Averaging time")
+        avg_header, _avg_body = _table_body(averaging)
+        assert avg_header[0] == "MHz"
+        assert all(name.startswith("horizon leakage ratio, ") for name in avg_header[2:])
+
+        identity = _section(text, "## PR #34 identity")
+        paragraph = next(block for block in identity.split("\n\n") if block.startswith("The replay uses"))
+        assert "reproduces the PR #34 prediction column (`mc, leak_pred`) exactly" in paragraph
+        assert "the PR #34 noisy joint MC within scatter" in paragraph
+        assert (
+            "z is (published joint MC \u2212 replay) / sample standard deviation of the four replay draws."
+            in paragraph
+        )
+        quoted = paragraph.split("The eight calculated z values are ", 1)[1]
+        first = study[("identity", "replay", "config=P32;f=5.000000;hours=1000.000000", "z_vs_published_mc")]
+        assert quoted.startswith(f"{first} (5.000000 MHz, 1000.000000 h)")
+        for mhz in bands:
+            for hour in hours:
+                case = f"config=P32;f={mhz};hours={hour}"
+                zed = study[("identity", "replay", case, "z_vs_published_mc")]
+                assert f"{zed} ({mhz} MHz, {hour} h)" in quoted
+                assert study[("identity", "replay", case, "matches_pred")] == "yes"
+
+
 def test_documents_label_planning_estimates_and_leave_decisions() -> None:
     md = RESULTS_MD.read_text(encoding="utf-8")
     doc = DOC_PATH.read_text(encoding="utf-8")
