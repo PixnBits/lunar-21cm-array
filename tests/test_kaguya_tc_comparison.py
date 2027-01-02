@@ -10,6 +10,8 @@ import hashlib
 import http.client
 import io
 import math
+import os
+import stat
 import sys
 import urllib.request
 from array import array
@@ -59,7 +61,15 @@ from sim.kaguya_tc_fetch import (
     stream_response_to_temp,
     write_bytes_atomic,
 )
-from sim.site_fom_v3 import SiteFomV3Error, ew_baseline_m, ns_baseline_m, pixels_in_disk, plane_rms_m, slope_deg_at
+from sim.site_fom_v3 import (
+    SiteFomV3Error,
+    ew_baseline_m,
+    ns_baseline_m,
+    pixels_in_disk,
+    plane_rms_m,
+    rounded_access,
+    slope_deg_at,
+)
 
 ROOT = comparison.repo_root()
 RADIUS_M = BODY_RADIUS_KM * 1000.0
@@ -72,6 +82,12 @@ NEW_OUTPUTS = {
 
 def _sha(blob: bytes) -> str:
     return hashlib.sha256(blob).hexdigest()
+
+
+def _mkdir_private(path: Path) -> None:
+    """Create a cache directory the permission checks will accept."""
+    path.mkdir(mode=0o700)
+    os.chmod(path, 0o700)
 
 
 def _msb(values: list[int]) -> bytes:
@@ -393,7 +409,7 @@ def test_stream_enforces_the_byte_cap_and_exact_length(tmp_path: Path) -> None:
 
 def test_download_retries_interruptions_and_not_hard_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache = tmp_path / "cache"
-    cache.mkdir()
+    _mkdir_private(cache)
     dest = cache / "tile.lbl"
     url = f"https://{ALLOWED_HOST}/tile.lbl"
     short = [
@@ -474,7 +490,7 @@ def test_download_retries_interruptions_and_not_hard_errors(tmp_path: Path, monk
 
 def test_sha256_pin_rejects_a_mismatch_and_keeps_the_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache = tmp_path / "cache"
-    cache.mkdir()
+    _mkdir_private(cache)
     dest = cache / "tile.img"
     url = f"https://{ALLOWED_HOST}/tile.img"
     body = b"abcd"
@@ -562,7 +578,7 @@ def test_symlink_cache_and_targets_are_rejected(tmp_path: Path, monkeypatch: pyt
     assert list(outside.iterdir()) == []
 
     cache = tmp_path / "cache"
-    cache.mkdir()
+    _mkdir_private(cache)
     target = tmp_path / "secret"
     target.write_bytes(b"secret-bytes")
     linked = cache / "tile.img"
@@ -584,6 +600,181 @@ def test_symlink_cache_and_targets_are_rejected(tmp_path: Path, monkeypatch: pyt
         sha256_file(linked)
 
 
+def _repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    return root
+
+
+def test_new_cache_directory_is_0700_independent_of_umask(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    for mask, name in ((0, "open-umask"), (0o177, "masked-umask")):
+        cache = tmp_path / name
+        old = os.umask(mask)
+        try:
+            ensure_cache_dir(cache, root)
+        finally:
+            os.umask(old)
+        assert stat.S_IMODE(os.lstat(cache).st_mode) == 0o700
+
+
+@pytest.mark.parametrize(
+    ("mode", "accepted"),
+    [
+        (0o700, True),
+        (0o750, True),
+        (0o755, True),
+        (0o770, False),
+        (0o707, False),
+        (0o775, False),
+        (0o777, False),
+    ],
+)
+def test_existing_cache_mode_is_rejected_only_when_group_or_other_can_write(
+    tmp_path: Path, mode: int, accepted: bool
+) -> None:
+    root = _repo(tmp_path)
+    cache = tmp_path / f"cache-{mode:04o}"
+    cache.mkdir()
+    cache.chmod(mode)
+    if accepted:
+        ensure_cache_dir(cache, root)
+    else:
+        with pytest.raises(KaguyaTcError, match="chmod 0700"):
+            ensure_cache_dir(cache, root)
+    assert stat.S_IMODE(os.lstat(cache).st_mode) == mode
+
+
+def test_existing_cache_owned_by_another_user_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    cache = tmp_path / "cache"
+    _mkdir_private(cache)
+    real_uid = os.geteuid()
+    monkeypatch.setattr(fetch.os, "geteuid", lambda: real_uid + 1)
+    with pytest.raises(KaguyaTcError, match="owner uid"):
+        ensure_cache_dir(cache, root)
+    assert stat.S_IMODE(os.lstat(cache).st_mode) == 0o700
+    dest = cache / "tile.lbl"
+    _forbid_network(monkeypatch)
+    with pytest.raises(KaguyaTcError, match="owner uid"):
+        cache_remote_file(
+            f"https://{ALLOWED_HOST}/tile.lbl",
+            dest,
+            kind="label",
+            maximum=8,
+            exact=None,
+            require_length=False,
+            recorded_sha=None,
+            accept_new_data=True,
+            stderr=io.StringIO(),
+        )
+    assert not dest.exists()
+    assert stat.S_IMODE(os.lstat(cache).st_mode) == 0o700
+
+
+def test_cache_ancestor_symlink_and_dangling_symlink_are_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _forbid_network(monkeypatch)
+    root = _repo(tmp_path)
+    real = tmp_path / "real"
+    nested = real / "mid"
+    nested.mkdir(parents=True)
+    nested.chmod(0o700)
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    cache = link / "mid" / "kaguya"
+    with pytest.raises(KaguyaTcError, match="symlinked cache ancestor"):
+        ensure_cache_dir(cache, root)
+    assert not (nested / "kaguya").exists()
+
+    (nested / "tile.img").write_bytes(b"abcd")
+    # Hash and download validate the cache directory link/mid. link is that directory's parent.
+    with pytest.raises(KaguyaTcError, match="symlinked cache parent"):
+        sha256_file(link / "mid" / "tile.img")
+    assert (nested / "tile.img").read_bytes() == b"abcd"
+    with pytest.raises(KaguyaTcError, match="symlinked cache parent"):
+        cache_remote_file(
+            f"https://{ALLOWED_HOST}/tile.lbl",
+            link / "mid" / "tile.lbl",
+            kind="label",
+            maximum=8,
+            exact=None,
+            require_length=False,
+            recorded_sha=None,
+            accept_new_data=True,
+            stderr=io.StringIO(),
+        )
+    assert not (nested / "tile.lbl").exists()
+
+    dangling = tmp_path / "dangling"
+    dangling.symlink_to(tmp_path / "missing", target_is_directory=True)
+    with pytest.raises(KaguyaTcError, match="dangling symlink"):
+        ensure_cache_dir(dangling / "mid" / "kaguya", root)
+    with pytest.raises(KaguyaTcError, match="dangling symlink"):
+        ensure_cache_dir(dangling / "kaguya", root)
+
+
+def test_group_writable_cache_is_refused_on_read_and_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _forbid_network(monkeypatch)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.chmod(0o777)
+    dest = cache / "tile.lbl"
+    with pytest.raises(KaguyaTcError, match="chmod 0700"):
+        cache_remote_file(
+            f"https://{ALLOWED_HOST}/tile.lbl",
+            dest,
+            kind="label",
+            maximum=8,
+            exact=None,
+            require_length=False,
+            recorded_sha=None,
+            accept_new_data=True,
+            stderr=io.StringIO(),
+        )
+    assert list(cache.iterdir()) == []
+    assert stat.S_IMODE(os.lstat(cache).st_mode) == 0o777
+    dest.write_bytes(b"abcd")
+    with pytest.raises(KaguyaTcError, match="chmod 0700"):
+        sha256_file(dest)
+    with pytest.raises(KaguyaTcError, match="chmod 0700"):
+        extract_window_bytes(dest, row0=0, row1=0, col0=0, col1=0, samples=1)
+    assert dest.read_bytes() == b"abcd"
+    assert stat.S_IMODE(os.lstat(cache).st_mode) == 0o777
+
+
+def test_downloaded_cache_file_is_0600_when_umask_is_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "cache"
+    _mkdir_private(cache)
+    dest = cache / "tile.lbl"
+    _install(monkeypatch, [_Response(200, b"abcd")])
+    old = os.umask(0)
+    try:
+        digest = cache_remote_file(
+            f"https://{ALLOWED_HOST}/tile.lbl",
+            dest,
+            kind="label",
+            maximum=8,
+            exact=None,
+            require_length=False,
+            recorded_sha=None,
+            accept_new_data=True,
+            stderr=io.StringIO(),
+        )
+    finally:
+        os.umask(old)
+    assert digest == _sha(b"abcd")
+    assert dest.read_bytes() == b"abcd"
+    assert stat.S_IMODE(os.lstat(dest).st_mode) == 0o600
+
+
 def test_atomic_write_keeps_the_original_and_rejects_symlinks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -591,6 +782,7 @@ def test_atomic_write_keeps_the_original_and_rejects_symlinks(
     directory.mkdir()
     path = directory / "table.csv"
     path.write_bytes(b"original")
+    path.chmod(0o640)
 
     def fail_replace(_src: object, _dst: object) -> None:
         raise OSError("replace failed")
@@ -599,11 +791,17 @@ def test_atomic_write_keeps_the_original_and_rejects_symlinks(
     with pytest.raises(OSError, match="replace failed"):
         write_bytes_atomic(path, b"new-bytes")
     assert path.read_bytes() == b"original"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
     assert list(directory.glob(".*")) == []
 
     monkeypatch.undo()
     write_bytes_atomic(path, b"abc")
     assert path.read_bytes() == b"abc"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+    fresh = directory / "new.csv"
+    write_bytes_atomic(fresh, b"zzz")
+    assert fresh.read_bytes() == b"zzz"
+    assert stat.S_IMODE(fresh.stat().st_mode) == 0o600
     assert list(directory.glob(".*")) == []
 
     outside = tmp_path / "outside.csv"
@@ -624,7 +822,7 @@ def test_atomic_write_keeps_the_original_and_rejects_symlinks(
 
 def test_publish_failure_does_not_replace_a_cache_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache = tmp_path / "cache"
-    cache.mkdir()
+    _mkdir_private(cache)
     dest = cache / "tile.lbl"
     url = f"https://{ALLOWED_HOST}/tile.lbl"
     _install(monkeypatch, [_Response(200, b"abcd")])
@@ -651,7 +849,7 @@ def test_publish_failure_does_not_replace_a_cache_file(tmp_path: Path, monkeypat
 
 def test_image_and_label_helpers_use_the_caps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache = tmp_path / "cache"
-    cache.mkdir()
+    _mkdir_private(cache)
     monkeypatch.setattr(fetch, "IMAGE_BYTES", 4)
     opener, _seen = _install(monkeypatch, [_Response(200, b"abcd", {"Content-Length": "4"})])
     digest = cache_image(
@@ -925,6 +1123,8 @@ def test_offline_regeneration_is_byte_identical_and_consistent(monkeypatch: pyte
         "14.806323",
         "118.4506",
         "7.403162",
+        "published (MAP_SCALE; equals the value calculated from 1737.4 km and 4096 px/deg)",
+        "largely an effect of the finer baseline",
         "gap",
         "assumption",
         "planning estimate",
@@ -937,6 +1137,7 @@ def test_offline_regeneration_is_byte_identical_and_consistent(monkeypatch: pyte
     assert comparison.RANKING_NOTE in results
     assert "14.806323" in results
     assert "118.4506" in results
+    assert "largely an effect of the finer baseline" in results
 
     access = comparison._index(comparison._read_csv(ROOT / comparison.ACCESS_REL), "access")
     sldem = comparison._index(comparison._read_csv(ROOT / comparison.SLDEM_ACCESS_REL), "sldem")
@@ -975,6 +1176,64 @@ def test_offline_regeneration_is_byte_identical_and_consistent(monkeypatch: pyte
             continue
         if path.is_file() and path.suffix.lower() in {".img", ".lbl"}:
             raise AssertionError(f"raw tile inside the repository: {path}")
+
+
+def test_five_deg_sentence_reads_mean_slopes_not_stored_scores() -> None:
+    def row(mean: str, score: str) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for prefix in ("centred", "best", "at_sldem"):
+            out[f"{prefix}_mean_slope_deg"] = mean
+            out[f"{prefix}_slope_score_5"] = score
+        return out
+
+    high = comparison._five_deg_sentence([row("6.626457", "0.500000")])
+    assert "at least the 5 deg assumption" in high
+    assert "finer baseline" in high
+    low = comparison._five_deg_sentence([row("4.000000", "0.000000")])
+    assert "at least the 5 deg assumption" not in low
+    assert "finer baseline" not in low
+
+
+def test_disk_checks_recompute_scores_and_reject_mutations() -> None:
+    access = comparison._index(comparison._read_csv(ROOT / comparison.ACCESS_REL), "access")
+    for site_id, row in access.items():
+        for prefix in ("centred", "best", "at_sldem"):
+            comparison._check_disk_strings(row, prefix, site_id)
+
+    original = access["PAULI"]
+    slope = dict(original)
+    assert slope["centred_mean_slope_deg"] == "8.070248"
+    slope["centred_mean_slope_deg"] = "8.570248"
+    with pytest.raises(KaguyaTcError, match="slope score"):
+        comparison._check_disk_strings(slope, "centred", "PAULI")
+
+    rough = dict(original)
+    assert rough["centred_roughness_m"] == "4.453703"
+    rough["centred_roughness_m"] = "4.953703"
+    with pytest.raises(KaguyaTcError, match="roughness score"):
+        comparison._check_disk_strings(rough, "centred", "PAULI")
+
+    best = dict(original)
+    recomputed, _frac, _rough, _access = rounded_access(
+        float(best["best_mean_slope_deg"]),
+        0.0,
+        float(best["best_roughness_m"]),
+        10.0,
+    )
+    expected = f"{recomputed:.6f}"
+    # Committed PAULI best 10 deg score is one published unit from the score
+    # of the already rounded mean. One unit passes. Two units fail.
+    assert best["best_slope_score_10"] == "0.304109"
+    assert expected == "0.304110"
+    best["best_slope_score_10"] = "0.304108"
+    with pytest.raises(KaguyaTcError, match="slope score at 10 deg"):
+        comparison._check_disk_strings(best, "best", "PAULI")
+
+    centred = dict(original)
+    assert centred["centred_rough_score"] == "0.777315"
+    centred["centred_rough_score"] = "0.777317"
+    with pytest.raises(KaguyaTcError, match="roughness score"):
+        comparison._check_disk_strings(centred, "centred", "PAULI")
 
 
 def test_fetch_refuses_a_cache_inside_the_repo_before_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

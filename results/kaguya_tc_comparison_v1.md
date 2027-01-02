@@ -10,7 +10,7 @@ Coordinates are published. The other numbers in this table are calculated.
 | MARE_MOSCOVIENSE | 27.7 | 151.6 | 13.109424 | 104.8754 | 0 | 0.000000 | 187220 |
 | ISAEV | -17.5 | 147.9 | 14.121042 | 112.9683 | 0 | 0.000000 | 173789 |
 
-Every number in this table is calculated. The 5 deg access limit is an assumption. The 15 deg limit is a planning estimate. Every 5 deg slope score in this comparison is 0.000000 (calculated). Every reported mean slope is at least the 5 deg assumption, so the slope term is clamped to 0 and the 5 deg terrain access equals half of the roughness score (calculated).
+Every number in this table is calculated. The 5 deg access limit is an assumption. The 15 deg limit is a planning estimate. Every 5 deg slope score in this comparison is 0.000000 (calculated). Every reported mean slope is at least the 5 deg assumption, so the slope term is clamped to 0 and the 5 deg terrain access equals half of the roughness score (calculated). The zero 5 deg slope score, and so the lower Kaguya access, is largely an effect of the finer baseline (calculated).
 
 | site_id | east_m | north_m | offset_m | pixels | gaps | gap_fraction | valid_slopes | mean_slope_deg | roughness_m | access_5 | access_10 | access_15 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
