@@ -5,7 +5,8 @@ constants and computed outputs. It does not reimplement their formulas.
 Site ranking v3 rows are read from results/site_fom_v3.csv, and the
 old-rank check reads results/ranking_adopted.csv. Shared-position
 multi-band rows are read from results/position_cal_multiband_v1.csv.
-That study is not re-run here. Other values are not copied from
+Gain-solution noise rows are read from results/gain_noise_budget_v1.csv.
+Those studies are not re-run here. Other values are not copied from
 committed result files. Cross-module checks run before any output is
 written. A failed check exits nonzero and writes nothing.
 
@@ -2465,7 +2466,9 @@ def _position_introduction() -> str:
         + " DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated. "
         "Gate 1, the shared-position multi-band solver, is demonstrated; "
         "gate 2 has a first realisation with documented limitations; "
-        "gate 3, 5 MHz, is not met; and DEC-010 is not relaxed. "
+        "gate 3 is met by N Oliver's 2027-01-01 explicit acceptance that the PR #25 conservative allowance "
+        "is not met at 5 MHz on the present grid; DEC-013 is pending; and DEC-010 is not relaxed. "
+        "The numerical allowance is not met. "
         "The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated "
         "and the sky-model sensitivity is re-quantified. "
         "DEC-009 and DEC-010 remain accepted. 5 MHz does not close."
@@ -2690,6 +2693,11 @@ def _mb_introduction() -> str:
         f"joint CRLB {crlb_1000} m and {crlb_10000} m (calculated). "
         f"Closing it takes {hours_crlb} h on the joint CRLB or {hours_mc} h on the Monte Carlo residual "
         "(calculated extrapolations). "
+        "N Oliver on 2027-01-01 accepts that shortfall as the gate 3 disposition. "
+        "Gate 3 is met by that explicit acceptance. The numerical allowance is not met. "
+        "Higher bands must still meet their allowances. "
+        "Longer integration and a tighter sky model remain computable mitigations; "
+        "neither is selected as the baseline. DEC-013 is pending. "
         f"Gate 4 uses the factor {factor} (planning estimate) and {trigger_1000} at 1000 h "
         f"and {trigger_10000} at 10000 h. "
         "At 17 MHz and 1000 h the headline position flag is meets (not robust). "
@@ -3017,6 +3025,318 @@ def _mb_checks() -> list[Check]:
         f"{_MB_CSV} per-frequency verdict MC/CRLB",
         f"{_MB_CSV} Gate 4 MC/CRLB",
         ratio_rows,
+    ))
+    return checks
+
+
+_GN_SECTION = "Gain-solution noise"
+_GN_MODULE = "sim.gain_noise_budget"
+_GN_DECISION = "DEC-013"
+_GN_CSV = "results/gain_noise_budget_v1.csv"
+_GN_P32_17_1000 = "config=P32;f=17.000000;hours=1000.000000"
+_GN_P32_17_10000 = "config=P32;f=17.000000;hours=10000.000000"
+_GN_P32_17_10000_SHARE = "config=P32;f=17.000000;hours=10000.000000;share=1.000e2"
+_GN_P32_17_10000_FLUX = "config=P32;f=17.000000;hours=10000.000000;points=10.000000"
+_GN_P64_17_10000 = "config=P64;f=17.000000;hours=10000.000000"
+_GN_P32_17 = "config=P32;f=17.000000"
+
+
+def _gn_table() -> list[dict[str, str]]:
+    return _read_result_csv(REPO_ROOT / "results" / "gain_noise_budget_v1.csv")
+
+
+def _gn_index() -> dict[tuple[str, str, str, str], dict[str, str]]:
+    def load() -> dict[tuple[str, str, str, str], dict[str, str]]:
+        index: dict[tuple[str, str, str, str], dict[str, str]] = {}
+        for row in _gn_table():
+            key = (row["record"], row["item"], row["case"], row["quantity"])
+            if key in index:
+                raise RuntimeError(f"duplicate gain-noise row {key}")
+            index[key] = row
+        return index
+
+    return _once("gn_index", load)
+
+
+def _gn(record: str, item: str, case: str, quantity: str) -> dict[str, str]:
+    key = (record, item, case, quantity)
+    try:
+        return _gn_index()[key]
+    except KeyError as exc:
+        raise RuntimeError(f"gain_noise_budget row is missing: {key}") from exc
+
+
+def _gn_value(record: str, item: str, case: str, quantity: str) -> str:
+    return _gn(record, item, case, quantity)["value"]
+
+
+def _gn_qty(rows: list[Quantity], quantity_id: str, item: str, quantity: str, row: dict[str, str]) -> None:
+    rows.append(_qty(
+        quantity_id,
+        _GN_SECTION,
+        item,
+        quantity,
+        row["value"],
+        row["unit"],
+        row["result_class"],
+        _GN_MODULE,
+        _GN_DECISION,
+    ))
+
+
+def _gn_meets(horizon: str) -> str:
+    return "meets" if float(horizon) <= 1.0 else "does not meet"
+
+
+def _gn_introduction() -> str:
+    fisher_1000 = _gn_value("noise", "fisher", _GN_P32_17_1000, "horizon")
+    mc_1000 = _gn_value("noise", "mc", _GN_P32_17_1000, "horizon")
+    fisher_10000 = _gn_value("noise", "fisher", _GN_P32_17_10000, "horizon")
+    mc_10000 = _gn_value("noise", "mc", _GN_P32_17_10000, "horizon")
+    t_req = _gn_value("allow", "fisher", _GN_P32_17_1000, "t_req_h")
+    share = _gn_value("share", "fisher", _GN_P32_17_10000_SHARE, "horizon")
+    flux = _gn_value("flux", "points", _GN_P32_17_10000_FLUX, "horizon")
+    p64 = _gn_value("noise", "fisher", _GN_P64_17_10000, "horizon")
+    checker = _gn_value("prior", "floor", _GN_P32_17, "horizon_at_checker")
+    return (
+        "Gain-solution noise on a per-band degree-1 refit, "
+        f"read from {_GN_CSV}. sim.gain_noise_budget.evaluate_study is not re-run here. "
+        "DEC-013 is Proposed (reversible decision point) by N Oliver on 2027-01-01. "
+        "Reliance on DEC-011 requires an explicit gain-noise allocation, a named prerequisite "
+        "parallel to the sky-model and multi-band-solver gates. "
+        "Keep computable: cross-band slope sharing, brighter calibrators or catalogue scale, "
+        "and a 64-element core. None is the baseline. "
+        "Acceptance of DEC-013 would not by itself relax DEC-010 or ungate DEC-011. "
+        f"On P32, 17 MHz misses at 1000 h and 10,000 h (Fisher horizon leakage {fisher_1000} and {fisher_10000}; "
+        f"Monte Carlo {mc_1000} and {mc_10000}, calculated) and needs {t_req} h on the Fisher t_req (calculated). "
+        f"17 MHz closes by 10,000 h with inter-band sharing at kappa = 100 ({share}), "
+        f"point-source scale 10 ({flux}), or P64 ({p64}) (calculated). "
+        f"The slope prior depends on a flat true gain (checkerboard bias floor {checker} at 17 MHz, calculated). "
+        "Integration times, kappa, flux scales, and P64 are planning estimates. "
+        "DEC-011 remains accepted with reliance gated. Gate 3 is met by N Oliver's 2027-01-01 "
+        "explicit acceptance that the PR #25 conservative allowance is not met at 5 MHz on the present grid. "
+        "The numerical allowance is not met. 5 MHz does not close. DEC-010 is not relaxed."
+    )
+
+
+def build_gn_quantities() -> tuple[Quantity, ...]:
+    rows: list[Quantity] = []
+    phrase_1000 = "1000 h is a planning estimate"
+    phrase_10000 = "10000 h is a planning estimate"
+    _gn_qty(
+        rows,
+        "gn_p32_17_1000_fisher_h",
+        f"P32, 17 MHz, Fisher conservative horizon leakage at 1000 h; {phrase_1000}",
+        "horizon leakage",
+        _gn("noise", "fisher", _GN_P32_17_1000, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_1000_mc_h",
+        f"P32, 17 MHz, Monte Carlo conservative horizon leakage at 1000 h; {phrase_1000}",
+        "horizon leakage",
+        _gn("noise", "mc", _GN_P32_17_1000, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_fisher_h",
+        f"P32, 17 MHz, Fisher conservative horizon leakage at 10000 h; {phrase_10000}",
+        "horizon leakage",
+        _gn("noise", "fisher", _GN_P32_17_10000, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_mc_h",
+        f"P32, 17 MHz, Monte Carlo conservative horizon leakage at 10000 h; {phrase_10000}",
+        "horizon leakage",
+        _gn("noise", "mc", _GN_P32_17_10000, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_1000_fisher_meets",
+        f"P32, 17 MHz, Fisher horizon against 1 at 1000 h; {phrase_1000}",
+        "comparison",
+        _gn("verdict", "fisher", _GN_P32_17_1000, "horizon_meets"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_fisher_meets",
+        f"P32, 17 MHz, Fisher horizon against 1 at 10000 h; {phrase_10000}",
+        "comparison",
+        _gn("verdict", "fisher", _GN_P32_17_10000, "horizon_meets"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_fisher_t_req_h",
+        "P32, 17 MHz, Fisher averaging time that puts the horizon ratio on 1; calculated extrapolation; 1000 h and 10000 h are planning estimates",
+        "integration",
+        _gn("allow", "fisher", _GN_P32_17_1000, "t_req_h"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_share100_h",
+        f"P32, 17 MHz, Fisher horizon with inter-band slope sharing at kappa = 100 (planning estimate) and 10000 h; {phrase_10000}",
+        "horizon leakage",
+        _gn("share", "fisher", _GN_P32_17_10000_SHARE, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_share100_meets",
+        f"P32, 17 MHz, sharing kappa = 100 (planning estimate) against 1 at 10000 h; {phrase_10000}",
+        "comparison",
+        _gn("share", "fisher", _GN_P32_17_10000_SHARE, "horizon_meets"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_flux10_h",
+        f"P32, 17 MHz, Fisher horizon at point-source scale 10 (planning estimate) and 10000 h; {phrase_10000}",
+        "horizon leakage",
+        _gn("flux", "points", _GN_P32_17_10000_FLUX, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_10000_flux10_meets",
+        f"P32, 17 MHz, point-source scale 10 (planning estimate) against 1 at 10000 h; {phrase_10000}",
+        "comparison",
+        _gn("flux", "points", _GN_P32_17_10000_FLUX, "horizon_meets"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p64_17_10000_fisher_h",
+        f"P64 (planning estimate of the layout), 17 MHz, Fisher conservative horizon leakage at 10000 h; {phrase_10000}",
+        "horizon leakage",
+        _gn("noise", "fisher", _GN_P64_17_10000, "horizon"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p64_17_10000_fisher_meets",
+        f"P64 (planning estimate of the layout), 17 MHz, Fisher horizon against 1 at 10000 h; {phrase_10000}",
+        "comparison",
+        _gn("verdict", "fisher", _GN_P64_17_10000, "horizon_meets"),
+    )
+    _gn_qty(
+        rows,
+        "gn_p32_17_checker_h",
+        "P32, 17 MHz, checkerboard bias floor of the slope prior toward zero",
+        "horizon leakage",
+        _gn("prior", "floor", _GN_P32_17, "horizon_at_checker"),
+    )
+    return tuple(rows)
+
+
+def _gn_checks() -> list[Check]:
+    """Tie the gain-noise CSV to itself. evaluate_study is not called."""
+
+    checks: list[Check] = []
+    fisher_1000 = _gn_value("noise", "fisher", _GN_P32_17_1000, "horizon")
+    t_req = _gn_value("allow", "fisher", _GN_P32_17_1000, "t_req_h")
+    scaled = pathfinder_ref.format_sci(float(fisher_1000) * 1000.0)
+    checks.append(Check(
+        "gn_p32_17_t_req_is_horizon_times_1000h",
+        f"format_sci of {_GN_CSV} P32 17 MHz Fisher horizon at 1000 h times 1000 h",
+        scaled,
+        f"{_GN_CSV} Fisher t_req_h at 1000 h",
+        t_req,
+        scaled == t_req,
+    ))
+    fisher_10000 = _gn_value("noise", "fisher", _GN_P32_17_10000, "horizon")
+    tenth = pathfinder_ref.format_sci(float(fisher_1000) / 10.0)
+    checks.append(Check(
+        "gn_p32_17_fisher_scales_as_1_over_t",
+        f"format_sci of {_GN_CSV} P32 17 MHz Fisher horizon at 1000 h over 10",
+        tenth,
+        f"{_GN_CSV} P32 17 MHz Fisher horizon at 10000 h",
+        fisher_10000,
+        tenth == fisher_10000,
+    ))
+    verdict_rows = (
+        (
+            "gn_p32_17_1000_fisher_verdict",
+            "noise",
+            "fisher",
+            _GN_P32_17_1000,
+            "verdict",
+            "fisher",
+            _GN_P32_17_1000,
+        ),
+        (
+            "gn_p32_17_10000_fisher_verdict",
+            "noise",
+            "fisher",
+            _GN_P32_17_10000,
+            "verdict",
+            "fisher",
+            _GN_P32_17_10000,
+        ),
+        (
+            "gn_p32_17_10000_share100_verdict",
+            "share",
+            "fisher",
+            _GN_P32_17_10000_SHARE,
+            "share",
+            "fisher",
+            _GN_P32_17_10000_SHARE,
+        ),
+        (
+            "gn_p32_17_10000_flux10_verdict",
+            "flux",
+            "points",
+            _GN_P32_17_10000_FLUX,
+            "flux",
+            "points",
+            _GN_P32_17_10000_FLUX,
+        ),
+        (
+            "gn_p64_17_10000_fisher_verdict",
+            "noise",
+            "fisher",
+            _GN_P64_17_10000,
+            "verdict",
+            "fisher",
+            _GN_P64_17_10000,
+        ),
+    )
+    for name, h_record, h_item, h_case, v_record, v_item, v_case in verdict_rows:
+        horizon = _gn_value(h_record, h_item, h_case, "horizon")
+        stored = _gn_value(v_record, v_item, v_case, "horizon_meets")
+        expected = _gn_meets(horizon)
+        checks.append(Check(
+            name,
+            f"{_GN_CSV} {h_case} horizon_meets",
+            stored,
+            "meets when printed horizon is at or below 1",
+            expected,
+            stored == expected,
+        ))
+    share = _gn_value("share", "fisher", _GN_P32_17_10000_SHARE, "horizon")
+    flux = _gn_value("flux", "points", _GN_P32_17_10000_FLUX, "horizon")
+    p64 = _gn_value("noise", "fisher", _GN_P64_17_10000, "horizon")
+    checks.append(_count_check(
+        "gn_p32_17_10000_share_flux_p64_meet",
+        f"{_GN_CSV} 17 MHz 10000 h sharing kappa=100, point scale 10, and P64 Fisher horizon",
+        "printed horizon at or below 1",
+        (
+            ("share", float(share) <= 1.0),
+            ("flux", float(flux) <= 1.0),
+            ("p64", float(p64) <= 1.0),
+        ),
+    ))
+    checks.append(Check(
+        "gn_p32_17_10000_fisher_misses",
+        f"{_GN_CSV} P32 17 MHz Fisher horizon at 10000 h",
+        fisher_10000,
+        "horizon ratio of 1",
+        "1",
+        float(fisher_10000) > 1.0,
+    ))
+    checker = _gn_value("prior", "floor", _GN_P32_17, "horizon_at_checker")
+    checks.append(Check(
+        "gn_p32_17_checker_above_one",
+        f"{_GN_CSV} checkerboard bias floor at 17 MHz",
+        checker,
+        "horizon ratio of 1",
+        "1",
+        float(checker) > 1.0,
     ))
     return checks
 
@@ -3770,7 +4090,50 @@ def _markdown_table(headers: Sequence[str], body: Sequence[Sequence[str]]) -> st
     return "\n".join(lines)
 
 
-def render_csv(quantities: Sequence[Quantity], checks: Sequence[Check]) -> str:
+def _write_quantity_rows(writer: csv.writer, quantities: Sequence[Quantity]) -> None:
+    for row in quantities:
+        writer.writerow(
+            (
+                "quantity",
+                row.quantity_id,
+                row.section,
+                row.item,
+                row.quantity,
+                row.value,
+                row.unit,
+                row.result_class,
+                row.source_module,
+                row.source_decision,
+                "",
+            )
+        )
+
+
+def _write_check_rows(writer: csv.writer, checks: Sequence[Check]) -> None:
+    for check in checks:
+        writer.writerow(
+            (
+                "check",
+                check.name,
+                "Consistency",
+                check.left_source,
+                check.right_source,
+                check.left_value,
+                "1",
+                "calculated",
+                check.right_value,
+                "",
+                "pass" if check.passed else "fail",
+            )
+        )
+
+
+def render_csv(
+    quantities: Sequence[Quantity],
+    checks: Sequence[Check],
+    extra_quantities: Sequence[Quantity] = (),
+    extra_checks: Sequence[Check] = (),
+) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(
@@ -3788,42 +4151,19 @@ def render_csv(quantities: Sequence[Quantity], checks: Sequence[Check]) -> str:
             "check_status",
         )
     )
-    for row in quantities:
-        writer.writerow(
-            (
-                "quantity",
-                row.quantity_id,
-                row.section,
-                row.item,
-                row.quantity,
-                row.value,
-                row.unit,
-                row.result_class,
-                row.source_module,
-                row.source_decision,
-                "",
-            )
-        )
-    for check in checks:
-        writer.writerow(
-            (
-                "check",
-                check.name,
-                "Consistency",
-                check.left_source,
-                check.right_source,
-                check.left_value,
-                "1",
-                "calculated",
-                check.right_value,
-                "",
-                "pass" if check.passed else "fail",
-            )
-        )
+    _write_quantity_rows(writer, quantities)
+    _write_check_rows(writer, checks)
+    _write_quantity_rows(writer, extra_quantities)
+    _write_check_rows(writer, extra_checks)
     return buffer.getvalue()
 
 
-def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> str:
+def render_markdown(
+    quantities: Sequence[Quantity],
+    checks: Sequence[Check],
+    extra_quantities: Sequence[Quantity] = (),
+    extra_checks: Sequence[Check] = (),
+) -> str:
     headers = (
         "ID",
         "Item",
@@ -3835,10 +4175,6 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Decision",
     )
     sections: list[str] = []
-    seen: list[str] = []
-    for row in quantities:
-        if row.section not in seen:
-            seen.append(row.section)
     night_h = pathfinder_ref.format_fixed(night_power_sizing.NIGHT_HOURS_EQUATORIAL, 0)
     soa = pathfinder_ref.format_fixed(night_power_sizing.LI_ION_SOA_WH_PER_KG, 0)
     usable = pathfinder_ref.format_fixed(night_power_sizing.LUSEE_USABLE_FRACTION, 2)
@@ -3895,7 +4231,14 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Calibration smoothing": _calibration_introduction(),
         "Position calibration": _position_introduction(),
         "Shared-position multi-band calibration": _mb_introduction(),
+        "Gain-solution noise": _gn_introduction(),
     }
+    quantities = tuple(quantities) + tuple(extra_quantities)
+    checks = tuple(checks) + tuple(extra_checks)
+    seen = []
+    for row in quantities:
+        if row.section not in seen:
+            seen.append(row.section)
     for section in seen:
         body = [
             (
@@ -3929,6 +4272,7 @@ def render_markdown(quantities: Sequence[Quantity], checks: Sequence[Check]) -> 
         "Deterministic ledger from `python3 -m sim.phase1_summary`. "
         "Site ranking v3 rows are read from `results/site_fom_v3.csv`. "
         "Shared-position multi-band rows are read from `results/position_cal_multiband_v1.csv`. "
+        "Gain-solution noise rows are read from `results/gain_noise_budget_v1.csv`. "
         "Other values come from the simulation modules and are not copied from committed result files. "
         "Classes are measured, calculated, planning estimate, or published. "
         "A row may list more than one class when both apply.",
@@ -3963,8 +4307,12 @@ def write_results(output_dir: str | Path) -> tuple[Path, Path]:
     directory = prepare_output_dir(output_dir)
     checks = run_consistency_checks()
     quantities = build_quantities()
-    csv_text = render_csv(quantities, checks)
-    md_text = render_markdown(quantities, checks)
+    gn_quantities = build_gn_quantities()
+    gn_checks = _gn_checks()
+    if any(not item.passed for item in gn_checks):
+        raise Phase1ConsistencyError(tuple(checks) + tuple(gn_checks))
+    csv_text = render_csv(quantities, checks, gn_quantities, gn_checks)
+    md_text = render_markdown(quantities, checks, gn_quantities, gn_checks)
     directory.mkdir(parents=True, exist_ok=True)
     if not directory.is_dir():
         raise ValueError(f"output-dir is not a directory: {directory}")

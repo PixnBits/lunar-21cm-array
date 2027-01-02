@@ -1443,6 +1443,36 @@ _MB_EQUAL_CHECKS = (
     "mb_verdict_ratio_matches_gate4",
 )
 
+_GN_QUANTITIES = (
+    "gn_p32_17_1000_fisher_h",
+    "gn_p32_17_1000_mc_h",
+    "gn_p32_17_10000_fisher_h",
+    "gn_p32_17_10000_mc_h",
+    "gn_p32_17_1000_fisher_meets",
+    "gn_p32_17_10000_fisher_meets",
+    "gn_p32_17_fisher_t_req_h",
+    "gn_p32_17_10000_share100_h",
+    "gn_p32_17_10000_share100_meets",
+    "gn_p32_17_10000_flux10_h",
+    "gn_p32_17_10000_flux10_meets",
+    "gn_p64_17_10000_fisher_h",
+    "gn_p64_17_10000_fisher_meets",
+    "gn_p32_17_checker_h",
+)
+
+_GN_CHECKS = (
+    "gn_p32_17_t_req_is_horizon_times_1000h",
+    "gn_p32_17_fisher_scales_as_1_over_t",
+    "gn_p32_17_1000_fisher_verdict",
+    "gn_p32_17_10000_fisher_verdict",
+    "gn_p32_17_10000_share100_verdict",
+    "gn_p32_17_10000_flux10_verdict",
+    "gn_p64_17_10000_fisher_verdict",
+    "gn_p32_17_10000_share_flux_p64_meet",
+    "gn_p32_17_10000_fisher_misses",
+    "gn_p32_17_checker_above_one",
+)
+
 
 def _mb_row(rows: list[dict[str, str]], **wanted: str) -> dict[str, str]:
     matches = [row for row in rows if all(row.get(key) == value for key, value in wanted.items())]
@@ -1453,7 +1483,8 @@ def _mb_row(rows: list[dict[str, str]], **wanted: str) -> dict[str, str]:
 def test_multiband_ledger_rows_match_the_study_csv() -> None:
     qty = _quantities()
     rows = _read_csv(RESULTS / "position_cal_multiband_v1.csv")
-    assert tuple(qty)[-len(_MB_QUANTITIES):] == _MB_QUANTITIES
+    assert tuple(qty)[-len(_GN_QUANTITIES) - len(_MB_QUANTITIES) : -len(_GN_QUANTITIES)] == _MB_QUANTITIES
+    assert tuple(qty)[-len(_GN_QUANTITIES) :] == _GN_QUANTITIES
     expected = {
         "mb_mc_rms_1000": _mb_row(rows, record="five_mhz", item="position", case="hours=1000.000000", quantity="mc_rms_m"),
         "mb_mc_rms_10000": _mb_row(rows, record="five_mhz", item="position", case="hours=10000.000000", quantity="mc_rms_m"),
@@ -1524,6 +1555,8 @@ def test_multiband_ledger_rows_match_the_study_csv() -> None:
     assert "position_cal_v1" not in source
     assert source.count("sim.position_cal_multiband.evaluate_study is not re-run") == 1
     assert "results/position_cal_multiband_v1.csv" in source
+    assert source.count("sim.gain_noise_budget.evaluate_study is not re-run") == 1
+    assert "results/gain_noise_budget_v1.csv" in source
 
 
 def test_multiband_checks_pass_and_tie_printed_ratios() -> None:
@@ -1554,6 +1587,120 @@ def test_multiband_checks_pass_and_tie_printed_ratios() -> None:
     assert "Gate 1 is demonstrated" in ledger
     assert "sim.position_cal_multiband.evaluate_study is not re-run here." in ledger
     assert "not a demonstrated solver result" in ledger
+
+
+def test_gain_noise_ledger_rows_match_the_study_csv() -> None:
+    qty = _quantities()
+    rows = _read_csv(RESULTS / "gain_noise_budget_v1.csv")
+    assert tuple(qty)[-len(_GN_QUANTITIES) :] == _GN_QUANTITIES
+    expected = {
+        "gn_p32_17_1000_fisher_h": _mb_row(
+            rows, record="noise", item="fisher", case="config=P32;f=17.000000;hours=1000.000000", quantity="horizon",
+        ),
+        "gn_p32_17_1000_mc_h": _mb_row(
+            rows, record="noise", item="mc", case="config=P32;f=17.000000;hours=1000.000000", quantity="horizon",
+        ),
+        "gn_p32_17_10000_fisher_h": _mb_row(
+            rows, record="noise", item="fisher", case="config=P32;f=17.000000;hours=10000.000000", quantity="horizon",
+        ),
+        "gn_p32_17_10000_mc_h": _mb_row(
+            rows, record="noise", item="mc", case="config=P32;f=17.000000;hours=10000.000000", quantity="horizon",
+        ),
+        "gn_p32_17_1000_fisher_meets": _mb_row(
+            rows, record="verdict", item="fisher", case="config=P32;f=17.000000;hours=1000.000000", quantity="horizon_meets",
+        ),
+        "gn_p32_17_10000_fisher_meets": _mb_row(
+            rows, record="verdict", item="fisher", case="config=P32;f=17.000000;hours=10000.000000", quantity="horizon_meets",
+        ),
+        "gn_p32_17_fisher_t_req_h": _mb_row(
+            rows, record="allow", item="fisher", case="config=P32;f=17.000000;hours=1000.000000", quantity="t_req_h",
+        ),
+        "gn_p32_17_10000_share100_h": _mb_row(
+            rows, record="share", item="fisher", case="config=P32;f=17.000000;hours=10000.000000;share=1.000e2", quantity="horizon",
+        ),
+        "gn_p32_17_10000_share100_meets": _mb_row(
+            rows, record="share", item="fisher", case="config=P32;f=17.000000;hours=10000.000000;share=1.000e2", quantity="horizon_meets",
+        ),
+        "gn_p32_17_10000_flux10_h": _mb_row(
+            rows, record="flux", item="points", case="config=P32;f=17.000000;hours=10000.000000;points=10.000000", quantity="horizon",
+        ),
+        "gn_p32_17_10000_flux10_meets": _mb_row(
+            rows, record="flux", item="points", case="config=P32;f=17.000000;hours=10000.000000;points=10.000000", quantity="horizon_meets",
+        ),
+        "gn_p64_17_10000_fisher_h": _mb_row(
+            rows, record="noise", item="fisher", case="config=P64;f=17.000000;hours=10000.000000", quantity="horizon",
+        ),
+        "gn_p64_17_10000_fisher_meets": _mb_row(
+            rows, record="verdict", item="fisher", case="config=P64;f=17.000000;hours=10000.000000", quantity="horizon_meets",
+        ),
+        "gn_p32_17_checker_h": _mb_row(
+            rows, record="prior", item="floor", case="config=P32;f=17.000000", quantity="horizon_at_checker",
+        ),
+    }
+    for quantity_id, source in expected.items():
+        assert qty[quantity_id]["value"] == source["value"]
+        assert qty[quantity_id]["result_class"] == source["result_class"]
+        assert qty[quantity_id]["unit"] == source["unit"]
+    assert qty["gn_p32_17_1000_fisher_h"]["value"] == "2.060e1"
+    assert qty["gn_p32_17_1000_mc_h"]["value"] == "2.210e1"
+    assert qty["gn_p32_17_10000_fisher_h"]["value"] == "2.060e0"
+    assert qty["gn_p32_17_10000_mc_h"]["value"] == "2.079e0"
+    assert qty["gn_p32_17_fisher_t_req_h"]["value"] == "2.060e4"
+    assert qty["gn_p32_17_10000_share100_h"]["value"] == "8.074e-1"
+    assert qty["gn_p32_17_10000_flux10_h"]["value"] == "3.354e-1"
+    assert qty["gn_p64_17_10000_fisher_h"]["value"] == "6.578e-1"
+    assert qty["gn_p32_17_checker_h"]["value"] == "4.114e6"
+    assert qty["gn_p32_17_1000_fisher_meets"]["value"] == "does not meet"
+    assert qty["gn_p32_17_10000_fisher_meets"]["value"] == "does not meet"
+    assert qty["gn_p32_17_10000_share100_meets"]["value"] == "meets"
+    assert qty["gn_p32_17_10000_flux10_meets"]["value"] == "meets"
+    assert qty["gn_p64_17_10000_fisher_meets"]["value"] == "meets"
+    for quantity_id in _GN_QUANTITIES:
+        row = qty[quantity_id]
+        assert row["section"] == "Gain-solution noise"
+        assert row["source_module"] == "sim.gain_noise_budget"
+        assert row["source_decision"] == "DEC-013"
+        assert all(part.strip() in _ALLOWED_CLASSES for part in row["result_class"].split(","))
+        assert "planning estimate" in row["item"] or quantity_id == "gn_p32_17_checker_h"
+    source = MODULE.read_text(encoding="utf-8")
+    assert "from sim.gain_noise_budget" not in source
+    assert "import sim.gain_noise_budget" not in source
+    assert source.count("sim.gain_noise_budget.evaluate_study is not re-run") == 1
+    assert "results/gain_noise_budget_v1.csv" in source
+
+
+def test_gain_noise_checks_pass_and_tie_printed_horizons() -> None:
+    check_rows = _checks()
+    checks = {row["quantity_id"]: row for row in check_rows}
+    assert tuple(row["quantity_id"] for row in check_rows[-len(_GN_CHECKS) :]) == _GN_CHECKS
+    assert set(_GN_CHECKS) <= set(checks)
+    for name in _GN_CHECKS:
+        row = checks[name]
+        assert row["check_status"] == "pass"
+        assert row["item"] != row["quantity"]
+        assert row["value"] != "" and row["source_module"] != ""
+    rows = _read_csv(RESULTS / "gain_noise_budget_v1.csv")
+    fisher_1000 = _mb_row(
+        rows, record="noise", item="fisher", case="config=P32;f=17.000000;hours=1000.000000", quantity="horizon",
+    )["value"]
+    fisher_10000 = _mb_row(
+        rows, record="noise", item="fisher", case="config=P32;f=17.000000;hours=10000.000000", quantity="horizon",
+    )["value"]
+    t_req = _mb_row(
+        rows, record="allow", item="fisher", case="config=P32;f=17.000000;hours=1000.000000", quantity="t_req_h",
+    )["value"]
+    assert checks["gn_p32_17_t_req_is_horizon_times_1000h"]["value"] == format_sci(float(fisher_1000) * 1000.0)
+    assert checks["gn_p32_17_t_req_is_horizon_times_1000h"]["source_module"] == t_req
+    assert checks["gn_p32_17_fisher_scales_as_1_over_t"]["value"] == format_sci(float(fisher_1000) / 10.0)
+    assert checks["gn_p32_17_fisher_scales_as_1_over_t"]["source_module"] == fisher_10000
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    assert "## Gain-solution noise" in ledger
+    assert "DEC-013 is Proposed" in ledger
+    assert "None is the baseline." in ledger
+    assert "sim.gain_noise_budget.evaluate_study is not re-run here." in ledger
+    assert "The numerical allowance is not met." in ledger
+    assert "5 MHz does not close." in ledger
+    assert "DEC-010 is not relaxed." in ledger
 
 
 def test_program_records_dec011_gates_dec012_rank_and_test_plan_go() -> None:
@@ -1597,8 +1744,12 @@ def test_program_records_dec011_gates_dec012_rank_and_test_plan_go() -> None:
     assert "Each of Packages 2-6 requires N Oliver's explicit go before any hardware work." in section5
     assert "Packages 2-6 remain gated on Nick's explicit hardware go" in section5
     assert "not found / not yet costed" in section5
-    assert "The funding target, the audience, and the proposal format are TBD." in asks
-    assert "LROC NAC stereo or equivalent" in asks
+    assert "The funding target, the audience, and the proposal format are TBD." not in document
+    assert "technical and program reviewers who need an auditable decision log and regeneration path" in asks
+    assert "this brief's current structure" in asks
+    assert "not found / not yet costed" in asks
+    assert "LROC NAC stereo or equivalent" in document
+    assert "Use existing controlled NAC DTMs if they cover the sites" in asks
     assert "Each of Packages 2-6 requires N Oliver's explicit go before any hardware work." in asks
     for token in ("12896", "69888", "182674", "203814", "1104583", "2887183"):
         assert token in roadmap
@@ -1606,3 +1757,69 @@ def test_program_records_dec011_gates_dec012_rank_and_test_plan_go() -> None:
     assert "DEC-008 E1" in roadmap
     assert "No public Starship lander specification" in risk
     assert "Issue #30 stays open" in document
+    assert "DEC-013" in document
+    assert "https://github.com/PixnBits/lunar-21cm-array/issues/40" in document
+    assert "Decision points awaiting acceptance" in document
+    assert "N Oliver gave no blanket go on 2027-01-01" in section5
+    assert "The numerical allowance is not met" in executive
+    assert "Gate 3 is met by N Oliver's 2027-01-01 explicit acceptance" in executive
+    assert "none of cross-band slope sharing, catalogue scale, or a 64-element core is the baseline" in executive
+    assert "Issue #40 stays open" in document
+
+
+def test_oliver_2027_01_01_decisions_are_recorded() -> None:
+    decisions = (REPO_ROOT / "docs" / "decision-log.md").read_text(encoding="utf-8")
+    document = DOC.read_text(encoding="utf-8")
+    plans = (REPO_ROOT / "docs" / "test-plans" / "README.md").read_text(encoding="utf-8")
+    ledger = SUMMARY_MD.read_text(encoding="utf-8")
+    dec011 = decisions.split("## DEC-011:", 1)[1].split("## DEC-012:", 1)[0]
+    dec013 = decisions.split("## DEC-013:", 1)[1]
+    assert decisions.index("## DEC-012:") < decisions.index("## DEC-013:")
+    assert "**Status:** Proposed (reversible decision point) by N Oliver on 2027-01-01" in dec013
+    assert "**Status:** Accepted" not in dec013
+    assert "[issue #40](https://github.com/PixnBits/lunar-21cm-array/issues/40)" in dec013
+    assert "Select none as the baseline." in dec013
+    assert "Acceptance of this entry would not by itself relax DEC-010 or ungate DEC-011." in dec013
+    assert "2.060e1" in dec013 and "2.060e0" in dec013
+    assert "2.210e1" in dec013 and "2.079e0" in dec013
+    assert "2.060e4" in dec013
+    assert "8.074e-1" in dec013 and "3.354e-1" in dec013 and "6.578e-1" in dec013
+    assert "4.114e6" in dec013
+    assert "(calculated;" in dec013 or "(calculated)" in dec013 or ", calculated" in dec013
+    assert "planning estimates" in dec013
+    assert "**Gate 3 disposition (2027-01-01):**" in dec011
+    assert "N Oliver formally accepts on 2027-01-01" in dec011
+    assert "Gate 3 is met by that explicit acceptance of the shortfall." in dec011
+    assert "The numerical allowance is not met." in dec011
+    assert "neither is selected as the baseline." in dec011
+    assert "DEC-013 is pending." in dec011
+    assert "DEC-010 is not relaxed." in dec011
+    assert "Issues #28 and #30 stay open." in dec011
+    assert "5 MHz does not close." in dec011
+    assert "1.053e-7 m, calculated" in dec011
+    assert "| DEC-013 | Proposed (reversible decision point) by N Oliver on 2027-01-01 |" in document
+    assert "### Decision points awaiting acceptance" in document
+    assert "[issue #40](https://github.com/PixnBits/lunar-21cm-array/issues/40)" in document
+    assert "The funding target remains not yet costed." in document
+    assert "technical and program reviewers who need an auditable decision log and regeneration path" in document
+    assert "this brief's current structure" in document
+    assert "The funding target, the audience, and the proposal format are TBD." not in document
+    assert "Packages 2-6 remain gated on Nick's explicit hardware go" in document
+    assert "N Oliver gave no blanket go on 2027-01-01" in document
+    assert "N Oliver gave no blanket go on 2027-01-01" in plans
+    assert "Packages 2 and 3 are the highest priority." in document
+    assert "Packages 2 and 3 are the highest priority." in plans
+    assert "No package starts without that reference on file." in document
+    assert "No package starts without that reference on file." in plans
+    assert "N Oliver approved on 2027-01-01 high-resolution terrain models for Pauli, Mare Moscoviense, and Isaev." in document
+    assert "Variant A remains the ranking of record until new DEMs are ingested and the FoM is re-run." in document
+    assert "Use existing controlled NAC DTMs if they cover the sites" in document
+    assert "Issue #40 stays open" in document
+    assert "Issues #28 and #30 stay open" in document or "Issue #28 stays open" in document
+    assert "The numerical allowance is not met" in document
+    assert "5 MHz does not close" in document
+    assert "DEC-013 is Proposed" in ledger
+    assert "None is the baseline." in ledger
+    assert "The numerical allowance is not met." in ledger
+    assert "calculated" in dec013
+    assert "planning estimate" in document.lower() or "planning estimates" in document

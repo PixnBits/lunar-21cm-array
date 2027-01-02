@@ -22,6 +22,8 @@ Titles and acceptance text are the Section 5 cells in `docs/phase1-program-v1.md
 
 Every package in the index requires N Oliver's explicit go before any hardware work. The go is owned by N Oliver. Computational Package 1 does not require it.
 
+N Oliver gave no blanket go on 2027-01-01. Packages 2 and 3 are the highest priority. Each still needs an explicit go reference that closes its open fields (binding area, referral distance, permittivity, repeat counts) and names the articles and abort conditions. Packages 4-6 stay gated until the emissions and element-area measurements exist. No package starts without that reference on file.
+
 A measured result can be the evidence a decision issue names as a trigger. The trigger reopens that decision. It does not authorize the next hardware step. Cost and schedule for every package: not found / not yet costed (`docs/phase1-program-v1.md` Section 5).
 
 ## Dependency order
@@ -39,9 +41,9 @@ Other sequencing is TBD. The repository does not state a technical hold, beyond 
 
 ## DEC-011
 
-DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated (`docs/decision-log.md` DEC-011). Reliance is gated. The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated and the sky-model sensitivity is re-quantified. DEC-009 and DEC-010 remain accepted.
+DEC-011 is accepted by N Oliver on 2026-12-31 as a reversible decision-point baseline with reliance gated (`docs/decision-log.md` DEC-011). Reliance is gated. The DEC-010 placement tolerance is not relaxed until a shared-position multi-band solver is demonstrated and the sky-model sensitivity is re-quantified. DEC-009 and DEC-010 remain accepted. DEC-013 is Proposed (`docs/decision-log.md` DEC-013).
 
-5 MHz does not meet the PR #25 allowance of 1.053e-7 m at 1000 h or at 10000 h (calculated; `docs/decision-log.md` DEC-011; `docs/position-cal-multiband-v1.md`, Results and headline table).
+5 MHz does not meet the PR #25 allowance of 1.053e-7 m at 1000 h or at 10000 h (calculated; `docs/decision-log.md` DEC-011; `docs/position-cal-multiband-v1.md`, Results and headline table). N Oliver on 2027-01-01 accepts that shortfall as the gate 3 disposition (`docs/decision-log.md` DEC-011). Gate 3 is met by that acceptance. The numerical allowance is not met.
 
 At 17 MHz, conservative horizon leakage does not meet at 1000 h or at 10000 h (calculated ratios 2.113e1 and 2.703e0). At 27.315495 MHz, leakage does not meet at 1000 h (calculated ratio 2.312e0) and meets at 10000.000000 h (`docs/position-cal-multiband-v1.md`, headline table). That leakage is attributed to thermal noise in the per-band gain refit rather than to position error. Gate 4 of the same note builds the comparison by holding position error at the joint Cramér-Rao bound and fitting degree-1 gains to the same noisy visibilities. The 5 MHz section states that this column matches the thermal leakage and that the thermal leakage is therefore not the position residual alone. Position accuracy alone is not a sufficient leakage criterion. Package 6 states the same limit and does not present the placement tolerance as relaxed.
 

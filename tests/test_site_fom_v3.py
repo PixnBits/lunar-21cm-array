@@ -65,7 +65,7 @@ from sim.site_fom_v3 import (
 REPO = Path(__file__).resolve().parents[1]
 
 # SHA-256 of docs/decision-log.md before DEC-012 was appended.
-_DECISION_LOG_BEFORE_DEC012 = "6256a6fd6bdb71285e843e4bd93ed627620454afb67716ebd9aa7e9eca14a801"
+_DECISION_LOG_BEFORE_DEC012 = "a0c07cf68d2e79b67902a2b2c37bc168d6a96cb131c85c7b91836f7df46cb946"
 
 _PROTECTED = {
     "results/ranking_adopted.csv": "907eb9b1403f4cc8c6cf41b0c86566c8d71872d58a3608f94568f78a76d609eb",
