@@ -1,0 +1,240 @@
+{
+  "corrected_alignment": {
+    "note": "Stages 1-5 of the corrected DEM are the original driver run. Stages 6 and 7 were rerun. Durations below are calculated from measured file timestamps. The original 1008 s total is not the runtime of this product.",
+    "stages": [
+      {
+        "birth": "2027-01-01 17:16:43.544247445 -0700",
+        "birth_role": "pc_align log birth",
+        "end": "2027-01-01 17:17:07.700458524 -0700",
+        "end_role": "pc_align log last modification",
+        "name": "pc_align",
+        "seconds": "24.156211079",
+        "seconds_1dp": "24.2",
+        "stage": 6,
+        "timestamp_class": "measured",
+        "value_class": "calculated"
+      },
+      {
+        "birth": "2027-01-01 17:17:08.046461548 -0700",
+        "birth_role": "point2dem log birth",
+        "end": "2027-01-01 17:17:25.722616004 -0700",
+        "end_role": "intersection-error file last modification",
+        "name": "point2dem_aligned",
+        "seconds": "17.676154456",
+        "seconds_1dp": "17.7",
+        "stage": 7,
+        "timestamp_class": "measured",
+        "value_class": "calculated"
+      }
+    ]
+  },
+  "dec012_ranking_modified": false,
+  "external_run_dir": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1",
+  "inputs": {
+    "coarse_dem": {
+      "bytes": 2141164162,
+      "name": "ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+      "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/base/dems/ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+      "role": "mapproject prior",
+      "sha256": "8cec6c47db55adcf12841848862863e0420c3d85697cb8d0311c3a8b32ee6058"
+    },
+    "lola_rdr_csv": {
+      "bytes": 449820,
+      "label_path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/lola/pauli_lola_rdr.lbl",
+      "label_table_rows": 6425,
+      "latitude_max_deg": "-44.0000041",
+      "latitude_min_deg": "-44.1999324",
+      "longitude_max_deg": "137.3334519",
+      "longitude_min_deg": "137.0500360",
+      "ode_query_note": "PDS Geosciences Node Orbital Data Explorer LOLA RDR topography CSV (ORBITAL DATA EXPLORER). The label names the source table LolaRDR_-44N-44N_137E137E_20270101T171518065_topo_csv.csv and records PRODUCT_CREATION_TIME 2027-01-01T17:15:44.504. The label limits the points to shot quality flag 0. The source-table filename contains the token -44N-44N_137E137E, the ODE query box as the tool recorded it.",
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/lola/pauli_lola_rdr.csv",
+      "product_creation_time": "2027-01-01T17:15:44.504",
+      "row_count": 6425,
+      "sha256": "c180ea3b1b89d786ef998201cf868084f346466dc983638e8467de995fc2a35f",
+      "shot_quality_flag": "0",
+      "source_table_name": "LolaRDR_-44N-44N_137E137E_20270101T171518065_topo_csv.csv"
+    },
+    "raw_edrs": [
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "LEFT",
+        "label_bytes": 264467400,
+        "orbit_number": 61514,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431899466LE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466LE.IMG",
+        "product_id": "M1431899466LE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466LE.IMG",
+        "sha256": "6f76a7d645e3620583222c7ed8850750007a2b8ef5a184ad002197c0af4158b2",
+        "start_time": "2023-02-24T17:36:38.705",
+        "stop_time": "2023-02-24T17:37:08.055"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "RIGHT",
+        "label_bytes": 264467400,
+        "orbit_number": 61514,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431899466RE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466RE.IMG",
+        "product_id": "M1431899466RE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466RE.IMG",
+        "sha256": "f9cdf047cee32a56f6d63f133556abdf34a12d8c1245e9094758fcab15089891",
+        "start_time": "2023-02-24T17:36:38.705",
+        "stop_time": "2023-02-24T17:37:08.055"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "LEFT",
+        "label_bytes": 264467400,
+        "orbit_number": 61516,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431913497LE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497LE.IMG",
+        "product_id": "M1431913497LE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497LE.IMG",
+        "sha256": "744f3825bcf46b9aadafe43028fddde0cfcf706c8065c14d96bf6bd6f1379b62",
+        "start_time": "2023-02-24T21:30:29.683",
+        "stop_time": "2023-02-24T21:30:59.032"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "RIGHT",
+        "label_bytes": 264467400,
+        "orbit_number": 61516,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431913497RE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497RE.IMG",
+        "product_id": "M1431913497RE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497RE.IMG",
+        "sha256": "d1164b5b55dc55bd847edf993db96693e1e3ab329095e0d30f8adb8521aa5f1d",
+        "start_time": "2023-02-24T21:30:29.683",
+        "stop_time": "2023-02-24T21:30:59.032"
+      }
+    ]
+  },
+  "kaguya_comparison": {
+    "role": "historical snapshot from the separate Kaguya TC study",
+    "site_id": "PAULI",
+    "source": "/mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv",
+    "value_class": "calculated"
+  },
+  "original_run": {
+    "gdalio_invalid_latitude_count": 720,
+    "gdalio_reprojection_failed_count": 7,
+    "mosaic_interest_point_fallbacks": 2,
+    "note": "Integer seconds printed by the 2027-01-01 driver. Stages 6 and 7 of this run were superseded by the corrected alignment. This total is not the runtime of the corrected DEM.",
+    "source": "/tmp/pauli-nac-run.log",
+    "spiceinit_web_yes_count": 4,
+    "stages": [
+      {
+        "name": "lronac2mosaic",
+        "note": "",
+        "seconds": 610,
+        "stage": 1,
+        "value_class": "measured"
+      },
+      {
+        "name": "bundle_adjust",
+        "note": "",
+        "seconds": 61,
+        "stage": 2,
+        "value_class": "measured"
+      },
+      {
+        "name": "mapproject",
+        "note": "",
+        "seconds": 54,
+        "stage": 3,
+        "value_class": "measured"
+      },
+      {
+        "name": "parallel_stereo",
+        "note": "",
+        "seconds": 238,
+        "stage": 4,
+        "value_class": "measured"
+      },
+      {
+        "name": "point2dem_unaligned",
+        "note": "",
+        "seconds": 13,
+        "stage": 5,
+        "value_class": "measured"
+      },
+      {
+        "name": "pc_align",
+        "note": "superseded",
+        "seconds": 16,
+        "stage": 6,
+        "value_class": "measured"
+      },
+      {
+        "name": "point2dem_aligned",
+        "note": "superseded",
+        "seconds": 16,
+        "stage": 7,
+        "value_class": "measured"
+      }
+    ],
+    "total_runtime_class": "measured",
+    "total_runtime_s": 1008,
+    "value_class": "measured"
+  },
+  "outputs": {
+    "aligned_dem": {
+      "bytes": 2846499,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_aligned/pauli_nac_3m_aligned-DEM.tif",
+      "role": "LOLA-aligned 3.0 m/px DEM",
+      "sha256": "be9b67d5ca50f70ec161973745868853b9195166161c8d3fef6291c4f796efc8"
+    },
+    "aligned_intersection_err": {
+      "bytes": 2247717,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_aligned/pauli_nac_3m_aligned-IntersectionErr.tif",
+      "role": "LOLA-aligned intersection error",
+      "sha256": "919a28191b6929b796c1d6b669923390ab294ba21ecdf7477ad2ac28a9d1c37e"
+    },
+    "raw_dem": {
+      "bytes": 2849594,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_raw/pauli_nac_3m_raw-DEM.tif",
+      "role": "unaligned 3.0 m/px DEM",
+      "sha256": "4022ba29f3b01e528d79492c8131836890488d1d02fc212c53934c0926aa3385"
+    },
+    "raw_drg": {
+      "bytes": 7050097,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_raw/pauli_nac_3m_raw-DRG.tif",
+      "role": "unaligned 3.0 m/px orthoimage",
+      "sha256": "aa495f5831bfefa1f3b8d506a64d293961b89c50977e6c2db4b83a97c6b72c89"
+    }
+  },
+  "ranking_note": "DEC-012 Variant A ranking of record is unchanged.",
+  "schema": "pauli_nac_manifest_v1",
+  "site_id": "PAULI",
+  "software": {
+    "asp": {
+      "build_date": "2026-12-19",
+      "build_id": "25b02489d",
+      "name": "NASA Ames Stereo Pipeline",
+      "version": "3.8.0",
+      "vision_workbench": "3.8.0",
+      "vision_workbench_build_id": "127ef791"
+    },
+    "gdal": "3.12.2",
+    "isis": {
+      "build": "ngt3.8.0_linux_64_1",
+      "isis_release_date": "2026-12-16",
+      "isis_version_txt": "10.0.0",
+      "version": "2026.12.07"
+    },
+    "numpy": "2.5.5",
+    "python": "3.13.18"
+  }
+}
