@@ -10,8 +10,10 @@ Does not rerun stereo and does not write a raster into the repository.
 
 Inputs, SPICE kernels, existing outputs, and the in-repo Kaguya table are
 compared with the manifest before any measurement and again before any write.
-A hash mismatch aborts unless --accept-new-data is passed. A missing file or
-a missing manifest entry still aborts. The pinned SPICE section is preserved.
+--accept-new-data records a new SHA-256 only for a raw NAC image or a derived
+stereo product. SPICE kernel hashes and sizes, including the shape model, are
+copied unchanged. A kernel, LOLA CSV, coarse DEM, or Kaguya mismatch aborts
+before either file is written. A missing file or manifest entry still aborts.
 """
 
 from __future__ import annotations
@@ -851,6 +853,82 @@ def kaguya_rows() -> list[tuple[str, str, str, str, str]]:
     return [(quantity, value, unit, "calculated" if quantity != "product_id" else "published", note) for quantity, value, unit in copied]
 
 
+def commit_checked_manifest(
+    existing: dict[str, object],
+    manifest: dict[str, object],
+    *,
+    accept_new_data: bool,
+    digests: dict[str, tuple[str, int]],
+    edrs: list[dict[str, object]],
+    lola: dict[str, object],
+    coarse: dict[str, object],
+    outputs: dict[str, dict[str, object]],
+    kaguya_comparison: dict[str, object],
+    rows: list[dict[str, str]],
+    csv_path: Path,
+    json_path: Path,
+) -> None:
+    """Check every pin, then write the CSV and the manifest.
+
+    SPICE records are copied exactly. A kernel mismatch, with or without
+    --accept-new-data, raises before either path is opened for writing.
+    """
+    try:
+        spice = preserved_spice(existing, digests)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    old_kernels = existing.get("spice")
+    listed = old_kernels.get("local_kernels") if isinstance(old_kernels, dict) else None
+    for spec in KERNELS:
+        old_entry = None
+        if isinstance(listed, list):
+            for item in listed:
+                if isinstance(item, dict) and item.get("name") == spec.name:
+                    old_entry = item
+                    break
+        _pin_record(
+            f"spice {spec.name}",
+            {"path": str(spec.path), "sha256": digests[spec.name][0]},
+            old_entry,
+            accept_new_data=False,
+        )
+    old_inputs = existing.get("inputs")
+    old_outputs = existing.get("outputs")
+    if not isinstance(old_inputs, dict) or not isinstance(old_outputs, dict):
+        raise ExtractError("manifest inputs or outputs are missing")
+    _pin_record("lola_rdr_csv", lola, old_inputs.get("lola_rdr_csv"), accept_new_data=False)
+    _pin_record("coarse_dem", coarse, old_inputs.get("coarse_dem"), accept_new_data=False)
+    _pin_record(
+        "kaguya comparison",
+        kaguya_comparison,
+        existing.get("kaguya_comparison"),
+        accept_new_data=False,
+    )
+    old_edrs = {
+        item.get("product_id"): item
+        for item in old_inputs.get("raw_edrs", [])
+        if isinstance(item, dict)
+    }
+    for record in edrs:
+        _pin_record(
+            f"raw {record['product_id']}",
+            record,
+            old_edrs.get(record["product_id"]),
+            accept_new_data=accept_new_data,
+        )
+    for key, record in outputs.items():
+        _pin_record(f"output {key}", record, old_outputs.get(key), accept_new_data=accept_new_data)
+    inputs = manifest.get("inputs")
+    if not isinstance(inputs, dict):
+        raise ExtractError("manifest inputs are missing")
+    inputs["coarse_dem"] = coarse
+    manifest["outputs"] = outputs
+    manifest["spice"] = spice
+    manifest["kaguya_comparison"] = kaguya_comparison
+    write_csv(csv_path, rows)
+    write_json(json_path, manifest)
+
+
 def _pin_record(kind: str, new: dict[str, object], old: object, *, accept_new_data: bool) -> None:
     recorded = None
     if isinstance(old, dict):
@@ -861,6 +939,8 @@ def _pin_record(kind: str, new: dict[str, object], old: object, *, accept_new_da
         new_path = new.get("path")
         if isinstance(old_path, str) and old_path != new_path:
             raise ExtractError(f"{kind} path {new_path} does not match the manifest path {old_path}")
+    if recorded is None:
+        raise ExtractError(f"{kind} has no SHA-256 in the manifest")
     try:
         require_pin(kind, str(new["sha256"]), recorded, accept_new_data=accept_new_data)
     except IntegrityError as exc:
@@ -878,16 +958,25 @@ def _kernel_digests() -> dict[str, tuple[str, int]]:
     return found
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Measure the Pauli NAC pilot. Compare hashes with the manifest before writing."
     )
     parser.add_argument(
         "--accept-new-data",
         action="store_true",
-        help="Record a hash that differs from the manifest. A missing file or entry still fails.",
+        help=(
+            "Record a different SHA-256 for a raw NAC image and for derived stereo outputs. "
+            "SPICE kernel records, including the shape model, are never rewritten. "
+            "A kernel, LOLA CSV, coarse DEM, or Kaguya comparison mismatch still fails. "
+            "A missing file or manifest entry still fails."
+        ),
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     json_path = ROOT / "data" / "pauli_nac_manifest_v1.json"
     csv_path = ROOT / "data" / "pauli_nac_pilot_v1.csv"
     try:
@@ -1141,24 +1230,6 @@ def main(argv: list[str] | None = None) -> int:
     driver["superseded_pc_align"] = json.loads(json.dumps(preserved_run["superseded_pc_align"]))
     alignment = corrected_alignment(RUN)
     digests = _kernel_digests()
-    try:
-        spice = preserved_spice(existing, digests)
-    except IntegrityError as exc:
-        raise ExtractError(str(exc)) from exc
-    for spec in KERNELS:
-        old_kernels = existing.get("spice")
-        old_entry = None
-        if isinstance(old_kernels, dict) and isinstance(old_kernels.get("local_kernels"), list):
-            for item in old_kernels["local_kernels"]:
-                if isinstance(item, dict) and item.get("name") == spec.name:
-                    old_entry = item
-                    break
-        _pin_record(
-            f"spice {spec.name}",
-            {"path": str(spec.path), "sha256": digests[spec.name][0]},
-            old_entry,
-            accept_new_data=args.accept_new_data,
-        )
     kaguya_path = ROOT / KAGUYA_REL
     try:
         kaguya_bytes = file_size(kaguya_path)
@@ -1173,22 +1244,13 @@ def main(argv: list[str] | None = None) -> int:
         "sha256": sha256_file(kaguya_path),
         "sha256_class": "calculated",
     }
-    old_inputs = existing.get("inputs")
-    old_outputs = existing.get("outputs")
-    if not isinstance(old_inputs, dict) or not isinstance(old_outputs, dict):
-        raise ExtractError("manifest inputs or outputs are missing")
-    old_edrs = {
-        item.get("product_id"): item
-        for item in old_inputs.get("raw_edrs", [])
-        if isinstance(item, dict)
+    coarse = file_record(COARSE_DEM, role="mapproject prior", name=COARSE_DEM.name)
+    outputs = {
+        "aligned_dem": file_record(ALIGNED_DEM, role="LOLA-aligned 3.0 m/px DEM"),
+        "aligned_intersection_err": file_record(ALIGNED_IE, role="LOLA-aligned intersection error"),
+        "raw_dem": file_record(RAW_DEM, role="unaligned 3.0 m/px DEM"),
+        "raw_drg": file_record(RAW_DRG, role="unaligned 3.0 m/px orthoimage"),
     }
-    for record in edrs:
-        _pin_record(
-            f"raw {record['product_id']}",
-            record,
-            old_edrs.get(record["product_id"]),
-            accept_new_data=args.accept_new_data,
-        )
     manifest: dict[str, object] = {
         "schema": "pauli_nac_manifest_v1",
         "site_id": "PAULI",
@@ -1221,33 +1283,22 @@ def main(argv: list[str] | None = None) -> int:
         "outputs": {},
         "original_run": driver,
         "corrected_alignment": alignment,
-        "spice": spice,
-        "kaguya_comparison": kaguya_comparison,
         "external_run_dir": str(RUN),
     }
-    coarse = file_record(COARSE_DEM, role="mapproject prior", name=COARSE_DEM.name)
-    outputs = {
-        "aligned_dem": file_record(ALIGNED_DEM, role="LOLA-aligned 3.0 m/px DEM"),
-        "aligned_intersection_err": file_record(ALIGNED_IE, role="LOLA-aligned intersection error"),
-        "raw_dem": file_record(RAW_DEM, role="unaligned 3.0 m/px DEM"),
-        "raw_drg": file_record(RAW_DRG, role="unaligned 3.0 m/px orthoimage"),
-    }
-    _pin_record("lola_rdr_csv", lola, old_inputs.get("lola_rdr_csv"), accept_new_data=args.accept_new_data)
-    _pin_record("coarse_dem", coarse, old_inputs.get("coarse_dem"), accept_new_data=args.accept_new_data)
-    for key, record in outputs.items():
-        _pin_record(f"output {key}", record, old_outputs.get(key), accept_new_data=args.accept_new_data)
-    _pin_record(
-        "kaguya comparison",
-        kaguya_comparison,
-        existing.get("kaguya_comparison"),
+    commit_checked_manifest(
+        existing,
+        manifest,
         accept_new_data=args.accept_new_data,
+        digests=digests,
+        edrs=edrs,
+        lola=lola,
+        coarse=coarse,
+        outputs=outputs,
+        kaguya_comparison=kaguya_comparison,
+        rows=rows,
+        csv_path=csv_path,
+        json_path=json_path,
     )
-    inputs = manifest["inputs"]
-    assert isinstance(inputs, dict)
-    inputs["coarse_dem"] = coarse
-    manifest["outputs"] = outputs
-    write_csv(csv_path, rows)
-    write_json(json_path, manifest)
     print(f"wrote {csv_path}")
     print(f"wrote {json_path}")
     print(f"nac_best {best['east_m']} {best['north_m']} access_5 {best['access_5']} slope {best['mean_slope_deg']} rough {best['roughness_m']}")

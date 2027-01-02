@@ -209,24 +209,41 @@ def read_prefix(path: Path, limit: int = LABEL_PREFIX_BYTES) -> bytes:
             os.close(fd)
 
 
-def require_pin(kind: str, got: str, recorded: str | None, *, accept_new_data: bool) -> None:
-    """Fail when the manifest hash is missing or different, unless the flag is set.
+def hash_change_accepted(kind: str, *, accept_new_data: bool) -> bool:
+    """Return whether --accept-new-data may record a new hash for this pin.
 
-    Same rule as sim.kaguya_tc_fetch.require_pin. Callers that must fail closed
-    on a missing entry reject that case before calling this function.
+    The flag covers raw NAC images and derived stereo outputs only. Every
+    other pin stays fixed, including SPICE kernels and the local shape model,
+    the LOLA CSV, the coarse DEM, and the Kaguya comparison.
+    """
+    if not accept_new_data:
+        return False
+    return kind.startswith("raw ") or kind.startswith("output ")
+
+
+def require_pin(kind: str, got: str, recorded: str | None, *, accept_new_data: bool) -> None:
+    """Fail when the manifest hash is missing or different.
+
+    --accept-new-data is not a blanket waiver. hash_change_accepted decides
+    which kinds the flag may record. Callers that must fail closed on a
+    missing entry reject that case before calling this function.
     """
     if recorded == got:
         return
-    if accept_new_data:
+    if hash_change_accepted(kind, accept_new_data=accept_new_data):
         return
+    waivable = kind.startswith("raw ") or kind.startswith("output ")
     if recorded is None:
-        raise IntegrityError(
-            f"{kind} has no SHA-256 in the manifest; pass --accept-new-data to record it"
-        )
-    raise IntegrityError(
-        f"{kind} SHA-256 is {got}; manifest has {recorded}. "
-        "Pass --accept-new-data to record the new hash"
-    )
+        if waivable:
+            raise IntegrityError(
+                f"{kind} has no SHA-256 in the manifest; pass --accept-new-data to record it"
+            )
+        raise IntegrityError(f"{kind} has no SHA-256 in the manifest")
+    if waivable:
+        advice = "Pass --accept-new-data to record the new hash"
+    else:
+        advice = "--accept-new-data does not replace this pin"
+    raise IntegrityError(f"{kind} SHA-256 is {got}; manifest has {recorded}. {advice}")
 
 
 def write_bytes_atomic(path: Path, blob: bytes) -> None:
@@ -332,8 +349,14 @@ def input_pins(manifest: Mapping[str, object], paths: Mapping[str, Path] | None 
     return pins
 
 
-def spice_pins(manifest: Mapping[str, object], kernels: Sequence[KernelSpec] = KERNELS) -> list[Pin]:
-    """Pins for the local SPICE files. Missing or extra names fail closed."""
+def spice_pins(manifest: Mapping[str, object], kernels: Sequence[KernelSpec] | None = None) -> list[Pin]:
+    """Pins for the local SPICE files. Missing or extra names fail closed.
+
+    The kernel list is read when the function runs, so a test can replace
+    KERNELS before the verifier opens a path.
+    """
+    if kernels is None:
+        kernels = KERNELS
     spice = manifest.get("spice")
     if not isinstance(spice, dict):
         raise IntegrityError("spice entry is missing")
@@ -391,7 +414,9 @@ def verify_pins(pins: Sequence[Pin], *, accept_new_data: bool) -> None:
 
     A missing file, a symlink, a missing manifest entry, or a manifest path
     that disagrees with the hardcoded path fails even when --accept-new-data
-    is set. The flag accepts only a different hash for an entry that exists.
+    is set. The flag may accept a different hash only for a raw NAC image or
+    a derived stereo output. SPICE kernels, including the shape model, the
+    LOLA CSV, the coarse DEM, and the Kaguya comparison stay pinned.
     """
     hashed: dict[Path, str] = {}
     for pin in pins:
@@ -491,6 +516,43 @@ OVERLAY_DB_OBJECTS = {
     "spk": "InstrumentPosition",
 }
 
+# Entries the temporary ISISDATA root may link. The ISIS 10.0.0 library does
+# not reference about.xml, so lro/about.xml, the kerneldbgen print.prt, and
+# testData are omitted. kernels-untrusted-* is not on this list.
+OVERLAY_ROOT_DIRS = ("base", "lro")
+OVERLAY_LRO_DIRS = ("calibration", "kernels", "translations")
+OVERLAY_KERNEL_LINK_DIRS = ("fk", "iak", "ik", "sclk")
+
+
+def _path_is_untrusted(path: Path) -> bool:
+    for part in path.parts:
+        if part == "quarantine" or "untrusted" in part:
+            return True
+    return False
+
+
+def _require_trusted_directory(path: Path) -> None:
+    """Refuse a missing directory, a symlink, or a resolved quarantine or untrusted path."""
+    if path.is_symlink():
+        raise IntegrityError(f"refusing symlink: {path}")
+    assert_no_symlink(path)
+    if not path.is_dir():
+        raise IntegrityError(f"overlay entry is missing: {path}")
+    resolved = path.resolve()
+    if _path_is_untrusted(resolved):
+        raise IntegrityError(f"refusing untrusted path: {resolved}")
+
+
+def _require_trusted_file(path: Path) -> None:
+    if path.is_symlink():
+        raise IntegrityError(f"refusing symlink: {path}")
+    assert_no_symlink(path)
+    if not path.is_file():
+        raise IntegrityError(f"missing kernel {path}")
+    resolved = path.resolve()
+    if _path_is_untrusted(resolved):
+        raise IntegrityError(f"refusing untrusted path: {resolved}")
+
 
 def overlay_db_text(object_name: str, files: Sequence[tuple[str, str]]) -> str:
     """PVL kernel database that names only the given mission-relative files."""
@@ -508,15 +570,13 @@ def write_isisdata_overlay(
 ) -> None:
     """Build a temporary ISISDATA root. The installed tree is not modified.
 
-    Every installed directory is symlinked except lro/kernels/ck, pck, spk,
-    and tspk. Those four are real directories of symlinks to the pinned files
-    plus a kernels.0001.db that names only those files. ISIS can then finish
-    its database scan without selecting a different kernel.
+    Only the allowlisted directories are linked. ck, pck, spk, and tspk are
+    real directories of symlinks to the pinned files plus a kernels.0001.db
+    that names only those files. A symlink, or a path that resolves into a
+    quarantine or untrusted directory, is rejected before any link is made.
     """
     assert_no_symlink(dest)
-    assert_no_symlink(source)
-    if not source.is_dir():
-        raise IntegrityError(f"ISIS data root is missing: {source}")
+    _require_trusted_directory(source)
     if dest.exists():
         if not dest.is_dir():
             raise IntegrityError(f"overlay destination is not a directory: {dest}")
@@ -544,31 +604,38 @@ def write_isisdata_overlay(
             by_kind[parts[2]].append((parts[0], mission_relative, spec.path))
     for files in by_kind.values():
         for _mission, _relative, path in files:
-            assert_no_symlink(path)
-            if not path.is_file():
-                raise IntegrityError(f"missing kernel {path}")
-    for entry in source.iterdir():
-        if entry.name == "lro":
-            continue
-        (dest / entry.name).symlink_to(entry, target_is_directory=entry.is_dir() and not entry.is_symlink())
+            _require_trusted_file(path)
     lro_source = source / "lro"
-    if not lro_source.is_dir():
-        raise IntegrityError(f"ISIS data root has no lro directory: {lro_source}")
+    kernels_source = lro_source / "kernels"
+    for name in OVERLAY_ROOT_DIRS:
+        if name == "lro":
+            continue
+        _require_trusted_directory(source / name)
+    _require_trusted_directory(lro_source)
+    for name in OVERLAY_LRO_DIRS:
+        if name == "kernels":
+            continue
+        _require_trusted_directory(lro_source / name)
+    _require_trusted_directory(kernels_source)
+    for name in (*OVERLAY_KERNEL_LINK_DIRS, *OVERLAY_DB_OBJECTS):
+        _require_trusted_directory(kernels_source / name)
+    for name in OVERLAY_ROOT_DIRS:
+        if name == "lro":
+            continue
+        entry = source / name
+        (dest / name).symlink_to(entry, target_is_directory=True)
     lro_dest = dest / "lro"
     lro_dest.mkdir()
-    for entry in lro_source.iterdir():
-        if entry.name == "kernels":
+    for name in OVERLAY_LRO_DIRS:
+        if name == "kernels":
             continue
-        (lro_dest / entry.name).symlink_to(entry, target_is_directory=entry.is_dir() and not entry.is_symlink())
+        entry = lro_source / name
+        (lro_dest / name).symlink_to(entry, target_is_directory=True)
     kernels_dest = lro_dest / "kernels"
     kernels_dest.mkdir()
-    kernels_source = lro_source / "kernels"
-    if not kernels_source.is_dir():
-        raise IntegrityError(f"ISIS data root has no lro/kernels directory: {kernels_source}")
-    for entry in kernels_source.iterdir():
-        if entry.name in OVERLAY_DB_OBJECTS:
-            continue
-        (kernels_dest / entry.name).symlink_to(entry, target_is_directory=entry.is_dir() and not entry.is_symlink())
+    for name in OVERLAY_KERNEL_LINK_DIRS:
+        entry = kernels_source / name
+        (kernels_dest / name).symlink_to(entry, target_is_directory=True)
     for kind, object_name in OVERLAY_DB_OBJECTS.items():
         files = by_kind[kind]
         if not files:
@@ -586,7 +653,12 @@ def preserved_spice(
     existing: Mapping[str, object],
     digests: Mapping[str, tuple[str, int]],
 ) -> dict[str, object]:
-    """Copy the pinned SPICE section. Replace sha256 and bytes only where a new digest was accepted."""
+    """Copy the pinned SPICE section exactly.
+
+    Recorded hashes, sizes, and every other field stay as they are.
+    --accept-new-data does not rewrite them. A different hash or size raises
+    before the caller writes.
+    """
     spice = existing.get("spice")
     if not isinstance(spice, dict):
         raise IntegrityError("spice entry is missing")
@@ -603,9 +675,11 @@ def preserved_spice(
             raise IntegrityError(f"spice kernel {name} was not hashed")
         seen.add(name)
         digest, size = digests[name]
-        item["sha256"] = digest
-        item["bytes"] = size
-        item["sha256_class"] = "calculated"
+        if item.get("sha256") != digest or item.get("bytes") != size:
+            raise IntegrityError(
+                f"spice kernel {name} SHA-256 or size does not match the manifest. "
+                "--accept-new-data does not replace a SPICE kernel"
+            )
     if seen != set(digests):
         raise IntegrityError("spice digest set does not match local_kernels")
     return copied
@@ -628,7 +702,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--accept-new-data",
         action="store_true",
-        help="With --verify, accept a hash that differs from the manifest. A missing file or entry still fails.",
+        help=(
+            "With --verify, accept a different SHA-256 for a raw NAC image only. "
+            "SPICE kernels, including the shape model, the LOLA CSV, and the coarse DEM stay pinned. "
+            "A missing file or manifest entry still fails."
+        ),
     )
     parser.add_argument(
         "--write-isisdata-overlay",

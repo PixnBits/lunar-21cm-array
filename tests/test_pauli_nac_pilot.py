@@ -172,6 +172,10 @@ def test_offline_regeneration_is_byte_identical(monkeypatch: pytest.MonkeyPatch,
         "not hashes of the bytes the web service returned",
         "kernels.????.db",
         "no network namespace",
+        "does not independently confirm",
+        "22,940 bytes",
+        "kernels-untrusted",
+        "--accept-new-data records a new SHA-256 only for a raw NAC image",
         "ffec9246b3c84a62b707483c33e7480de9c1d884a84a3943ab0b9b44e9cb61d6",
     ):
         assert phrase in doc

@@ -4,8 +4,10 @@
 # The 2027-01-01 products already exist under WORK. Pass --run to execute the
 # seven stages again. Pass --verify to hash the pinned inputs and SPICE kernels
 # and exit. That check is read-only. Without --run or --verify this script only
-# checks the pinned tools. --accept-new-data does not start the pipeline and
-# does not verify on its own.
+# checks the pinned tools. --accept-new-data waives a raw NAC image hash
+# mismatch on --verify or --run. It does not waive a SPICE kernel, including
+# the shape model, the LOLA CSV, or the coarse DEM. --accept-new-data does not
+# start the pipeline and does not verify on its own.
 #
 # Rasters stay in WORK. This script does not copy them into the git repository.
 #
@@ -14,9 +16,11 @@
 # pinned in data/pauli_nac_manifest_v1.json with web=no and a local shape model.
 # ISIS scans every existing kernel directory for kernels.????.db before it
 # applies those arguments. The installed lro ck, pck, spk, and tspk directories
-# have no such file. --run builds a temporary data root outside WORK that
-# supplies databases naming only the pinned files. The installed tree is not
-# modified.
+# have no such file. --run builds a temporary data root outside WORK. That
+# root links only an allowlist of installed entries and replaces lro ck, pck,
+# spk, and tspk with databases that name only the pinned files. Other names,
+# including kernels-untrusted directories, are not linked. The installed tree
+# is not modified.
 # Stages 6-7 are the corrected alignment: the stereo point cloud is the
 # reference, the LOLA CSV is the source, and max-displacement is 100 m.
 # The driver's stages 6-7 used the opposite order, with LOLA as the reference,

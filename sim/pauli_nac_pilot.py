@@ -419,6 +419,15 @@ def _check_spice(manifest: Mapping[str, object]) -> None:
     for name in MULTIPART_ETAG:
         if by_name[name].get("etag_note") != "multipart_etag_is_not_md5":
             raise PauliNacError(f"{name} ETag note does not say the multipart ETag is not an MD5")
+    note = spice.get("naif_pds_note")
+    if not isinstance(note, str) or "does not independently confirm" not in note:
+        raise PauliNacError("NAIF PDS provenance note is missing")
+    if "checksum.tab" not in note:
+        raise PauliNacError("NAIF PDS provenance note is missing the checksum table")
+    for name, item in by_name.items():
+        provenance = item.get("provenance")
+        if not isinstance(provenance, str) or "does not independently confirm" not in provenance:
+            raise PauliNacError(f"{name} provenance does not record the NAIF PDS comparison")
 
 
 def _check_kaguya_citation(root: Path, manifest: Mapping[str, object]) -> None:
@@ -1226,7 +1235,14 @@ def render_doc(
             "data/site_access_v3.csv, and results/site_fom_v3.csv. It does not open the network or the external DEM. "
             "The command is `python3 -m sim.pauli_nac_pilot --write-doc`. "
             "A fresh measurement from the GeoTIFFs uses the ASP environment and "
-            "`python3 scripts/extract_pauli_nac_metrics.py`. That helper is not part of the offline regeneration."
+            "`python3 scripts/extract_pauli_nac_metrics.py`. That helper is not part of the offline regeneration. "
+            "--accept-new-data records a new SHA-256 only for a raw NAC image or for a derived stereo product "
+            "(the aligned DEM, the intersection-error image, the unaligned DEM, and the orthoimage). "
+            "Those derived hashes can change when the raw images are reprocessed, and only the flag records the new values. "
+            "Without the flag they stay strict. "
+            "The flag does not waive a SPICE kernel, including the coarse DEM used as the shape model, the LOLA CSV, "
+            "or the Kaguya comparison. The extractor copies the recorded SPICE kernel hashes and sizes unchanged, "
+            "and it writes nothing if one of those pins differs. The standalone verifier and the pipeline use the same rule."
         ),
         "",
     ]
@@ -1275,11 +1291,18 @@ def _spice_paragraphs(manifest: Mapping[str, object]) -> list[str]:
         "ISIS scans every existing kernel directory for a kernels.????.db file before it applies those arguments. "
         "The installed lro/kernels/ck, pck, spk, and tspk directories contain the pinned files and no such database (measured). "
         "A direct spiceinit against that data root stopped on lro/kernels/tspk (measured). "
-        "A future run therefore builds a temporary data root outside the work directory. "
-        "That root symlinks the installed tree and replaces those four directories with the pinned files and a database that names only those files. "
+        "A future run therefore builds a temporary data root outside the work directory (planning configuration). "
+        "That root links only an allowlist: base and lro; under lro, calibration, kernels, and translations; "
+        "under kernels, fk, iak, ik, and sclk. "
+        "It replaces ck, pck, spk, and tspk with the pinned files and a database that names only those files. "
+        "Any other name, including a kernels-untrusted directory, is left out. "
+        "An allowlisted entry that is a symlink, or that resolves into an untrusted or quarantine path, is rejected. "
+        "The ISIS 10.0.0 library in this environment does not reference about.xml (measured). "
+        "The overlay omits lro/about.xml, the lro/print.prt kerneldbgen log, and testData. "
         "The installed ISIS data is not modified. "
-        "An offline scratch check of that arrangement, lronac2isis then spiceinit on one EDR and with no network namespace, "
+        "An earlier offline scratch check, lronac2isis then spiceinit on one EDR and with no network namespace, "
         "completed without modifying the run 1 products. "
+        "That check used a temporary root that linked the installed tree and replaced the same four directories. "
         "The cube Kernels group records the pinned local paths and the coarse DEM as the shape model (measured). "
         "The DEM products already on disk were produced by the web=yes run. "
         "Every pinned SHA-256 is calculated. USGS/S3 publishes no SHA-256 checksum file for the seven kernels "
@@ -1292,7 +1315,10 @@ def _spice_paragraphs(manifest: Mapping[str, object]) -> list[str]:
     url_lines = ["Re-fetched kernel URLs. Each SHA-256 below is calculated."]
     for name, url in REFETCHED_KERNELS.items():
         url_lines.append(f"{url} {by_name[name]['sha256']} (calculated)")
-    return [original, "", future, "", "\n".join(url_lines)]
+    pds_note = spice.get("naif_pds_note")
+    if not isinstance(pds_note, str) or "does not independently confirm" not in pds_note:
+        raise PauliNacError("NAIF PDS provenance note is missing")
+    return [original, "", future, "", pds_note, "", "\n".join(url_lines)]
 
 
 def write_pilot(root: Path) -> None:
