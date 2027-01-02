@@ -54,6 +54,7 @@ from sim.kaguya_tc_fetch import (
     ensure_cache_dir,
     extract_window_bytes,
     parse_tc_label,
+    require_private_cache,
     pixel_latlon,
     sha256_bytes,
     write_bytes_atomic,
@@ -66,6 +67,7 @@ from sim.site_fom_v3 import (
     MIN_DISK_PIXELS,
     ROUGHNESS_LIMIT_M,
     SLOPE_LIMIT_DEG,
+    SLOPE_LIMITS_DEG,
     SiteFomV3Error,
     TileGeometry,
     bearing_deg,
@@ -932,6 +934,7 @@ def fetch_study(root: Path, cache: Path, stderr: TextIO, *, accept_new_data: boo
         )
         if label_path.is_symlink():
             raise KaguyaTcError(f"refusing symlinked cache file: {label_path}")
+        require_private_cache(cache)
         label = parse_tc_label(label_path.read_text(encoding="utf-8"), product.product_id)
         image_sha = cache_image(
             product.image_url,
@@ -1008,6 +1011,34 @@ def _require(row: Mapping[str, str], key: str, name: str) -> str:
     return row[key]
 
 
+def _micro_units(text: str) -> int:
+    """Integer number of 1e-6 units in a fixed 6-decimal string."""
+    negative = text.startswith("-")
+    body = text[1:] if negative else text
+    whole, sep, frac = body.partition(".")
+    if sep != "." or not whole.isdigit() or len(frac) != 6 or not frac.isdigit():
+        raise KaguyaTcError(f"value is not a 6-decimal string: {text}")
+    value = int(whole) * 1_000_000 + int(frac)
+    return -value if negative else value
+
+
+def _expect_score_within_one_ulp(stored: str, recomputed: float, what: str) -> None:
+    """Accept the stored score or the neighbour one published decimal unit away.
+
+    The mean slope and the RMS in the table are already rounded to 6 decimals.
+    The published score was rounded from the full-precision inputs. A half-unit
+    input error is 5e-7. Divided by the 5 deg limit that moves a slope score by
+    at most 1e-7, and a roughness score by at most 2.5e-8. Either shift can
+    cross one 6-decimal rounding boundary and cannot cross two.
+    """
+    expected = _fmt(recomputed, 6)
+    delta = abs(_micro_units(stored) - _micro_units(expected))
+    if delta > 1:
+        raise KaguyaTcError(
+            f"{what} is {stored}; the score from the stored mean and roughness is {expected}"
+        )
+
+
 def _check_disk_strings(row: Mapping[str, str], prefix: str, site_id: str) -> None:
     pixel_count = int(_require(row, f"{prefix}_pixel_count", site_id))
     valid = int(row[f"{prefix}_valid_elev_count"])
@@ -1023,6 +1054,35 @@ def _check_disk_strings(row: Mapping[str, str], prefix: str, site_id: str) -> No
     fraction = float(row[f"{prefix}_gap_fraction"])
     if abs(fraction - gap / pixel_count) > 5e-7:
         raise KaguyaTcError(f"{site_id} {prefix} gap fraction does not match the counts")
+    try:
+        mean_slope = float(row[f"{prefix}_mean_slope_deg"])
+        roughness = float(row[f"{prefix}_roughness_m"])
+    except ValueError as exc:
+        raise KaguyaTcError(f"{site_id} {prefix} mean slope or roughness is not a number") from exc
+    rough_score: float | None = None
+    for limit in SLOPE_LIMITS_DEG:
+        try:
+            # The fraction is not an input to the slope or roughness score.
+            slope_r, _frac_r, rough_r, _access_r = rounded_access(mean_slope, 0.0, roughness, limit)
+        except SiteFomV3Error as exc:
+            raise KaguyaTcError(f"{site_id} {prefix} {exc}") from exc
+        suffix = str(int(limit))
+        _expect_score_within_one_ulp(
+            row[f"{prefix}_slope_score_{suffix}"],
+            slope_r,
+            f"{site_id} {prefix} slope score at {suffix} deg",
+        )
+        if rough_score is None:
+            rough_score = rough_r
+        elif _fmt(rough_score, 6) != _fmt(rough_r, 6):
+            raise KaguyaTcError(f"{site_id} {prefix} roughness score depends on the slope limit")
+    if rough_score is None:
+        raise KaguyaTcError(f"{site_id} {prefix} roughness score was not recomputed")
+    _expect_score_within_one_ulp(
+        row[f"{prefix}_rough_score"],
+        rough_score,
+        f"{site_id} {prefix} roughness score",
+    )
     access = rounded_pair_mean(row[f"{prefix}_slope_score_5"], row[f"{prefix}_rough_score"])
     if access != row[f"{prefix}_access_5"]:
         raise KaguyaTcError(f"{site_id} {prefix} access is not the mean of the rounded scores")
@@ -1290,16 +1350,17 @@ def _distribution_table(rows: Sequence[Mapping[str, str]]) -> str:
 
 
 def _five_deg_sentence(rows: Sequence[Mapping[str, str]]) -> str:
-    scores = [
-        row[f"{prefix}_slope_score_5"]
+    means = [
+        float(row[f"{prefix}_mean_slope_deg"])
         for row in rows
         for prefix in ("centred", "best", "at_sldem")
     ]
-    if scores and all(score == "0.000000" for score in scores):
+    if means and all(value >= SLOPE_LIMIT_DEG for value in means):
         return (
             "Every 5 deg slope score in this comparison is 0.000000 (calculated). "
             "Every reported mean slope is at least the 5 deg assumption, so the slope term is clamped to 0 "
-            "and the 5 deg terrain access equals half of the roughness score (calculated)."
+            "and the 5 deg terrain access equals half of the roughness score (calculated). "
+            "The zero 5 deg slope score, and so the lower Kaguya access, is largely an effect of the finer baseline (calculated)."
         )
     return (
         "A 5 deg slope score of 0 means the mean slope is at least 5 deg (calculated from the clamp)."
@@ -1510,7 +1571,7 @@ def _render_doc_clean(
         "## Ground scale and the slope baseline",
         "",
         (
-            f"One pixel is {equator} m at the equator (calculated from a radius of {BODY_RADIUS_KM} km and 4096 px/deg). "
+            f"One pixel is {equator} m at the equator: published (MAP_SCALE; equals the value calculated from {BODY_RADIUS_KM} km and 4096 px/deg). "
             f"The north-south central-difference baseline is {ns} m (calculated, two native pixels). "
             f"The SLDEM2015 v3 north-south baseline at 512 px/deg is {sldem_ns} m (calculated, data/site_access_v3.csv). "
             "The resolution ratio 4096/512 is 8 (calculated). "

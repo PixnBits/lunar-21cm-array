@@ -8,7 +8,13 @@ with os.replace. A SHA-256 that is missing or different from
 data/kaguya_tc_manifest_v1.json is an error unless --accept-new-data is set.
 
 Raw tiles stay in the cache directory. This module does not write them
-into the repository.
+into the repository. A new cache directory is mode 0700, independent of
+umask. An existing cache owned by another user, or writable by group or
+others, is refused. This module does not chmod an existing cache. The
+owner must restrict that directory to mode 0700, for example
+``chmod 0700 <cache>``, without changing the files inside it. Downloaded
+cache files are mode 0600. Replacing a repository output keeps that
+file's permission bits.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ import hashlib
 import http.client
 import math
 import os
+import stat
 import sys
 import tempfile
 import urllib.error
@@ -49,6 +56,8 @@ CORNER_TOLERANCE_DEG = 5e-7
 DOWNLOAD_ATTEMPTS = 3
 READ_CHUNK = 1 << 20
 DEFAULT_CACHE = Path("/mnt/common/projects/lunar-21cm-array-data/kaguya-tc")
+CACHE_DIR_MODE = 0o700
+CACHE_FILE_MODE = 0o600
 # Study record, not the clock. Offline regeneration must stay byte-identical.
 RETRIEVAL_DATE = "2027-01-01"
 
@@ -223,6 +232,7 @@ def sha256_file(path: Path) -> str:
     """Hash a regular file. A symlink is refused before it is opened."""
     if path.is_symlink():
         raise KaguyaTcError(f"refusing symlinked cache file: {path}")
+    require_private_cache(path.parent)
     hasher = hashlib.sha256()
     flags = os.O_RDONLY
     if hasattr(os, "O_NOFOLLOW"):
@@ -261,15 +271,129 @@ def require_pin(kind: str, got: str, recorded: str | None, *, accept_new_data: b
     )
 
 
+def _absolute_cache(path: Path) -> Path:
+    """Absolute path without resolving symlinks."""
+    if path.is_absolute():
+        return path
+    return Path.cwd() / path
+
+
+def _reject_cache_symlinks(cache: Path) -> None:
+    """Reject a symlink in ``cache`` or any existing ancestor, including a dangling one.
+
+    Walks from the root with lstat. An intermediate symlink is not followed,
+    so a link two or more levels above the cache cannot redirect storage.
+    """
+    absolute = _absolute_cache(cache)
+    anchor = absolute.anchor or "/"
+    current = Path(anchor)
+    for part in absolute.parts:
+        if part == anchor or part in ("", "."):
+            continue
+        if part == "..":
+            if current != Path(anchor):
+                current = current.parent
+            continue
+        nxt = current / part
+        try:
+            info = os.lstat(nxt)
+        except FileNotFoundError:
+            return
+        if stat.S_ISLNK(info.st_mode):
+            dangling = False
+            try:
+                os.stat(nxt)
+            except FileNotFoundError:
+                dangling = True
+            note = " It is a dangling symlink." if dangling else ""
+            if nxt == absolute:
+                kind = "symlinked cache directory"
+            elif nxt == absolute.parent:
+                kind = "symlinked cache parent"
+            else:
+                kind = "symlinked cache ancestor"
+            raise KaguyaTcError(f"refusing {kind}: {nxt}.{note}")
+        if not stat.S_ISDIR(info.st_mode) and nxt != absolute:
+            raise KaguyaTcError(f"cache ancestor is not a directory: {nxt}")
+        current = nxt
+
+
+def _open_dir_nofollow(path: Path) -> int:
+    """Open a directory. The last component is not followed if it is a symlink."""
+    flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        flags |= os.O_DIRECTORY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        return os.open(path, flags)
+    except OSError as exc:
+        raise KaguyaTcError(f"refusing cache directory {path}: {exc}") from exc
+
+
+def require_private_cache(cache: Path) -> None:
+    """Reject a cache this user does not own, or one group or others can write.
+
+    Called on every read or write of the cache, not only when the directory
+    is created. An existing directory is not chmod'd. The owner must restrict
+    it to mode 0700, for example ``chmod 0700 <cache>``, without changing the
+    files inside it.
+    """
+    _reject_cache_symlinks(cache)
+    fd = _open_dir_nofollow(cache)
+    try:
+        info = os.fstat(fd)
+    finally:
+        os.close(fd)
+    if not stat.S_ISDIR(info.st_mode):
+        raise KaguyaTcError(f"cache path is not a directory: {cache}")
+    uid = os.geteuid()
+    if info.st_uid != uid:
+        raise KaguyaTcError(
+            f"refusing cache directory {cache}: owner uid {info.st_uid} is not "
+            f"the current user {uid}. Use a directory you own and restrict it to "
+            f"mode 0700 (chmod 0700 {cache}). This program will not change "
+            "ownership or permissions on an existing cache."
+        )
+    mode = stat.S_IMODE(info.st_mode)
+    if mode & 0o022:
+        raise KaguyaTcError(
+            f"refusing cache directory {cache}: mode {mode:04o} is writable by "
+            "group or others. The owner must restrict an existing cache to mode "
+            f"0700 without changing the files inside it: chmod 0700 {cache}. "
+            "This program will not change permissions on an existing cache."
+        )
+
+
+def _mkdir_private(path: Path) -> None:
+    """Create ``path`` as mode 0700. mkdir is masked by umask; chmod is not.
+
+    Only a directory this function just created is chmod'd.
+    """
+    path.mkdir(mode=CACHE_DIR_MODE)
+    info = os.lstat(path)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise KaguyaTcError(f"refusing symlinked cache directory: {path}")
+    os.chmod(path, CACHE_DIR_MODE)
+    info = os.lstat(path)
+    mode = stat.S_IMODE(info.st_mode)
+    if mode != CACHE_DIR_MODE or stat.S_ISLNK(info.st_mode):
+        raise KaguyaTcError(
+            f"could not create cache directory {path} with mode 0700 (got {mode:04o})"
+        )
+
+
 def assert_external_cache(cache: Path, root: Path) -> None:
     """The tile cache must be a real directory outside the repository."""
-    if cache.is_symlink():
-        raise KaguyaTcError(f"refusing symlinked cache directory: {cache}")
+    _reject_cache_symlinks(cache)
     parent = cache.parent
-    if parent.is_symlink():
-        raise KaguyaTcError(f"refusing symlinked cache parent: {parent}")
-    if not parent.exists() or not parent.is_dir():
+    try:
+        parent_info = os.lstat(parent)
+    except FileNotFoundError as exc:
+        raise KaguyaTcError(f"cache parent is not a directory: {parent}") from exc
+    if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
         raise KaguyaTcError(f"cache parent is not a directory: {parent}")
+    # Symlink components were already rejected, so resolve only normalizes.
     resolved_cache = cache.resolve()
     resolved_root = root.resolve()
     if resolved_cache == resolved_root or resolved_root in resolved_cache.parents:
@@ -277,15 +401,21 @@ def assert_external_cache(cache: Path, root: Path) -> None:
 
 
 def ensure_cache_dir(cache: Path, root: Path) -> None:
+    """Create the cache as mode 0700, or reject an existing unsafe directory."""
     assert_external_cache(cache, root)
-    if not cache.exists():
-        cache.mkdir()
-    if cache.is_symlink() or not cache.is_dir():
-        raise KaguyaTcError(f"refusing symlinked cache directory: {cache}")
+    try:
+        os.lstat(cache)
+    except FileNotFoundError:
+        _mkdir_private(cache)
+    require_private_cache(cache)
 
 
 def write_bytes_atomic(path: Path, blob: bytes) -> None:
-    """Write an exclusive temp file in the destination directory and rename it."""
+    """Write an exclusive temp file in the destination directory and rename it.
+
+    Replacing an existing regular file keeps that file's permission bits.
+    A new file is mode 0600. Cache downloads do not use this function.
+    """
     if path.is_symlink():
         raise KaguyaTcError(f"refusing symlinked path: {path}")
     directory = path.parent
@@ -295,6 +425,16 @@ def write_bytes_atomic(path: Path, blob: bytes) -> None:
         directory.mkdir(parents=True)
     if directory.is_symlink() or not directory.is_dir():
         raise KaguyaTcError(f"refusing write outside a real directory: {directory}")
+    prior_mode: int | None = None
+    try:
+        existing = os.lstat(path)
+    except FileNotFoundError:
+        existing = None
+    if existing is not None:
+        if stat.S_ISLNK(existing.st_mode):
+            raise KaguyaTcError(f"refusing symlinked path: {path}")
+        if stat.S_ISREG(existing.st_mode):
+            prior_mode = stat.S_IMODE(existing.st_mode)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=directory)
     tmp_path = Path(tmp_name)
     try:
@@ -305,6 +445,7 @@ def write_bytes_atomic(path: Path, blob: bytes) -> None:
             os.fsync(handle.fileno())
         if path.is_symlink():
             raise KaguyaTcError(f"refusing symlinked path: {path}")
+        os.chmod(tmp_path, CACHE_FILE_MODE if prior_mode is None else prior_mode)
         os.replace(tmp_path, path)
     except Exception:
         if fd >= 0:
@@ -380,8 +521,7 @@ def stream_response_to_temp(
         raise KaguyaTcError("negative response limit")
     if exact is not None and exact > maximum:
         raise KaguyaTcError("exact size exceeds the byte cap")
-    if directory.is_symlink() or not directory.is_dir():
-        raise KaguyaTcError(f"refusing download outside a real directory: {directory}")
+    require_private_cache(directory)
     status = _status(response)
     if status in (500, 502, 503, 504):
         raise DownloadInterrupted(f"HTTP {status}")
@@ -442,6 +582,8 @@ def _publish_temp(tmp_path: Path, dest: Path) -> None:
         raise KaguyaTcError(f"refusing symlinked cache file: {dest}")
     if dest.exists() and not dest.is_file():
         raise KaguyaTcError(f"cache path is not a file: {dest}")
+    # A downloaded cache file stays mode 0600 even when umask is 0.
+    os.chmod(tmp_path, CACHE_FILE_MODE)
     os.replace(tmp_path, dest)
 
 
@@ -465,12 +607,11 @@ def cache_remote_file(
     """
     require_https(url)
     cache = dest.parent
-    if cache.is_symlink() or not cache.is_dir():
-        raise KaguyaTcError(f"refusing symlinked cache directory: {cache}")
-    if dest.parent != cache:
-        raise KaguyaTcError(f"refusing cache write outside the cache directory: {dest}")
     if dest.is_symlink():
         raise KaguyaTcError(f"refusing symlinked cache file: {dest}")
+    require_private_cache(cache)
+    if dest.parent != cache:
+        raise KaguyaTcError(f"refusing cache write outside the cache directory: {dest}")
     if dest.exists():
         if not dest.is_file():
             raise KaguyaTcError(f"cache path is not a file: {dest}")
@@ -828,6 +969,7 @@ def extract_window_bytes(
     """Copy a rectangular MSB int16 window. The file is not fully loaded."""
     if path.is_symlink():
         raise KaguyaTcError(f"refusing symlinked cache file: {path}")
+    require_private_cache(path.parent)
     if row0 < 0 or col0 < 0 or row1 < row0 or col1 < col0 or row1 >= LINES or col1 >= samples:
         raise KaguyaTcError(f"window rows {row0}-{row1} cols {col0}-{col1} leaves the tile")
     size = path.stat().st_size
