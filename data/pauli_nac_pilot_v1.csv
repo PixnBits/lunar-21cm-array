@@ -1,0 +1,235 @@
+section,disk_id,quantity,value,unit,value_class,note
+definition,,disk_radius_m,500,m,assumption,scored disk; not a published Starship ellipse
+definition,,search_radius_m,1000,m,calculated,DEC-005 maximum baseline
+definition,,lattice_spacing_m,250,m,assumption,square lattice
+definition,,lattice_count,49,1,calculated,centers inside 1 km
+definition,,slope_limit_deg_5,5,deg,assumption,limit inside terrain access
+definition,,slope_limit_deg_10,10,deg,assumption,reported only
+definition,,slope_limit_deg_15,15,deg,planning estimate,"Le Conte et al. 2023, arXiv:2307.11616, rover incline"
+definition,,roughness_limit_m,20,m,planning estimate,"same paper, 200 m scale, applied to the 1000 m disk diameter"
+definition,,posting_m,3.0,m,measured,aligned DEM geotransform
+definition,,slope_baseline_m,6.0,m,calculated,"two postings, equal east and north on the stereographic grid"
+definition,,highpass_window_px,3,pixel,calculated,3x3 neighborhood including the center
+definition,,highpass_window_m,9.0,m,calculated,3 postings of 3.0 m
+definition,,highpass_definition,center_minus_3x3_mean,1,calculated,residual is the center minus the mean of the 3x3 window
+raster,,width_px,1067,pixel,measured,
+raster,,height_px,1596,pixel,measured,
+raster,,origin_x_m,-1738.500000,m,measured,upper-left corner of the upper-left pixel
+raster,,origin_y_m,2365.500000,m,measured,upper-left corner of the upper-left pixel
+raster,,posting_x_m,3.000000,m,measured,
+raster,,posting_y_m,-3.000000,m,measured,negative because row increases south
+raster,,nodata,-1000000.000000,m,measured,
+raster,,proj_lat0_deg,-44.100000,deg,measured,latitude of origin
+raster,,proj_lon0_deg,137.200000,deg,measured,central meridian
+raster,,proj_radius_m,1737400.0,m,measured,MOON spheroid
+raster,,east_edge_center_m,1461.0,m,calculated,easting of the easternmost pixel centre
+raster,,ie_valid_equals_dem_valid,1,1,calculated,
+coverage,overall,posted_pixel_count,1702932,pixel,measured,DEM pixels whose centers lie in the region
+coverage,overall,valid_count,1684283,pixel,measured,
+coverage,overall,posted_fraction,0.98904889,1,calculated,valid_count / posted_pixel_count
+coverage,overall,off_raster_grid_count,0,pixel,calculated,"same 3 m phase, inside the radius, outside the raster"
+coverage,overall,full_area_count,1702932,pixel,calculated,posted_pixel_count + off_raster_grid_count; off-raster locations count as uncovered
+coverage,overall,full_area_fraction,0.98904889,1,calculated,valid_count / (posted_pixel_count + off_raster_grid_count)
+coverage,r500,posted_pixel_count,87253,pixel,measured,DEM pixels whose centers lie in the region
+coverage,r500,valid_count,87253,pixel,measured,
+coverage,r500,posted_fraction,1.00000000,1,calculated,valid_count / posted_pixel_count
+coverage,r500,off_raster_grid_count,0,pixel,calculated,"same 3 m phase, inside the radius, outside the raster"
+coverage,r500,full_area_count,87253,pixel,calculated,posted_pixel_count + off_raster_grid_count; off-raster locations count as uncovered
+coverage,r500,full_area_fraction,1.00000000,1,calculated,valid_count / (posted_pixel_count + off_raster_grid_count)
+coverage,r1000,posted_pixel_count,349113,pixel,measured,DEM pixels whose centers lie in the region
+coverage,r1000,valid_count,349109,pixel,measured,
+coverage,r1000,posted_fraction,0.99998854,1,calculated,valid_count / posted_pixel_count
+coverage,r1000,off_raster_grid_count,0,pixel,calculated,"same 3 m phase, inside the radius, outside the raster"
+coverage,r1000,full_area_count,349113,pixel,calculated,posted_pixel_count + off_raster_grid_count; off-raster locations count as uncovered
+coverage,r1000,full_area_fraction,0.99998854,1,calculated,valid_count / (posted_pixel_count + off_raster_grid_count)
+coverage,r1500,posted_pixel_count,783504,pixel,measured,DEM pixels whose centers lie in the region
+coverage,r1500,valid_count,782149,pixel,measured,
+coverage,r1500,posted_fraction,0.99827059,1,calculated,valid_count / posted_pixel_count
+coverage,r1500,off_raster_grid_count,1845,pixel,calculated,"same 3 m phase, inside the radius, outside the raster"
+coverage,r1500,full_area_count,785349,pixel,calculated,posted_pixel_count + off_raster_grid_count; off-raster locations count as uncovered
+coverage,r1500,full_area_fraction,0.99592538,1,calculated,valid_count / (posted_pixel_count + off_raster_grid_count)
+coverage,r2000,posted_pixel_count,1245491,pixel,measured,DEM pixels whose centers lie in the region
+coverage,r2000,valid_count,1238610,pixel,measured,
+coverage,r2000,posted_fraction,0.99447527,1,calculated,valid_count / posted_pixel_count
+coverage,r2000,off_raster_grid_count,150778,pixel,calculated,"same 3 m phase, inside the radius, outside the raster"
+coverage,r2000,full_area_count,1396269,pixel,calculated,posted_pixel_count + off_raster_grid_count; off-raster locations count as uncovered
+coverage,r2000,full_area_fraction,0.88708551,1,calculated,valid_count / (posted_pixel_count + off_raster_grid_count)
+intersection_error,all,count,1684283,1,calculated,ASP intersection error
+intersection_error,all,mean_m,1.208252,m,calculated,ASP intersection error
+intersection_error,all,p50_m,1.201172,m,calculated,ASP intersection error
+intersection_error,all,p90_m,1.977539,m,calculated,ASP intersection error
+intersection_error,all,p95_m,2.144531,m,calculated,ASP intersection error
+intersection_error,all,p99_m,2.277344,m,calculated,ASP intersection error
+intersection_error,all,max_m,3.448242,m,calculated,ASP intersection error
+intersection_error,r1500,count,782149,1,calculated,ASP intersection error
+intersection_error,r1500,mean_m,1.301538,m,calculated,ASP intersection error
+intersection_error,r1500,p50_m,1.314453,m,calculated,ASP intersection error
+intersection_error,r1500,p90_m,2.093750,m,calculated,ASP intersection error
+intersection_error,r1500,p95_m,2.198242,m,calculated,ASP intersection error
+intersection_error,r1500,p99_m,2.305664,m,calculated,ASP intersection error
+intersection_error,r1500,max_m,3.448242,m,calculated,ASP intersection error
+intersection_error,r500,count,87253,1,calculated,ASP intersection error
+intersection_error,r500,mean_m,1.262710,m,calculated,ASP intersection error
+intersection_error,r500,p50_m,1.382812,m,calculated,ASP intersection error
+intersection_error,r500,p90_m,1.541992,m,calculated,ASP intersection error
+intersection_error,r500,p95_m,1.599609,m,calculated,ASP intersection error
+intersection_error,r500,p99_m,1.720703,m,calculated,ASP intersection error
+intersection_error,r500,max_m,1.959961,m,calculated,ASP intersection error
+disk,centred,east_m,0.00,m,calculated,
+disk,centred,north_m,0.00,m,calculated,
+disk,centred,offset_m,0.00,m,calculated,
+disk,centred,bearing_deg,0.00,deg,calculated,
+disk,centred,pixel_count,87253,pixel,calculated,
+disk,centred,valid_elev_count,87253,pixel,calculated,
+disk,centred,valid_slope_count,87253,pixel,calculated,
+disk,centred,mean_slope_deg,3.903776,deg,calculated,
+disk,centred,slope_p50_deg,1.744224,deg,calculated,
+disk,centred,slope_p90_deg,10.156999,deg,calculated,
+disk,centred,slope_p95_deg,17.171619,deg,calculated,
+disk,centred,slope_p99_deg,29.395128,deg,calculated,
+disk,centred,slope_max_deg,52.154283,deg,calculated,
+disk,centred,frac_le_5,0.806333,1,calculated,
+disk,centred,frac_le_10,0.898571,1,calculated,
+disk,centred,frac_le_15,0.937034,1,calculated,
+disk,centred,roughness_m,4.722552,m,calculated,
+disk,centred,slope_score_5,0.219245,1,calculated,
+disk,centred,slope_score_10,0.609622,1,calculated,
+disk,centred,slope_score_15,0.739748,1,calculated,
+disk,centred,rough_score,0.763872,1,calculated,
+disk,centred,access_5,0.491559,1,calculated,
+disk,centred,access_10,0.686747,1,calculated,
+disk,centred,access_15,0.751810,1,calculated,
+disk,centred,hp_count,87253,pixel,calculated,
+disk,centred,hp_rms_m,0.070279,m,calculated,
+disk,centred,hp_p99_abs_m,0.289388,m,calculated,
+disk,centred,hp_max_abs_m,1.431424,m,calculated,
+disk,centred,hp_frac_gt_0_5,0.001685,1,calculated,
+disk,centred,hp_frac_gt_1_0,0.000069,1,calculated,
+disk,nac_best,east_m,-500.00,m,calculated,
+disk,nac_best,north_m,250.00,m,calculated,
+disk,nac_best,offset_m,559.02,m,calculated,
+disk,nac_best,bearing_deg,296.57,deg,calculated,
+disk,nac_best,pixel_count,87258,pixel,calculated,
+disk,nac_best,valid_elev_count,87258,pixel,calculated,
+disk,nac_best,valid_slope_count,87258,pixel,calculated,
+disk,nac_best,mean_slope_deg,1.510211,deg,calculated,
+disk,nac_best,slope_p50_deg,1.102541,deg,calculated,
+disk,nac_best,slope_p90_deg,3.146380,deg,calculated,
+disk,nac_best,slope_p95_deg,4.120476,deg,calculated,
+disk,nac_best,slope_p99_deg,6.622311,deg,calculated,
+disk,nac_best,slope_max_deg,21.148649,deg,calculated,
+disk,nac_best,frac_le_5,0.973149,1,calculated,
+disk,nac_best,frac_le_10,0.997628,1,calculated,
+disk,nac_best,frac_le_15,0.999507,1,calculated,
+disk,nac_best,roughness_m,0.996167,m,calculated,
+disk,nac_best,slope_score_5,0.697958,1,calculated,
+disk,nac_best,slope_score_10,0.848979,1,calculated,
+disk,nac_best,slope_score_15,0.899319,1,calculated,
+disk,nac_best,rough_score,0.950192,1,calculated,
+disk,nac_best,access_5,0.824075,1,calculated,
+disk,nac_best,access_10,0.899586,1,calculated,
+disk,nac_best,access_15,0.924756,1,calculated,
+disk,nac_best,hp_count,87258,pixel,calculated,
+disk,nac_best,hp_rms_m,0.030981,m,calculated,
+disk,nac_best,hp_p99_abs_m,0.121202,m,calculated,
+disk,nac_best,hp_max_abs_m,0.675347,m,calculated,
+disk,nac_best,hp_frac_gt_0_5,0.000034,1,calculated,
+disk,nac_best,hp_frac_gt_1_0,0.000000,1,calculated,
+disk,sldem_best,east_m,-250.00,m,calculated,
+disk,sldem_best,north_m,750.00,m,calculated,
+disk,sldem_best,offset_m,790.57,m,calculated,
+disk,sldem_best,bearing_deg,341.57,deg,calculated,
+disk,sldem_best,pixel_count,87266,pixel,calculated,
+disk,sldem_best,valid_elev_count,87216,pixel,calculated,
+disk,sldem_best,valid_slope_count,87169,pixel,calculated,
+disk,sldem_best,mean_slope_deg,2.815488,deg,calculated,
+disk,sldem_best,slope_p50_deg,1.557670,deg,calculated,
+disk,sldem_best,slope_p90_deg,7.130104,deg,calculated,
+disk,sldem_best,slope_p95_deg,10.156882,deg,calculated,
+disk,sldem_best,slope_p99_deg,15.470781,deg,calculated,
+disk,sldem_best,slope_max_deg,48.875362,deg,calculated,
+disk,sldem_best,frac_le_5,0.839450,1,calculated,
+disk,sldem_best,frac_le_10,0.948124,1,calculated,
+disk,sldem_best,frac_le_15,0.988241,1,calculated,
+disk,sldem_best,roughness_m,3.810187,m,calculated,
+disk,sldem_best,slope_score_5,0.436902,1,calculated,
+disk,sldem_best,slope_score_10,0.718451,1,calculated,
+disk,sldem_best,slope_score_15,0.812301,1,calculated,
+disk,sldem_best,rough_score,0.809491,1,calculated,
+disk,sldem_best,access_5,0.623196,1,calculated,
+disk,sldem_best,access_10,0.763971,1,calculated,
+disk,sldem_best,access_15,0.810896,1,calculated,
+disk,sldem_best,hp_count,87144,pixel,calculated,
+disk,sldem_best,hp_rms_m,0.055696,m,calculated,
+disk,sldem_best,hp_p99_abs_m,0.202210,m,calculated,
+disk,sldem_best,hp_max_abs_m,1.643121,m,calculated,
+disk,sldem_best,hp_frac_gt_0_5,0.000975,1,calculated,
+disk,sldem_best,hp_frac_gt_1_0,0.000138,1,calculated,
+disk,kaguya_best,east_m,750.00,m,calculated,
+disk,kaguya_best,north_m,250.00,m,calculated,
+disk,kaguya_best,offset_m,790.57,m,calculated,
+disk,kaguya_best,bearing_deg,71.57,deg,calculated,
+disk,kaguya_best,pixel_count,87266,pixel,calculated,
+disk,kaguya_best,valid_elev_count,87266,pixel,calculated,
+disk,kaguya_best,valid_slope_count,87266,pixel,calculated,
+disk,kaguya_best,mean_slope_deg,1.990372,deg,calculated,
+disk,kaguya_best,slope_p50_deg,1.275712,deg,calculated,
+disk,kaguya_best,slope_p90_deg,4.101788,deg,calculated,
+disk,kaguya_best,slope_p95_deg,5.764639,deg,calculated,
+disk,kaguya_best,slope_p99_deg,11.623334,deg,calculated,
+disk,kaguya_best,slope_max_deg,46.274584,deg,calculated,
+disk,kaguya_best,frac_le_5,0.932104,1,calculated,
+disk,kaguya_best,frac_le_10,0.986077,1,calculated,
+disk,kaguya_best,frac_le_15,0.993927,1,calculated,
+disk,kaguya_best,roughness_m,1.241438,m,calculated,
+disk,kaguya_best,slope_score_5,0.601926,1,calculated,
+disk,kaguya_best,slope_score_10,0.800963,1,calculated,
+disk,kaguya_best,slope_score_15,0.867309,1,calculated,
+disk,kaguya_best,rough_score,0.937928,1,calculated,
+disk,kaguya_best,access_5,0.769927,1,calculated,
+disk,kaguya_best,access_10,0.869445,1,calculated,
+disk,kaguya_best,access_15,0.902618,1,calculated,
+disk,kaguya_best,hp_count,87266,pixel,calculated,
+disk,kaguya_best,hp_rms_m,0.041201,m,calculated,
+disk,kaguya_best,hp_p99_abs_m,0.158854,m,calculated,
+disk,kaguya_best,hp_max_abs_m,1.431424,m,calculated,
+disk,kaguya_best,hp_frac_gt_0_5,0.000241,1,calculated,
+disk,kaguya_best,hp_frac_gt_1_0,0.000023,1,calculated,
+pc_align,,n_overlap,2633,1,measured,pc_align log
+pc_align,,pre_p16_m,0.760855,m,measured,pc_align log
+pc_align,,pre_p50_m,2.08519,m,measured,pc_align log
+pc_align,,pre_p84_m,5.03889,m,measured,pc_align log
+pc_align,,pre_mean_smallest_25_m,0.670337,m,measured,pc_align log
+pc_align,,pre_mean_smallest_50_m,1.13021,m,measured,pc_align log
+pc_align,,pre_mean_smallest_75_m,1.64498,m,measured,pc_align log
+pc_align,,pre_mean_smallest_100_m,6.85854,m,measured,pc_align log
+pc_align,,post_p16_m,0.640397,m,measured,pc_align log
+pc_align,,post_p50_m,1.57916,m,measured,pc_align log
+pc_align,,post_p84_m,4.51394,m,measured,pc_align log
+pc_align,,post_mean_smallest_25_m,0.560883,m,measured,pc_align log
+pc_align,,post_mean_smallest_50_m,0.872398,m,measured,pc_align log
+pc_align,,post_mean_smallest_75_m,1.29563,m,measured,pc_align log
+pc_align,,post_mean_smallest_100_m,7.52902,m,measured,pc_align log
+pc_align,,ned_north_m,-6.6300139,m,measured,pc_align log
+pc_align,,ned_east_m,-19.067449,m,measured,pc_align log
+pc_align,,ned_down_m,0.42317924,m,measured,pc_align log
+pc_align,,ned_magnitude_m,20.191676,m,measured,pc_align log
+bundle_adjust,,triangulated_control_points,3144,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,final_outlier_observations_removed,0,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,final_points_demoted,0,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,first_pass_observations_removed,30,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,first_pass_points_demoted,15,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,final_observation_count_left,3129,1,measured,bundle_adjust log or final residual stats
+bundle_adjust,,final_observation_count_right,3129,1,measured,bundle_adjust log or final residual stats
+kaguya,kaguya_best,east_m,750.00,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,north_m,250.00,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,mean_slope_deg,6.958905,deg,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,roughness_m,3.393049,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,access_5,0.415174,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_score_5,0.000000,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,rough_score,0.830348,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,pixel_count,19962,pixel,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_baseline_ns_m,14.806323,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_baseline_ew_m,10.632810,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,equator_m_per_px,7.403162,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,product_id,DTM_MAP_02_S42E135S45E138SC,1,published,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv

@@ -1,0 +1,469 @@
+{
+  "corrected_alignment": {
+    "note": "Stages 1-5 of the corrected DEM are the original driver run. Stages 6 and 7 were rerun. Durations below are calculated from measured file timestamps. The original 1008 s total is not the runtime of this product.",
+    "stages": [
+      {
+        "birth": "2027-01-01 17:16:43.544247445 -0700",
+        "birth_role": "pc_align log birth",
+        "end": "2027-01-01 17:17:07.700458524 -0700",
+        "end_role": "pc_align log last modification",
+        "name": "pc_align",
+        "seconds": "24.156211079",
+        "seconds_1dp": "24.2",
+        "stage": 6,
+        "timestamp_class": "measured",
+        "value_class": "calculated"
+      },
+      {
+        "birth": "2027-01-01 17:17:08.046461548 -0700",
+        "birth_role": "point2dem log birth",
+        "end": "2027-01-01 17:17:25.722616004 -0700",
+        "end_role": "intersection-error file last modification",
+        "name": "point2dem_aligned",
+        "seconds": "17.676154456",
+        "seconds_1dp": "17.7",
+        "stage": 7,
+        "timestamp_class": "measured",
+        "value_class": "calculated"
+      }
+    ]
+  },
+  "dec012_ranking_modified": false,
+  "external_run_dir": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1",
+  "inputs": {
+    "coarse_dem": {
+      "bytes": 2141164162,
+      "name": "ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+      "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/base/dems/ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+      "role": "mapproject prior",
+      "sha256": "8cec6c47db55adcf12841848862863e0420c3d85697cb8d0311c3a8b32ee6058"
+    },
+    "lola_rdr_csv": {
+      "bytes": 449820,
+      "label_path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/lola/pauli_lola_rdr.lbl",
+      "label_table_rows": 6425,
+      "latitude_max_deg": "-44.0000041",
+      "latitude_min_deg": "-44.1999324",
+      "longitude_max_deg": "137.3334519",
+      "longitude_min_deg": "137.0500360",
+      "ode_query_note": "PDS Geosciences Node Orbital Data Explorer LOLA RDR topography CSV (ORBITAL DATA EXPLORER). The label names the source table LolaRDR_-44N-44N_137E137E_20270101T171518065_topo_csv.csv and records PRODUCT_CREATION_TIME 2027-01-01T17:15:44.504. The label limits the points to shot quality flag 0. The source-table filename contains the token -44N-44N_137E137E, the ODE query box as the tool recorded it.",
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/lola/pauli_lola_rdr.csv",
+      "product_creation_time": "2027-01-01T17:15:44.504",
+      "row_count": 6425,
+      "sha256": "c180ea3b1b89d786ef998201cf868084f346466dc983638e8467de995fc2a35f",
+      "shot_quality_flag": "0",
+      "source_table_name": "LolaRDR_-44N-44N_137E137E_20270101T171518065_topo_csv.csv"
+    },
+    "raw_edrs": [
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "LEFT",
+        "label_bytes": 264467400,
+        "orbit_number": 61514,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431899466LE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466LE.IMG",
+        "product_id": "M1431899466LE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466LE.IMG",
+        "sha256": "6f76a7d645e3620583222c7ed8850750007a2b8ef5a184ad002197c0af4158b2",
+        "start_time": "2023-02-24T17:36:38.705",
+        "stop_time": "2023-02-24T17:37:08.055"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "RIGHT",
+        "label_bytes": 264467400,
+        "orbit_number": 61514,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431899466RE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466RE.IMG",
+        "product_id": "M1431899466RE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431899466RE.IMG",
+        "sha256": "f9cdf047cee32a56f6d63f133556abdf34a12d8c1245e9094758fcab15089891",
+        "start_time": "2023-02-24T17:36:38.705",
+        "stop_time": "2023-02-24T17:37:08.055"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "LEFT",
+        "label_bytes": 264467400,
+        "orbit_number": 61516,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431913497LE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497LE.IMG",
+        "product_id": "M1431913497LE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497LE.IMG",
+        "sha256": "744f3825bcf46b9aadafe43028fddde0cfcf706c8065c14d96bf6bd6f1379b62",
+        "start_time": "2023-02-24T21:30:29.683",
+        "stop_time": "2023-02-24T21:30:59.032"
+      },
+      {
+        "bytes": 264467400,
+        "crosstrack_summing": 1,
+        "data_set_id": "LRO-L-LROC-2-EDR-V1.0",
+        "frame_id": "RIGHT",
+        "label_bytes": 264467400,
+        "orbit_number": 61516,
+        "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/raw/M1431913497RE.IMG",
+        "pds_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-2-EDR-V1.0/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497RE.IMG",
+        "product_id": "M1431913497RE",
+        "product_version_id": "v1.8",
+        "resolved_pds_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-2-edr/LROLRC_0054C/DATA/ESM5/2023055/NAC/M1431913497RE.IMG",
+        "sha256": "d1164b5b55dc55bd847edf993db96693e1e3ab329095e0d30f8adb8521aa5f1d",
+        "start_time": "2023-02-24T21:30:29.683",
+        "stop_time": "2023-02-24T21:30:59.032"
+      }
+    ]
+  },
+  "kaguya_comparison": {
+    "bytes": 6164,
+    "role": "historical snapshot from the separate Kaguya TC study",
+    "sha256": "ffec9246b3c84a62b707483c33e7480de9c1d884a84a3943ab0b9b44e9cb61d6",
+    "sha256_class": "calculated",
+    "site_id": "PAULI",
+    "source": "results/kaguya_tc_comparison_v1.csv",
+    "value_class": "calculated"
+  },
+  "original_run": {
+    "gdalio_invalid_latitude_count": 720,
+    "gdalio_reprojection_failed_count": 7,
+    "mosaic_interest_point_fallbacks": 2,
+    "note": "Integer seconds printed by the 2027-01-01 driver. Stages 6 and 7 of this run were superseded by the corrected alignment. This total is not the runtime of the corrected DEM.",
+    "source": "/tmp/pauli-nac-run.log",
+    "spiceinit_web_yes_count": 4,
+    "stages": [
+      {
+        "name": "lronac2mosaic",
+        "note": "",
+        "seconds": 610,
+        "stage": 1,
+        "value_class": "measured"
+      },
+      {
+        "name": "bundle_adjust",
+        "note": "",
+        "seconds": 61,
+        "stage": 2,
+        "value_class": "measured"
+      },
+      {
+        "name": "mapproject",
+        "note": "",
+        "seconds": 54,
+        "stage": 3,
+        "value_class": "measured"
+      },
+      {
+        "name": "parallel_stereo",
+        "note": "",
+        "seconds": 238,
+        "stage": 4,
+        "value_class": "measured"
+      },
+      {
+        "name": "point2dem_unaligned",
+        "note": "",
+        "seconds": 13,
+        "stage": 5,
+        "value_class": "measured"
+      },
+      {
+        "name": "pc_align",
+        "note": "superseded",
+        "seconds": 16,
+        "stage": 6,
+        "value_class": "measured"
+      },
+      {
+        "name": "point2dem_aligned",
+        "note": "superseded",
+        "seconds": 16,
+        "stage": 7,
+        "value_class": "measured"
+      }
+    ],
+    "superseded_pc_align": {
+      "log": "/tmp/pauli-nac-run.log",
+      "log_lines": "6184-6243",
+      "max_displacement_m": "500",
+      "maximum_displacement_1dp_m": "2067.5",
+      "maximum_displacement_m": "2067.5172",
+      "median_after_2dp_m": "78.62",
+      "median_after_m": "78.6238",
+      "median_before_2dp_m": "63.87",
+      "median_before_m": "63.8665",
+      "note": "The first pc_align used the LOLA CSV as the reference and the stereo point cloud as the source. The maximum displacement exceeded max-displacement, and the median error worsened. Stages 6 and 7 of that run were superseded.",
+      "reference": "LOLA CSV",
+      "sampled_source_points": 100000,
+      "source": "stereo point cloud",
+      "translation_m": "1223.278",
+      "value_class": "measured"
+    },
+    "total_runtime_class": "measured",
+    "total_runtime_s": 1008,
+    "value_class": "measured"
+  },
+  "outputs": {
+    "aligned_dem": {
+      "bytes": 2846499,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_aligned/pauli_nac_3m_aligned-DEM.tif",
+      "role": "LOLA-aligned 3.0 m/px DEM",
+      "sha256": "be9b67d5ca50f70ec161973745868853b9195166161c8d3fef6291c4f796efc8"
+    },
+    "aligned_intersection_err": {
+      "bytes": 2247717,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_aligned/pauli_nac_3m_aligned-IntersectionErr.tif",
+      "role": "LOLA-aligned intersection error",
+      "sha256": "919a28191b6929b796c1d6b669923390ab294ba21ecdf7477ad2ac28a9d1c37e"
+    },
+    "raw_dem": {
+      "bytes": 2849594,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_raw/pauli_nac_3m_raw-DEM.tif",
+      "role": "unaligned 3.0 m/px DEM",
+      "sha256": "4022ba29f3b01e528d79492c8131836890488d1d02fc212c53934c0926aa3385"
+    },
+    "raw_drg": {
+      "bytes": 7050097,
+      "path": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/dem_raw/pauli_nac_3m_raw-DRG.tif",
+      "role": "unaligned 3.0 m/px orthoimage",
+      "sha256": "aa495f5831bfefa1f3b8d506a64d293961b89c50977e6c2db4b83a97c6b72c89"
+    }
+  },
+  "ranking_note": "DEC-012 Variant A ranking of record is unchanged.",
+  "schema": "pauli_nac_manifest_v1",
+  "site_id": "PAULI",
+  "software": {
+    "asp": {
+      "build_date": "2026-12-19",
+      "build_id": "25b02489d",
+      "name": "NASA Ames Stereo Pipeline",
+      "version": "3.8.0",
+      "vision_workbench": "3.8.0",
+      "vision_workbench_build_id": "127ef791"
+    },
+    "gdal": "3.12.2",
+    "isis": {
+      "build": "ngt3.8.0_linux_64_1",
+      "isis_release_date": "2026-12-16",
+      "isis_version_txt": "10.0.0",
+      "version": "2026.12.07"
+    },
+    "numpy": "2.5.5",
+    "python": "3.13.18"
+  },
+  "spice": {
+    "cube_kernels_group": [
+      "moon_pa_de421_1900-2050.bpc",
+      "de421.bsp",
+      "soc31_2023055_2023056_v01.bc",
+      "moc42r_2023031_2023060_v01.bc",
+      "lro_frames_2014049_v01.tf",
+      "fdf29r_2023032_2023060_v01.bsp",
+      "ldem_128ppd_Mar2011_clon180_radius_pad.cub"
+    ],
+    "cube_spiceinit_history": [
+      "pck00009.tpc",
+      "moon_080317.tf",
+      "moon_assoc_me.tf"
+    ],
+    "local_configuration": {
+      "note": "A future run passes these local files to spiceinit with web=no and shape=user. The shape model is the coarse DEM. ISIS is not given a web fallback. The DEM products already on disk were produced by the web=yes run.",
+      "sha256_class": "calculated",
+      "shape": "user",
+      "web": "no"
+    },
+    "local_kernels": [
+      {
+        "bytes": 5257,
+        "etag_note": null,
+        "name": "naif0012.tls",
+        "parameter": "ls",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/base/kernels/lsk/naif0012.tls",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "original run log and print.prt only; not in the retained mosaic cube labels",
+        "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 114011,
+        "etag_note": null,
+        "name": "pck00009.tpc",
+        "parameter": "pck",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/base/kernels/pck/pck00009.tpc",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "spiceinit history on the retained mosaic cubes; also named in the original run log and print.prt; not in the final Kernels group",
+        "sha256": "70cadf93951040aa8593f8a052148f660ccf8972868355cffb95f2f8b8b0a973",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 21211,
+        "etag_note": "single_part_etag_matched_md5",
+        "name": "moon_080317.tf",
+        "parameter": "pck",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/pck/moon_080317.tf",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "spiceinit history on the retained mosaic cubes; also named in the original run log and print.prt; not in the final Kernels group",
+        "sha256": "6700f592bbf3208307c756e8adce2cdc877fc906aaaea5d3427d7d9003ffab19",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/pck/moon_080317.tf"
+      },
+      {
+        "bytes": 8468,
+        "etag_note": "single_part_etag_matched_md5",
+        "name": "moon_assoc_me.tf",
+        "parameter": "pck",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/pck/moon_assoc_me.tf",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "spiceinit history on the retained mosaic cubes; also named in the original run log and print.prt; not in the final Kernels group",
+        "sha256": "52c622043ce0447d575e59ee01642f1894921e68c10f934ceff065f362da6c1c",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/pck/moon_assoc_me.tf"
+      },
+      {
+        "bytes": 1770496,
+        "etag_note": "single_part_etag_matched_md5",
+        "name": "moon_pa_de421_1900-2050.bpc",
+        "parameter": "tspk",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/tspk/moon_pa_de421_1900-2050.bpc",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "656f90616403d75a75f0cd6c8830fc5b44f8cb4facb5ccb8915e752b397520cf",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/tspk/moon_pa_de421_1900-2050.bpc"
+      },
+      {
+        "bytes": 16789504,
+        "etag_note": "multipart_etag_is_not_md5",
+        "name": "de421.bsp",
+        "parameter": "tspk",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/tspk/de421.bsp",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "b3a482f7edf3ff695aabe0dfad82d23ebbc3decd94b391a44901dddbc8ea3d5d",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/tspk/de421.bsp"
+      },
+      {
+        "bytes": 73268,
+        "etag_note": null,
+        "name": "lro_lroc_v20.ti",
+        "parameter": "ik",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/ik/lro_lroc_v20.ti",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "original run log and print.prt only; not in the retained mosaic cube labels",
+        "sha256": "15e21c86eb2f74cfc9de1853e55acb2f4f305db5087e97a92448d6a32447823c",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 2481990,
+        "etag_note": null,
+        "name": "lro_clkcor_2026307_v00.tsc",
+        "parameter": "sclk",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/sclk/lro_clkcor_2026307_v00.tsc",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "original run log and print.prt only; not in the retained mosaic cube labels",
+        "sha256": "a5ee8816b92542516d606c4c6cfbdd46ed2ddd7d68c27dea349dd0b248e0e267",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 470016,
+        "etag_note": "single_part_etag_matched_md5",
+        "name": "soc31_2023055_2023056_v01.bc",
+        "parameter": "ck",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/ck/soc31_2023055_2023056_v01.bc",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "e8c443aa91aa02b5ed375e1e5df44edb75a1a124bc52dfd0f29d504a8b10cbc8",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/ck/soc31_2023055_2023056_v01.bc"
+      },
+      {
+        "bytes": 1625185280,
+        "etag_note": "multipart_etag_is_not_md5",
+        "name": "moc42r_2023031_2023060_v01.bc",
+        "parameter": "ck",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/ck/moc42r_2023031_2023060_v01.bc",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "b0f927c45312ea1b1fa88f3510aff5aff6055c826cb426bc579103da2421ea2d",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/ck/moc42r_2023031_2023060_v01.bc"
+      },
+      {
+        "bytes": 47738,
+        "etag_note": null,
+        "name": "lro_frames_2014049_v01.tf",
+        "parameter": "fk",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/fk/lro_frames_2014049_v01.tf",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "9a981b8c4366386dbf7424a8dafaf0cdb2030ed9935ae511d3897f6acfcc1dd6",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 2437120,
+        "etag_note": "single_part_etag_matched_md5",
+        "name": "fdf29r_2023032_2023060_v01.bsp",
+        "parameter": "spk",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/spk/fdf29r_2023032_2023060_v01.bsp",
+        "provenance": "Re-fetched on 2027-01-01 with curl over HTTPS and certificate verification from the USGS ISIS data archive. SHA-256 is calculated locally. USGS/S3 publishes no SHA-256 checksum file for this kernel. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "b1cc3bed8f9711ab6b80ff9efcbaa1c524110b9e783e442fdc162d819c789b45",
+        "sha256_class": "calculated",
+        "source_url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels/spk/fdf29r_2023032_2023060_v01.bsp"
+      },
+      {
+        "bytes": 5422,
+        "etag_note": null,
+        "name": "lro_instrumentAddendum_v05.ti",
+        "parameter": "iak",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/lro/kernels/iak/lro_instrumentAddendum_v05.ti",
+        "provenance": "Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "original run log and print.prt only; not in the retained mosaic cube labels",
+        "sha256": "9d5e8052c0c43d2a7c1df84938dd94b9c33b4e98c55eac150a3b4d3deead2b66",
+        "sha256_class": "calculated",
+        "source_url": null
+      },
+      {
+        "bytes": 2141164162,
+        "etag_note": null,
+        "name": "ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+        "parameter": "model",
+        "path": "/mnt/common/projects/lunar-21cm-array-data/isisdata/base/dems/ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+        "provenance": "Same file as inputs.coarse_dem. Installed earlier from the USGS ISIS data archive. SHA-256 is calculated locally. No retrieval URL is recorded for this copy. The NAIF PDS MD5 table does not independently confirm this file (security review, 2027-01-01 and 2027-01-02).",
+        "recorded_in": "retained mosaic cube Kernels group; also named in the original run log and print.prt",
+        "sha256": "8cec6c47db55adcf12841848862863e0420c3d85697cb8d0311c3a8b32ee6058",
+        "sha256_class": "calculated",
+        "source_url": null
+      }
+    ],
+    "log_and_print_only": [
+      "naif0012.tls",
+      "lro_lroc_v20.ti",
+      "lro_clkcor_2026307_v00.tsc",
+      "lro_instrumentAddendum_v05.ti"
+    ],
+    "naif_pds_note": "A security review on 2027-01-01 and 2027-01-02 compared the local kernels with the NAIF PDS MD5 table at https://naif.jpl.nasa.gov/pub/naif/pds/data/lro-l-spice-6-v1.0/lrosp_1000/index/checksum.tab (published). That table has a corresponding entry for 8 pinned kernels, and all 8 MD5 checksums differ from the local bytes (measured). The sizes of the compared copies differ as well, which is consistent with different versions (measured). PDS moon_080317.tf is 22,940 bytes and the local file is 21,211 bytes; NAIF LRO lro_frames_2014049_v01.tf is 46,535 bytes and the local file is 47,738 bytes (measured). Converting line endings did not make the text-file checksums match (measured). No corresponding entry was found for pck00009.tpc, lro_clkcor_2026307_v00.tsc, soc31_2023055_2023056_v01.bc, moc42r_2023031_2023060_v01.bc, or fdf29r_2023032_2023060_v01.bsp (measured). The cause of each checksum difference was not established. The NAIF PDS archive does not independently confirm these files. The pins rest on the USGS HTTPS downloads.",
+    "original_invocation": {
+      "invocation_count": 4,
+      "log": "/tmp/pauli-nac-run.log",
+      "note": "Run 1 invoked spiceinit with web=yes and SHAPE=SYSTEM. The kernel names were recorded then. The SHA-256 values in local_kernels were calculated later on the local files. They are not hashes of the bytes the web service returned.",
+      "print_log": "/mnt/common/projects/lunar-21cm-array-data/pauli-nac/run1/print.prt",
+      "shape": "SYSTEM",
+      "spiceserver_url": "https://astrogeology.usgs.gov/apis/ale/v0.9.1/spiceserver/",
+      "value_class": "measured",
+      "web": "yes"
+    }
+  }
+}
