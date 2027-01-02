@@ -221,15 +221,15 @@ bundle_adjust,,first_pass_observations_removed,30,1,measured,bundle_adjust log o
 bundle_adjust,,first_pass_points_demoted,15,1,measured,bundle_adjust log or final residual stats
 bundle_adjust,,final_observation_count_left,3129,1,measured,bundle_adjust log or final residual stats
 bundle_adjust,,final_observation_count_right,3129,1,measured,bundle_adjust log or final residual stats
-kaguya,kaguya_best,east_m,750.00,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,north_m,250.00,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,mean_slope_deg,6.958905,deg,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,roughness_m,3.393049,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,access_5,0.415174,1,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,slope_score_5,0.000000,1,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,rough_score,0.830348,1,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,pixel_count,19962,pixel,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,slope_baseline_ns_m,14.806323,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,slope_baseline_ew_m,10.632810,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,equator_m_per_px,7.403162,m,calculated,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
-kaguya,kaguya_best,product_id,DTM_MAP_02_S42E135S45E138SC,1,published,historical snapshot; read-only /mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,east_m,750.00,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,north_m,250.00,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,mean_slope_deg,6.958905,deg,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,roughness_m,3.393049,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,access_5,0.415174,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_score_5,0.000000,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,rough_score,0.830348,1,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,pixel_count,19962,pixel,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_baseline_ns_m,14.806323,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,slope_baseline_ew_m,10.632810,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,equator_m_per_px,7.403162,m,calculated,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv
+kaguya,kaguya_best,product_id,DTM_MAP_02_S42E135S45E138SC,1,published,historical snapshot; read-only results/kaguya_tc_comparison_v1.csv

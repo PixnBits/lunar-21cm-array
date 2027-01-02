@@ -13,14 +13,17 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
-import os
 import sys
 from decimal import Decimal, ROUND_HALF_EVEN
 from io import StringIO
 from pathlib import Path
 from typing import Mapping, Sequence, TextIO
+
+from sim.pauli_nac_integrity import write_bytes_atomic
+from sim.site_fom_v3 import SiteFomV3Error, rounded_access
 
 PILOT_REL = Path("data/pauli_nac_pilot_v1.csv")
 MANIFEST_REL = Path("data/pauli_nac_manifest_v1.json")
@@ -47,6 +50,41 @@ DISK_TITLE = {
     "sldem_best": "The disk at the SLDEM2015 v3 selected centre",
     "kaguya_best": "The disk at the Kaguya TC v1 selected centre",
 }
+KAGUYA_SOURCE = "results/kaguya_tc_comparison_v1.csv"
+USGS_KERNEL_PREFIX = "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/lro/kernels"
+REFETCHED_KERNELS = {
+    "moon_080317.tf": f"{USGS_KERNEL_PREFIX}/pck/moon_080317.tf",
+    "moon_assoc_me.tf": f"{USGS_KERNEL_PREFIX}/pck/moon_assoc_me.tf",
+    "moon_pa_de421_1900-2050.bpc": f"{USGS_KERNEL_PREFIX}/tspk/moon_pa_de421_1900-2050.bpc",
+    "de421.bsp": f"{USGS_KERNEL_PREFIX}/tspk/de421.bsp",
+    "soc31_2023055_2023056_v01.bc": f"{USGS_KERNEL_PREFIX}/ck/soc31_2023055_2023056_v01.bc",
+    "moc42r_2023031_2023060_v01.bc": f"{USGS_KERNEL_PREFIX}/ck/moc42r_2023031_2023060_v01.bc",
+    "fdf29r_2023032_2023060_v01.bsp": f"{USGS_KERNEL_PREFIX}/spk/fdf29r_2023032_2023060_v01.bsp",
+}
+SINGLE_PART_ETAG = (
+    "moon_080317.tf",
+    "moon_assoc_me.tf",
+    "moon_pa_de421_1900-2050.bpc",
+    "soc31_2023055_2023056_v01.bc",
+    "fdf29r_2023032_2023060_v01.bsp",
+)
+MULTIPART_ETAG = ("de421.bsp", "moc42r_2023031_2023060_v01.bc")
+CUBE_KERNELS_GROUP = (
+    "moon_pa_de421_1900-2050.bpc",
+    "de421.bsp",
+    "soc31_2023055_2023056_v01.bc",
+    "moc42r_2023031_2023060_v01.bc",
+    "lro_frames_2014049_v01.tf",
+    "fdf29r_2023032_2023060_v01.bsp",
+    "ldem_128ppd_Mar2011_clon180_radius_pad.cub",
+)
+CUBE_SPICEINIT_HISTORY = ("pck00009.tpc", "moon_080317.tf", "moon_assoc_me.tf")
+LOG_AND_PRINT_ONLY = (
+    "naif0012.tls",
+    "lro_lroc_v20.ti",
+    "lro_clkcor_2026307_v00.tsc",
+    "lro_instrumentAddendum_v05.ti",
+)
 
 
 class PauliNacError(RuntimeError):
@@ -206,15 +244,197 @@ def _check_runs(manifest: Mapping[str, object]) -> None:
         raise PauliNacError("GdalIO message counts are missing")
     if int(original.get("spiceinit_web_yes_count", 0)) < 1:
         raise PauliNacError("spiceinit web=yes count is missing")
+    block = original.get("superseded_pc_align")
+    if not isinstance(block, dict):
+        raise PauliNacError("original run does not record why stages 6-7 were superseded")
+    expected_align = {
+        "reference": "LOLA CSV",
+        "source": "stereo point cloud",
+        "max_displacement_m": "500",
+        "translation_m": "1223.278",
+        "maximum_displacement_m": "2067.5172",
+        "maximum_displacement_1dp_m": "2067.5",
+        "median_before_m": "63.8665",
+        "median_after_m": "78.6238",
+        "median_before_2dp_m": "63.87",
+        "median_after_2dp_m": "78.62",
+        "sampled_source_points": 100000,
+        "value_class": "measured",
+        "log_lines": "6184-6243",
+    }
+    for key, value in expected_align.items():
+        if block.get(key) != value:
+            raise PauliNacError(f"superseded pc_align {key} is {block.get(key)!r}")
 
 
-def _check_access(index: Mapping[tuple[str, str, str], Mapping[str, str]], disk_id: str) -> None:
-    slope = _val(index, "disk", disk_id, "slope_score_5")
-    rough = _val(index, "disk", disk_id, "rough_score")
-    access = _val(index, "disk", disk_id, "access_5")
-    expected = rounded_pair_mean(slope, rough)
-    if expected != access:
-        raise PauliNacError(f"{disk_id} access_5 {access} is not the mean of the rounded scores")
+def _score_text(value: float) -> str:
+    return f"{value:.6f}"
+
+
+def _rounded(label: str, mean_slope: str, roughness: str, limit: float) -> tuple[float, float, float, float]:
+    try:
+        return rounded_access(float(mean_slope), 0.0, float(roughness), limit)
+    except SiteFomV3Error as exc:
+        raise PauliNacError(f"{label} score recompute failed: {exc}") from exc
+
+
+def _expect_scores(
+    label: str,
+    mean_slope: str,
+    roughness: str,
+    limit: float,
+    slope_score: str,
+    rough_score: str,
+    access: str,
+) -> None:
+    """Recompute slope, roughness, and access with sim.site_fom_v3.rounded_access."""
+    slope_r, _frac, rough_r, access_r = _rounded(label, mean_slope, roughness, limit)
+    if _score_text(slope_r) != slope_score or _score_text(rough_r) != rough_score or _score_text(access_r) != access:
+        raise PauliNacError(
+            f"{label} scores at {limit:g} deg do not match rounded_access "
+            f"from mean slope {mean_slope} and roughness {roughness}"
+        )
+
+
+def _check_disk_scores(index: Mapping[tuple[str, str, str], Mapping[str, str]], disk_id: str) -> None:
+    mean_slope = _val(index, "disk", disk_id, "mean_slope_deg")
+    roughness = _val(index, "disk", disk_id, "roughness_m")
+    rough_score = _val(index, "disk", disk_id, "rough_score")
+    for limit, slope_key, access_key in (
+        (5.0, "slope_score_5", "access_5"),
+        (10.0, "slope_score_10", "access_10"),
+        (15.0, "slope_score_15", "access_15"),
+    ):
+        _expect_scores(
+            f"disk {disk_id}",
+            mean_slope,
+            roughness,
+            limit,
+            _val(index, "disk", disk_id, slope_key),
+            rough_score,
+            _val(index, "disk", disk_id, access_key),
+        )
+
+
+def _check_kaguya_scores(index: Mapping[tuple[str, str, str], Mapping[str, str]]) -> None:
+    _expect_scores(
+        "kaguya kaguya_best",
+        _val(index, "kaguya", "kaguya_best", "mean_slope_deg"),
+        _val(index, "kaguya", "kaguya_best", "roughness_m"),
+        5.0,
+        _val(index, "kaguya", "kaguya_best", "slope_score_5"),
+        _val(index, "kaguya", "kaguya_best", "rough_score"),
+        _val(index, "kaguya", "kaguya_best", "access_5"),
+    )
+
+
+def _check_sldem_scores(access: Mapping[str, str]) -> None:
+    for prefix in ("centred", "foot5"):
+        mean_slope = access[f"{prefix}_mean_slope_deg"]
+        roughness = access[f"{prefix}_roughness_m"]
+        rough_score = access[f"{prefix}_rough_score"]
+        _expect_scores(
+            f"sldem {prefix}",
+            mean_slope,
+            roughness,
+            5.0,
+            access[f"{prefix}_slope_score"],
+            rough_score,
+            access[f"{prefix}_access_5"],
+        )
+        for limit, access_key in ((10.0, f"{prefix}_access_10"), (15.0, f"{prefix}_access_15")):
+            _slope_r, _frac, rough_r, access_r = _rounded(f"sldem {prefix}", mean_slope, roughness, limit)
+            if _score_text(rough_r) != rough_score or _score_text(access_r) != access[access_key]:
+                raise PauliNacError(
+                    f"sldem {prefix} access at {limit:g} deg does not match rounded_access "
+                    f"from mean slope {mean_slope} and roughness {roughness}"
+                )
+
+
+def _kernel_index(spice: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
+    kernels = spice.get("local_kernels")
+    if not isinstance(kernels, list):
+        raise PauliNacError("spice.local_kernels is missing")
+    by_name: dict[str, Mapping[str, object]] = {}
+    for item in kernels:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            raise PauliNacError("spice kernel entry is missing a name")
+        name = str(item["name"])
+        if name in by_name:
+            raise PauliNacError(f"duplicate spice kernel {name}")
+        by_name[name] = item
+    return by_name
+
+
+def _check_spice(manifest: Mapping[str, object]) -> None:
+    spice = manifest.get("spice")
+    if not isinstance(spice, dict):
+        raise PauliNacError("manifest is missing the SPICE section")
+    invocation = spice.get("original_invocation")
+    local = spice.get("local_configuration")
+    if not isinstance(invocation, dict) or not isinstance(local, dict):
+        raise PauliNacError("SPICE invocation record is incomplete")
+    if invocation.get("web") != "yes" or invocation.get("shape") != "SYSTEM":
+        raise PauliNacError("original spiceinit invocation is not web=yes and SHAPE=SYSTEM")
+    if invocation.get("invocation_count") != 4 or invocation.get("value_class") != "measured":
+        raise PauliNacError("original spiceinit count is not the measured 4")
+    note = str(invocation.get("note", ""))
+    if "not hashes" not in note:
+        raise PauliNacError("SPICE note does not say the web-service bytes were not hashed")
+    if local.get("web") != "no" or local.get("shape") != "user":
+        raise PauliNacError("local spiceinit configuration is not web=no and shape=user")
+    if spice.get("cube_kernels_group") != list(CUBE_KERNELS_GROUP):
+        raise PauliNacError("cube Kernels group names differ from the retained labels")
+    if spice.get("cube_spiceinit_history") != list(CUBE_SPICEINIT_HISTORY):
+        raise PauliNacError("cube spiceinit history names differ")
+    if spice.get("log_and_print_only") != list(LOG_AND_PRINT_ONLY):
+        raise PauliNacError("log-only kernel names differ")
+    by_name = _kernel_index(spice)
+    expected = set(CUBE_KERNELS_GROUP) | set(CUBE_SPICEINIT_HISTORY) | set(LOG_AND_PRINT_ONLY)
+    if set(by_name) != expected or len(by_name) != 14:
+        raise PauliNacError("SPICE pin does not list the 14 recorded kernels")
+    inputs = manifest.get("inputs")
+    if not isinstance(inputs, dict) or not isinstance(inputs.get("coarse_dem"), dict):
+        raise PauliNacError("coarse DEM entry is missing")
+    coarse = inputs["coarse_dem"]
+    assert isinstance(coarse, dict)
+    for name, item in by_name.items():
+        if item.get("sha256_class") != "calculated":
+            raise PauliNacError(f"{name} SHA-256 is not labelled calculated")
+        digest = item.get("sha256")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise PauliNacError(f"{name} SHA-256 is missing")
+    shape = by_name["ldem_128ppd_Mar2011_clon180_radius_pad.cub"]
+    if shape.get("sha256") != coarse.get("sha256"):
+        raise PauliNacError("shape model hash does not match the coarse DEM")
+    for name, url in REFETCHED_KERNELS.items():
+        if by_name[name].get("source_url") != url:
+            raise PauliNacError(f"{name} source URL differs from the USGS ISIS archive")
+    for name in expected - set(REFETCHED_KERNELS):
+        if by_name[name].get("source_url") is not None:
+            raise PauliNacError(f"{name} has a retrieval URL; none was recorded for that copy")
+    for name in SINGLE_PART_ETAG:
+        if by_name[name].get("etag_note") != "single_part_etag_matched_md5":
+            raise PauliNacError(f"{name} ETag note is not the single-part MD5 match")
+    for name in MULTIPART_ETAG:
+        if by_name[name].get("etag_note") != "multipart_etag_is_not_md5":
+            raise PauliNacError(f"{name} ETag note does not say the multipart ETag is not an MD5")
+
+
+def _check_kaguya_citation(root: Path, manifest: Mapping[str, object]) -> None:
+    section = manifest.get("kaguya_comparison")
+    if not isinstance(section, dict):
+        raise PauliNacError("kaguya comparison is missing")
+    if section.get("source") != KAGUYA_SOURCE:
+        raise PauliNacError("Kaguya comparison source is not the in-repo CSV")
+    if section.get("sha256_class") != "calculated":
+        raise PauliNacError("Kaguya comparison SHA-256 is not labelled calculated")
+    path = root / KAGUYA_SOURCE
+    if path.is_symlink() or not path.is_file():
+        raise PauliNacError("in-repo Kaguya comparison CSV is missing")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != section.get("sha256"):
+        raise PauliNacError("Kaguya comparison SHA-256 is not the calculated hash of the in-repo CSV")
 
 
 def _load(root: Path) -> tuple[dict[tuple[str, str, str], Mapping[str, str]], dict[str, object], Mapping[str, str], Mapping[str, str]]:
@@ -244,25 +464,20 @@ def _load(root: Path) -> tuple[dict[tuple[str, str, str], Mapping[str, str]], di
     if fom["variant_a_rank"] != "1":
         raise PauliNacError("Pauli is not variant A rank 1 in results/site_fom_v3.csv")
     for disk_id in DISK_ORDER:
-        _check_access(index, disk_id)
+        _check_disk_scores(index, disk_id)
+    _check_kaguya_scores(index)
+    _check_sldem_scores(access)
     if (_val(index, "disk", "kaguya_best", "east_m"), _val(index, "disk", "kaguya_best", "north_m")) != ("750.00", "250.00"):
         raise PauliNacError("Kaguya comparison centre is not +750 m east and +250 m north")
     if (_val(index, "disk", "centred", "east_m"), _val(index, "disk", "centred", "north_m")) != ("0.00", "0.00"):
         raise PauliNacError("centred disk is not at the origin")
     _check_full_area(index)
     _check_runs(manifest)
+    _check_spice(manifest)
+    _check_kaguya_citation(root, manifest)
     if (_val(index, "kaguya", "kaguya_best", "east_m"), _val(index, "kaguya", "kaguya_best", "north_m")) != ("750.00", "250.00"):
         raise PauliNacError("Kaguya snapshot centre is not +750 m east and +250 m north")
-    if _val(index, "kaguya", "kaguya_best", "access_5") != pilot_pair_mean(index):
-        raise PauliNacError("Kaguya access is not the mean of its stored scores")
     return index, manifest, access, fom
-
-
-def pilot_pair_mean(index: Mapping[tuple[str, str, str], Mapping[str, str]]) -> str:
-    return rounded_pair_mean(
-        _val(index, "kaguya", "kaguya_best", "slope_score_5"),
-        _val(index, "kaguya", "kaguya_best", "rough_score"),
-    )
 
 
 def _row(section: str, disk_id: str, quantity: str, value: str, unit: str, value_class: str, source: str) -> dict[str, str]:
@@ -539,8 +754,8 @@ def _kaguya_paragraph(
     ns = _val(index, "kaguya", "kaguya_best", "slope_baseline_ns_m")
     nac_baseline = _val(index, "definition", "", "slope_baseline_m")
     return (
-        "The Kaguya figures are a historical snapshot from the separate Kaguya TC study at "
-        f"{source['source']} (calculated in that study; this pilot only reads the table). "
+        "The Kaguya figures are a historical snapshot from the separate Kaguya TC study, read from "
+        f"{source['source']}. The SHA-256 of that file is {source['sha256']} (calculated). "
         f"The product is {_val(index, 'kaguya', 'kaguya_best', 'product_id')} (published). "
         f"At { _val(index, 'kaguya', 'kaguya_best', 'east_m') } m east and "
         f"{_val(index, 'kaguya', 'kaguya_best', 'north_m')} m north, Kaguya records mean slope "
@@ -580,7 +795,24 @@ def _log_caveat(manifest: Mapping[str, object]) -> str:
         f"The log records {original['mosaic_interest_point_fallbacks']} such fallbacks, one for each observation, "
         "including M1431913497 (measured). "
         f"spiceinit was invoked with web=yes {original['spiceinit_web_yes_count']} times (measured). "
-        "A future run depends on the NASA SPICE web service."
+        "Those calls used the ISIS SPICE web service. A future run of this script passes the pinned local kernels with web=no."
+    )
+
+
+def _superseded_reason(manifest: Mapping[str, object]) -> str:
+    original = manifest["original_run"]
+    assert isinstance(original, dict)
+    block = original["superseded_pc_align"]
+    assert isinstance(block, dict)
+    return (
+        f"The first pc_align used the {block['reference']} as the reference and the {block['source']} as the source "
+        f"with max-displacement {block['max_displacement_m']} m (measured). "
+        f"It produced a {block['translation_m']} m translation and a maximum displacement of "
+        f"{block['maximum_displacement_m']} m, {block['maximum_displacement_1dp_m']} m at one decimal place (measured). "
+        "That maximum exceeded max-displacement (measured). "
+        f"The median error over {int(block['sampled_source_points']):,} sampled source points worsened from "
+        f"{block['median_before_m']} m to {block['median_after_m']} m, "
+        f"{block['median_before_2dp_m']} m to {block['median_after_2dp_m']} m at two decimal places (measured)."
     )
 
 
@@ -603,6 +835,8 @@ def _runtime_sentence(manifest: Mapping[str, object]) -> str:
         "The original driver records "
         + ", ".join(stage_bits)
         + f", total {original['total_runtime_s']} s (measured). Stages 6 and 7 of that run were superseded. "
+        + _superseded_reason(manifest)
+        + " "
         f"The corrected pc_align log birth is {align['birth']} and its last modification is {align['end']} (measured). "
         f"The difference is {align['seconds']} s, {align['seconds_1dp']} s at one decimal place (calculated). "
         f"The corrected point2dem log birth is {dem['birth']} and the intersection-error file's last modification is "
@@ -683,8 +917,11 @@ def render_doc(
         ),
         "",
         (
-            "Stage 1 mosaics M1431899466LE with M1431899466RE, and M1431913497LE with M1431913497RE, using "
-            'lronac2mosaic.py --spiceinit-options="web=yes" -t 16. Stage 2 is bundle_adjust --datum D_MOON --threads 16. '
+            "Stage 1 of the original run mosaicked M1431899466LE with M1431899466RE, and M1431913497LE with "
+            "M1431913497RE, using "
+            'lronac2mosaic.py --spiceinit-options="web=yes" -t 16 (measured). '
+            "The script now passes web=no and the pinned local kernels. "
+            "Stage 2 is bundle_adjust --datum D_MOON --threads 16. "
             "Stage 3 mapprojects each cube once, after the coarse DEM, at 1.0 m/px with 16 threads, into a "
             "stereographic window of plus or minus 2,500 m about the published coordinate, using "
             "ldem_128ppd_Mar2011_clon180_radius_pad.cub as the prior. "
@@ -701,9 +938,13 @@ def render_doc(
         "",
         (
             "Stages 1 through 5 of the corrected DEM are that original driver run (measured). "
-            "Stages 6 and 7 were rerun. Their durations are the differences of the measured file timestamps above, "
+            "Stages 6 and 7 were rerun. "
+            + _superseded_reason(manifest)
+            + " Their durations are the differences of the measured file timestamps above, "
             "not a second copy of the superseded 16 s and 16 s stages."
         ),
+        "",
+        *_spice_paragraphs(manifest),
         "",
         "## Stereo pair",
         "",
@@ -1003,11 +1244,55 @@ def pilot_texts(root: Path) -> dict[str, str]:
     }
 
 
-def write_bytes_atomic(path: Path, blob: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_bytes(blob)
-    os.replace(temporary, path)
+def _spice_paragraphs(manifest: Mapping[str, object]) -> list[str]:
+    spice = manifest["spice"]
+    assert isinstance(spice, dict)
+    invocation = spice["original_invocation"]
+    local = spice["local_configuration"]
+    assert isinstance(invocation, dict) and isinstance(local, dict)
+    by_name = _kernel_index(spice)
+    cube = ", ".join(str(name) for name in spice["cube_kernels_group"])
+    history = ", ".join(str(name) for name in spice["cube_spiceinit_history"])
+    log_only = ", ".join(str(name) for name in spice["log_and_print_only"])
+    single = ", ".join(SINGLE_PART_ETAG[:-1]) + ", and " + SINGLE_PART_ETAG[-1]
+    multipart = " and ".join(MULTIPART_ETAG)
+    original = (
+        f"Run 1 invoked spiceinit with web={invocation['web']} and SHAPE={invocation['shape']}, "
+        f"{invocation['invocation_count']} times (measured, {invocation['log']}). "
+        f"The ISIS session log is {invocation['print_log']} (measured). "
+        f"That session records the spiceserver URL {invocation['spiceserver_url']} (measured). "
+        f"The retained mosaic cube labels name these kernels in the final Kernels group: {cube} (measured). "
+        f"The spiceinit history on those cubes also names {history} (measured). "
+        "Those three are not in the final Kernels group. "
+        f"Four kernels are named only in the original run log and in print.prt: {log_only} (measured). "
+        "These names are what run 1 recorded. The SHA-256 values pinned below were calculated later on the local files. "
+        "They are not hashes of the bytes the web service returned."
+    )
+    future = (
+        f"A future run of scripts/pauli_nac_stereo_pipeline.sh calls spiceinit with web={local['web']} and "
+        f"shape={local['shape']}, and passes the pinned local files, including the coarse DEM as the shape model "
+        "(planning configuration). ISIS is not given a web fallback. "
+        "ISIS scans every existing kernel directory for a kernels.????.db file before it applies those arguments. "
+        "The installed lro/kernels/ck, pck, spk, and tspk directories contain the pinned files and no such database (measured). "
+        "A direct spiceinit against that data root stopped on lro/kernels/tspk (measured). "
+        "A future run therefore builds a temporary data root outside the work directory. "
+        "That root symlinks the installed tree and replaces those four directories with the pinned files and a database that names only those files. "
+        "The installed ISIS data is not modified. "
+        "An offline scratch check of that arrangement, lronac2isis then spiceinit on one EDR and with no network namespace, "
+        "completed without modifying the run 1 products. "
+        "The cube Kernels group records the pinned local paths and the coarse DEM as the shape model (measured). "
+        "The DEM products already on disk were produced by the web=yes run. "
+        "Every pinned SHA-256 is calculated. USGS/S3 publishes no SHA-256 checksum file for the seven kernels "
+        "re-fetched on 2027-01-01. Those seven were retrieved over HTTPS with certificate verification from the "
+        "USGS ISIS data archive. "
+        f"For {single}, the S3 ETag matched the MD5 of a single-part object. "
+        f"{multipart} are multipart uploads, so the ETag is not an MD5. "
+        "The other kernels were installed earlier from the USGS ISIS data archive. No retrieval URL is recorded for those copies."
+    )
+    url_lines = ["Re-fetched kernel URLs. Each SHA-256 below is calculated."]
+    for name, url in REFETCHED_KERNELS.items():
+        url_lines.append(f"{url} {by_name[name]['sha256']} (calculated)")
+    return [original, "", future, "", "\n".join(url_lines)]
 
 
 def write_pilot(root: Path) -> None:

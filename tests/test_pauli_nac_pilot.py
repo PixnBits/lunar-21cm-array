@@ -108,7 +108,7 @@ def test_offline_regeneration_is_byte_identical(monkeypatch: pytest.MonkeyPatch,
         assert "\r" not in text
 
     isolated = tmp_path / "repo"
-    for relative in (pilot.PILOT_REL, pilot.MANIFEST_REL, pilot.ACCESS_REL, pilot.FOM_REL):
+    for relative in (pilot.PILOT_REL, pilot.MANIFEST_REL, pilot.ACCESS_REL, pilot.FOM_REL, Path(pilot.KAGUYA_SOURCE)):
         destination = isolated / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, destination)
@@ -158,8 +158,25 @@ def test_offline_regeneration_is_byte_identical(monkeypatch: pytest.MonkeyPatch,
         "decameter-to-sub-decameter",
         "M1431899466LE",
         "M1431913497RE",
+        "1223.278",
+        "2067.5172",
+        "2067.5",
+        "63.8665",
+        "78.6238",
+        "63.87",
+        "78.62",
+        "100,000",
+        "max-displacement 500 m",
+        "results/kaguya_tc_comparison_v1.csv",
+        "web=no",
+        "not hashes of the bytes the web service returned",
+        "kernels.????.db",
+        "no network namespace",
+        "ffec9246b3c84a62b707483c33e7480de9c1d884a84a3943ab0b9b44e9cb61d6",
     ):
         assert phrase in doc
+    assert "lunar-21cm-array-wt-kaguya-tc" not in doc
+    assert "A future run depends on the NASA SPICE web service" not in doc
     assert "results/site_fom_v3.csv" in doc
     assert "stereo vertical uncertainty" not in doc
     assert first[pilot.RESULTS_MD_REL.as_posix()].count(pilot.RANKING_NOTE) >= 2
@@ -186,7 +203,22 @@ def test_manifest_schema_versions_and_untracked_rasters() -> None:
     assert aligned["path"] == ALIGNED_DEM
     assert aligned["sha256"] == DEM_SHA256
     hashes = _sha_values(manifest)
-    assert len(hashes) == 10
+    assert len(hashes) == 25
+    assert manifest["kaguya_comparison"]["source"] == pilot.KAGUYA_SOURCE
+    assert manifest["kaguya_comparison"]["sha256_class"] == "calculated"
+    assert manifest["kaguya_comparison"]["sha256"] == "ffec9246b3c84a62b707483c33e7480de9c1d884a84a3943ab0b9b44e9cb61d6"
+    assert manifest["spice"]["local_configuration"]["web"] == "no"
+    assert manifest["spice"]["original_invocation"]["web"] == "yes"
+    assert manifest["original_run"]["superseded_pc_align"]["translation_m"] == "1223.278"
+    assert {
+        "b0f927c45312ea1b1fa88f3510aff5aff6055c826cb426bc579103da2421ea2d",
+        "e8c443aa91aa02b5ed375e1e5df44edb75a1a124bc52dfd0f29d504a8b10cbc8",
+        "6700f592bbf3208307c756e8adce2cdc877fc906aaaea5d3427d7d9003ffab19",
+        "52c622043ce0447d575e59ee01642f1894921e68c10f934ceff065f362da6c1c",
+        "b1cc3bed8f9711ab6b80ff9efcbaa1c524110b9e783e442fdc162d819c789b45",
+        "b3a482f7edf3ff695aabe0dfad82d23ebbc3decd94b391a44901dddbc8ea3d5d",
+        "656f90616403d75a75f0cd6c8830fc5b44f8cb4facb5ccb8915e752b397520cf",
+    }.issubset(set(hashes))
     assert all(SHA256_RE.fullmatch(value) for value in hashes)
     assert {
         "6f76a7d645e3620583222c7ed8850750007a2b8ef5a184ad002197c0af4158b2",
@@ -307,7 +339,12 @@ def test_pipeline_script_pins_reference_before_source() -> None:
         "ISIS 2026.12.07 (ngt3.8.0_linux_64_1)",
         "GDAL 3.12.2",
         "Python 3.13.18",
-        'lronac2mosaic.py --spiceinit-options="web=yes" -t 16',
+        'lronac2mosaic.py --spiceinit-options="$spice_opts"',
+        "web=no",
+        "reject_work_symlinks",
+        "verify_inputs",
+        "--write-isisdata-overlay",
+        "--accept-new-data does not start the pipeline",
         "bundle_adjust",
         "--datum D_MOON",
         "parallel_stereo",
@@ -330,10 +367,68 @@ def test_pipeline_script_pins_reference_before_source() -> None:
     pc_align = script[script.index("asp pc_align") :]
     assert pc_align.index('"$WORK/stereo/run-PC.tif"') < pc_align.index('"$LOLA"')
     assert script.index("pauli_lola_rdr.csv") < script.index("asp pc_align")
+    assert '--spiceinit-options="web=yes"' not in script
+    assert script.index("reject_work_symlinks") < script.index('mkdir -p "$WORK/mosaic"')
+    assert script.index("verify_inputs") < script.index('mkdir -p "$WORK/mosaic"')
+    assert script.index("--write-isisdata-overlay") < script.index('mkdir -p "$WORK/mosaic"')
+
+
+def _copy_tables(root: Path) -> None:
+    for relative in (pilot.PILOT_REL, pilot.MANIFEST_REL, pilot.ACCESS_REL, pilot.FOM_REL, Path(pilot.KAGUYA_SOURCE)):
+        destination = root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, destination)
+
+
+def _rewrite_pilot_value(path: Path, section: str, disk_id: str, quantity: str, new: str) -> None:
+    with path.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+        fields = list(rows[0].keys()) if rows else []
+    changed = 0
+    for row in rows:
+        if (row["section"], row["disk_id"], row["quantity"]) == (section, disk_id, quantity):
+            row["value"] = new
+            changed += 1
+    assert changed == 1
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_score_recompute_rejects_mutated_slope_and_roughness(tmp_path: Path) -> None:
+    slope_root = tmp_path / "slope"
+    _copy_tables(slope_root)
+    _rewrite_pilot_value(slope_root / pilot.PILOT_REL, "disk", "nac_best", "mean_slope_deg", "1.910211")
+    with pytest.raises(pilot.PauliNacError, match="disk nac_best"):
+        pilot.pilot_texts(slope_root)
+
+    rough_root = tmp_path / "rough"
+    _copy_tables(rough_root)
+    _rewrite_pilot_value(rough_root / pilot.PILOT_REL, "disk", "centred", "roughness_m", "4.222552")
+    with pytest.raises(pilot.PauliNacError, match="disk centred"):
+        pilot.pilot_texts(rough_root)
+
+
+def test_deleted_kaguya_worktree_path_is_absent() -> None:
+    needle = "lunar-21cm-array-wt-kaguya-tc"
+    for folder in ("data", "docs", "results", "scripts", "sim"):
+        for path in (ROOT / folder).rglob("*"):
+            if not path.is_file() or path.is_symlink():
+                continue
+            if path.suffix.lower() not in {".py", ".md", ".json", ".csv", ".sh"}:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            assert needle not in text, path
 
 
 def test_renderer_and_tests_stay_on_the_stdlib() -> None:
-    for relative in ("sim/pauli_nac_pilot.py", "tests/test_pauli_nac_pilot.py"):
+    for relative in (
+        "sim/pauli_nac_pilot.py",
+        "sim/pauli_nac_integrity.py",
+        "tests/test_pauli_nac_pilot.py",
+        "tests/test_pauli_nac_integrity.py",
+    ):
         tree = ast.parse((ROOT / relative).read_text(encoding="utf-8"))
         modules: set[str] = set()
         for node in ast.walk(tree):

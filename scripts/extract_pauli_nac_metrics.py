@@ -7,26 +7,47 @@ Run with the isolated ASP env, which provides osgeo.gdal and numpy:
 
 Writes data/pauli_nac_pilot_v1.csv and data/pauli_nac_manifest_v1.json.
 Does not rerun stereo and does not write a raster into the repository.
+
+Inputs, SPICE kernels, existing outputs, and the in-repo Kaguya table are
+compared with the manifest before any measurement and again before any write.
+A hash mismatch aborts unless --accept-new-data is passed. A missing file or
+a missing manifest entry still aborts. The pinned SPICE section is preserved.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
-import hashlib
 import json
 import math
 import re
 import subprocess
 import sys
 from decimal import Decimal, ROUND_HALF_EVEN
+from io import StringIO
 from pathlib import Path
 
-import numpy as np
-from osgeo import gdal
-
-gdal.UseExceptions()
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from sim.pauli_nac_integrity import (  # noqa: E402
+    IntegrityError,
+    KAGUYA_REL,
+    KERNELS,
+    LABEL_PREFIX_BYTES,
+    assert_no_symlink,
+    file_size,
+    preserved_spice,
+    read_prefix,
+    require_pin,
+    sha256_file as pinned_sha256,
+    verify_manifest,
+    write_bytes_atomic,
+)
+
+np = None
+gdal = None
 DATA_ROOT = Path("/mnt/common/projects/lunar-21cm-array-data")
 RAW_DIR = DATA_ROOT / "pauli-nac" / "raw"
 LOLA_CSV = DATA_ROOT / "pauli-nac" / "lola" / "pauli_lola_rdr.csv"
@@ -49,9 +70,6 @@ KAGUYA_BEST_EAST_M = 750.0
 KAGUYA_BEST_NORTH_M = 250.0
 POSTING_M = 3.0
 ORIGINAL_RUN_LOG = Path("/tmp/pauli-nac-run.log")
-KAGUYA_COMPARISON_CSV = Path(
-    "/mnt/common/projects/lunar-21cm-array-wt-kaguya-tc/results/kaguya_tc_comparison_v1.csv"
-)
 STAGE_NAMES = {
     1: "lronac2mosaic",
     2: "bundle_adjust",
@@ -96,12 +114,24 @@ class ExtractError(RuntimeError):
     pass
 
 
+def _require_science():
+    """Import numpy and GDAL. Offline tests of the label reader do not call this."""
+    global np, gdal
+    if np is not None and gdal is not None:
+        return
+    import numpy as numpy_mod
+    from osgeo import gdal as gdal_mod
+
+    gdal_mod.UseExceptions()
+    np = numpy_mod
+    gdal = gdal_mod
+
+
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    try:
+        return pinned_sha256(path)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
 
 
 def f6(value: float) -> str:
@@ -153,6 +183,7 @@ def percentile_type7(values: np.ndarray, quantiles: tuple[float, ...]) -> list[f
 
 
 def check_versions() -> dict[str, str]:
+    _require_science()
     banner = subprocess.check_output(["point2dem", "--version"], text=True, stderr=subprocess.STDOUT)
     required = (
         "NASA Ames Stereo Pipeline 3.8.0",
@@ -207,7 +238,12 @@ def parse_simple_label(text: str) -> dict[str, str]:
 
 
 def read_edr_label(path: Path) -> dict[str, str]:
-    blob = path.read_bytes()[:8192]
+    try:
+        blob = read_prefix(path, LABEL_PREFIX_BYTES)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    if len(blob) > LABEL_PREFIX_BYTES:
+        raise ExtractError(f"label read of {path.name} exceeded {LABEL_PREFIX_BYTES} bytes")
     text = blob.decode("ascii", errors="replace")
     end = re.search(r"(?m)^END\s*$", text)
     if end:
@@ -220,6 +256,7 @@ def read_edr_label(path: Path) -> dict[str, str]:
 
 
 def load_raster(path: Path) -> tuple[np.ndarray, dict[str, float | int | str]]:
+    _require_science()
     dataset = gdal.Open(str(path))
     if dataset is None:
         raise ExtractError(f"GDAL could not open {path}")
@@ -515,6 +552,11 @@ def parse_bundle_adjust(log_path: Path, stats_path: Path) -> dict[str, str]:
 
 
 def lola_table() -> dict[str, object]:
+    try:
+        assert_no_symlink(LOLA_CSV)
+        assert_no_symlink(LOLA_LBL)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
     label_text = LOLA_LBL.read_text(encoding="utf-8", errors="replace")
     label = parse_simple_label(label_text)
     table_match = re.search(r'\("([^"]+\.csv)"', label_text)
@@ -571,9 +613,13 @@ def lola_table() -> dict[str, object]:
 
 
 def file_record(path: Path, **extra: object) -> dict[str, object]:
+    try:
+        size = file_size(path)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
     record: dict[str, object] = {
         "path": str(path),
-        "bytes": path.stat().st_size,
+        "bytes": size,
         "sha256": sha256_file(path),
     }
     record.update(extra)
@@ -601,16 +647,22 @@ def add_rows(
 
 
 def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    buffer = StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=CSV_FIELDS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    try:
+        write_bytes_atomic(path, buffer.getvalue().encode("utf-8"))
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
 
 
 def write_json(path: Path, payload: dict[str, object]) -> None:
     text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
-    path.write_text(text, encoding="utf-8")
+    try:
+        write_bytes_atomic(path, text.encode("utf-8"))
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
 
 
 def _log_lines(path: Path) -> list[str]:
@@ -767,8 +819,13 @@ def corrected_alignment(run: Path) -> dict[str, object]:
 
 
 def kaguya_rows() -> list[tuple[str, str, str, str, str]]:
-    """Copy the Pauli best-disk row from the separate Kaguya study. Read only."""
-    with KAGUYA_COMPARISON_CSV.open(newline="") as handle:
+    """Copy the Pauli best-disk row from the in-repo Kaguya comparison table. Read only."""
+    path = ROOT / KAGUYA_REL
+    try:
+        assert_no_symlink(path)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    with path.open(newline="") as handle:
         rows = list(csv.DictReader(handle))
     found = [row for row in rows if row["site_id"] == "PAULI"]
     if len(found) != 1:
@@ -776,7 +833,7 @@ def kaguya_rows() -> list[tuple[str, str, str, str, str]]:
     row = found[0]
     if (row["best_east_m"], row["best_north_m"]) != ("750.00", "250.00"):
         raise ExtractError("Kaguya Pauli best disk is not +750 m east and +250 m north")
-    note = f"historical snapshot; read-only {KAGUYA_COMPARISON_CSV}"
+    note = f"historical snapshot; read-only {KAGUYA_REL.as_posix()}"
     copied = (
         ("east_m", row["best_east_m"], "m"),
         ("north_m", row["best_north_m"], "m"),
@@ -794,7 +851,56 @@ def kaguya_rows() -> list[tuple[str, str, str, str, str]]:
     return [(quantity, value, unit, "calculated" if quantity != "product_id" else "published", note) for quantity, value, unit in copied]
 
 
-def main() -> int:
+def _pin_record(kind: str, new: dict[str, object], old: object, *, accept_new_data: bool) -> None:
+    recorded = None
+    if isinstance(old, dict):
+        value = old.get("sha256")
+        if isinstance(value, str) and value:
+            recorded = value
+        old_path = old.get("path")
+        new_path = new.get("path")
+        if isinstance(old_path, str) and old_path != new_path:
+            raise ExtractError(f"{kind} path {new_path} does not match the manifest path {old_path}")
+    try:
+        require_pin(kind, str(new["sha256"]), recorded, accept_new_data=accept_new_data)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+
+
+def _kernel_digests() -> dict[str, tuple[str, int]]:
+    found: dict[str, tuple[str, int]] = {}
+    for spec in KERNELS:
+        try:
+            size = file_size(spec.path)
+        except IntegrityError as exc:
+            raise ExtractError(str(exc)) from exc
+        found[spec.name] = (sha256_file(spec.path), size)
+    return found
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Measure the Pauli NAC pilot. Compare hashes with the manifest before writing."
+    )
+    parser.add_argument(
+        "--accept-new-data",
+        action="store_true",
+        help="Record a hash that differs from the manifest. A missing file or entry still fails.",
+    )
+    args = parser.parse_args(argv)
+    json_path = ROOT / "data" / "pauli_nac_manifest_v1.json"
+    csv_path = ROOT / "data" / "pauli_nac_pilot_v1.csv"
+    try:
+        existing = verify_manifest(
+            json_path,
+            accept_new_data=args.accept_new_data,
+            include_outputs=True,
+            include_kaguya=True,
+            root=ROOT,
+        )
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    _require_science()
     versions = check_versions()
     elev, info = load_raster(ALIGNED_DEM)
     ie, ie_info = load_raster(ALIGNED_IE)
@@ -1029,7 +1135,60 @@ def main() -> int:
     # Drop the internal check field from the manifest.
     lola.pop("unused_label_rows_field", None)
     driver = original_run(ORIGINAL_RUN_LOG)
+    preserved_run = existing.get("original_run")
+    if not isinstance(preserved_run, dict) or not isinstance(preserved_run.get("superseded_pc_align"), dict):
+        raise ExtractError("manifest is missing original_run.superseded_pc_align")
+    driver["superseded_pc_align"] = json.loads(json.dumps(preserved_run["superseded_pc_align"]))
     alignment = corrected_alignment(RUN)
+    digests = _kernel_digests()
+    try:
+        spice = preserved_spice(existing, digests)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    for spec in KERNELS:
+        old_kernels = existing.get("spice")
+        old_entry = None
+        if isinstance(old_kernels, dict) and isinstance(old_kernels.get("local_kernels"), list):
+            for item in old_kernels["local_kernels"]:
+                if isinstance(item, dict) and item.get("name") == spec.name:
+                    old_entry = item
+                    break
+        _pin_record(
+            f"spice {spec.name}",
+            {"path": str(spec.path), "sha256": digests[spec.name][0]},
+            old_entry,
+            accept_new_data=args.accept_new_data,
+        )
+    kaguya_path = ROOT / KAGUYA_REL
+    try:
+        kaguya_bytes = file_size(kaguya_path)
+    except IntegrityError as exc:
+        raise ExtractError(str(exc)) from exc
+    kaguya_comparison = {
+        "source": KAGUYA_REL.as_posix(),
+        "site_id": "PAULI",
+        "role": "historical snapshot from the separate Kaguya TC study",
+        "value_class": "calculated",
+        "bytes": kaguya_bytes,
+        "sha256": sha256_file(kaguya_path),
+        "sha256_class": "calculated",
+    }
+    old_inputs = existing.get("inputs")
+    old_outputs = existing.get("outputs")
+    if not isinstance(old_inputs, dict) or not isinstance(old_outputs, dict):
+        raise ExtractError("manifest inputs or outputs are missing")
+    old_edrs = {
+        item.get("product_id"): item
+        for item in old_inputs.get("raw_edrs", [])
+        if isinstance(item, dict)
+    }
+    for record in edrs:
+        _pin_record(
+            f"raw {record['product_id']}",
+            record,
+            old_edrs.get(record["product_id"]),
+            accept_new_data=args.accept_new_data,
+        )
     manifest: dict[str, object] = {
         "schema": "pauli_nac_manifest_v1",
         "site_id": "PAULI",
@@ -1057,30 +1216,36 @@ def main() -> int:
         "inputs": {
             "raw_edrs": edrs,
             "lola_rdr_csv": lola,
-            "coarse_dem": file_record(
-                COARSE_DEM,
-                role="mapproject prior",
-                name=COARSE_DEM.name,
-            ),
+            "coarse_dem": None,
         },
-        "outputs": {
-            "aligned_dem": file_record(ALIGNED_DEM, role="LOLA-aligned 3.0 m/px DEM"),
-            "aligned_intersection_err": file_record(ALIGNED_IE, role="LOLA-aligned intersection error"),
-            "raw_dem": file_record(RAW_DEM, role="unaligned 3.0 m/px DEM"),
-            "raw_drg": file_record(RAW_DRG, role="unaligned 3.0 m/px orthoimage"),
-        },
+        "outputs": {},
         "original_run": driver,
         "corrected_alignment": alignment,
-        "kaguya_comparison": {
-            "source": str(KAGUYA_COMPARISON_CSV),
-            "site_id": "PAULI",
-            "role": "historical snapshot from the separate Kaguya TC study",
-            "value_class": "calculated",
-        },
+        "spice": spice,
+        "kaguya_comparison": kaguya_comparison,
         "external_run_dir": str(RUN),
     }
-    csv_path = ROOT / "data" / "pauli_nac_pilot_v1.csv"
-    json_path = ROOT / "data" / "pauli_nac_manifest_v1.json"
+    coarse = file_record(COARSE_DEM, role="mapproject prior", name=COARSE_DEM.name)
+    outputs = {
+        "aligned_dem": file_record(ALIGNED_DEM, role="LOLA-aligned 3.0 m/px DEM"),
+        "aligned_intersection_err": file_record(ALIGNED_IE, role="LOLA-aligned intersection error"),
+        "raw_dem": file_record(RAW_DEM, role="unaligned 3.0 m/px DEM"),
+        "raw_drg": file_record(RAW_DRG, role="unaligned 3.0 m/px orthoimage"),
+    }
+    _pin_record("lola_rdr_csv", lola, old_inputs.get("lola_rdr_csv"), accept_new_data=args.accept_new_data)
+    _pin_record("coarse_dem", coarse, old_inputs.get("coarse_dem"), accept_new_data=args.accept_new_data)
+    for key, record in outputs.items():
+        _pin_record(f"output {key}", record, old_outputs.get(key), accept_new_data=args.accept_new_data)
+    _pin_record(
+        "kaguya comparison",
+        kaguya_comparison,
+        existing.get("kaguya_comparison"),
+        accept_new_data=args.accept_new_data,
+    )
+    inputs = manifest["inputs"]
+    assert isinstance(inputs, dict)
+    inputs["coarse_dem"] = coarse
+    manifest["outputs"] = outputs
     write_csv(csv_path, rows)
     write_json(json_path, manifest)
     print(f"wrote {csv_path}")
